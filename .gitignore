@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.turbo/
+.expo/
+.data/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+ios/
+android/
+*.tsbuildinfo
+.DS_Store
+.claude/settings.local.json

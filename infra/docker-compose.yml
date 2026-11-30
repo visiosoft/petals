@@ -1,0 +1,25 @@
+# Local services for when Docker is installed. Not needed for Phase 0:
+# without DATABASE_URL the server uses an embedded Postgres (PGlite).
+#
+#   docker compose -f infra/docker-compose.yml up -d
+#   then in apps/server/.env:  DATABASE_URL=postgres://petals:petals@localhost:5432/petals
+services:
+  postgres:
+    image: postgis/postgis:17-3.5   # PostGIS needed from Phase 1 (addresses, zones, distance)
+    environment:
+      POSTGRES_USER: petals
+      POSTGRES_PASSWORD: petals
+      POSTGRES_DB: petals
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U petals"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine             # needed from Phase 2 (job queue) and Phase 3 (live location)
+    ports: ["6379:6379"]
+
+volumes:
+  pgdata:

@@ -1,0 +1,24 @@
+{
+  "name": "petals",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "turbo run dev --filter=@petals/server --filter=@petals/admin",
+    "dev:server": "pnpm --filter @petals/server dev",
+    "dev:admin": "pnpm --filter @petals/admin dev",
+    "dev:customer": "pnpm --filter @petals/customer start",
+    "dev:partner": "pnpm --filter @petals/partner start",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "build": "turbo run build",
+    "db:generate": "pnpm --filter @petals/server db:generate",
+    "db:migrate": "pnpm --filter @petals/server db:migrate",
+    "seed:admin": "pnpm --filter @petals/server seed:admin",
+    "sms:test": "pnpm --filter @petals/server sms:test"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "~5.9.3"
+  }
+}
