@@ -105,12 +105,12 @@ export function CategoryTile({ icon, label, selected, onPress, width = 76 }: { i
 }
 
 /** Service card: a photo (or, without one, a gradient with an icon), title, rating and price. */
-export function ServiceCard({ title, subtitle, icon, image, rating, price, onPress, width = 220 }: { title: string; subtitle?: string; icon: IconName; image?: ImageSourcePropType; rating?: number | null; price?: string; onPress?: () => void; width?: number }) {
+export function ServiceCard({ title, subtitle, icon, image, imageFit = "cover", rating, price, onPress, width = 220 }: { title: string; subtitle?: string; icon: IconName; image?: ImageSourcePropType; /** "contain" keeps a cut-out (transparent photo) whole on the gradient; "cover" fills the area. */ imageFit?: "cover" | "contain"; rating?: number | null; price?: string; onPress?: () => void; width?: number }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.serviceCard, { width, backgroundColor: theme.surface }]}>
       <LinearGradient colors={[theme.heroFrom, theme.raised]} style={styles.serviceArt}>
-        {image ? <Image source={image} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Icon name={icon} size={44} color={theme.primary} />}
+        {image ? <Image source={image} style={imageFit === "contain" ? { position: "absolute", bottom: 0, height: "100%", width: "100%" } : StyleSheet.absoluteFill} resizeMode={imageFit} accessibilityIgnoresInvertColors /> : <Icon name={icon} size={44} color={theme.primary} />}
         {rating ? (
           <View style={[styles.ratingPill, { backgroundColor: theme.surface }]}>
             <Ionicons name="star" size={12} color="#F59E0B" />

@@ -144,7 +144,7 @@ export default function Home() {
                 <SectionHeader title={t("home.popular")} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, { paddingBottom: 14 }]}>
                   {services.map((s) => (
-                    <ServiceCard key={s.id} title={tr.name(s)} subtitle={tr.pick(s.descriptionEn, s.descriptionEs)} icon={serviceIcon(s.slug)} image={serviceImage(s.slug) ?? undefined} price={price(s)} onPress={() => open(s)} />
+                    <ServiceCard key={s.id} title={tr.name(s)} subtitle={tr.pick(s.descriptionEn, s.descriptionEs)} icon={serviceIcon(s.slug)} image={serviceImage(s.slug) ?? (s.slug === "home-cleaning" ? cleanerHero : undefined)} imageFit={s.slug === "home-cleaning" ? "contain" : "cover"} price={price(s)} onPress={() => open(s)} />
                   ))}
                 </ScrollView>
               </View>
