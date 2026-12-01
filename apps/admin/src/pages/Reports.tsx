@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useState } from "react";
 import { Link } from "react-router";
 import { qs, useApi } from "../hooks";
@@ -47,7 +48,7 @@ export function ReportsPage() {
   const perfCols: Column<Reports["partnerPerformance"][number]>[] = [
     { key: "name", header: tr("c.partner"), render: (p) => <Link to={`/partners/${p.id}`}>{p.name}</Link> },
     { key: "jobs", header: tr("rep.jobs"), align: "right", render: (p) => fmt.num(p.jobs) },
-    { key: "rating", header: tr("rep.rating"), align: "right", render: (p) => (p.rating ? `${p.rating.toFixed(1)} ★` : "—") },
+    { key: "rating", header: tr("rep.rating"), align: "right", render: (p) => (p.rating ? <span className="row gap4">{p.rating.toFixed(1)}<Icon name="star" size={13} /></span> : "—") },
     { key: "onTime", header: tr("rep.onTime"), align: "right", render: (p) => `${p.onTimePct}%` },
     { key: "score", header: tr("rep.score"), align: "right", render: (p) => <b>{p.score}</b> },
   ];

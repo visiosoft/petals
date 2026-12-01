@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Banner, OutlineButton } from "./common";
-import { Button, Card, Chip, ErrorBanner, Field, Loading, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
+import { Card, PillButton } from "./ui";
+import { Chip, ErrorBanner, Field, Loading, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { currentPoint } from "../lib/device";
 import { isoToDmy, maskDmy, parseDmy, dubaiDate } from "../lib/dates";
@@ -104,7 +105,7 @@ export function AboutStep({ me, onSaved, onNext }: StepProps) {
       <OutlineButton label={locating ? t("common.locating") : home ? t("about.locationSaved") : t("about.useLocation")} onPress={() => void locate()} loading={locating} />
       <T variant="bodyS" muted>{t("about.locationWhy")}</T>
       <ErrorBanner message={error} />
-      <Button label={t("common.continue")} onPress={() => void save()} loading={saving} />
+      <PillButton label={t("common.continue")} onPress={() => void save()} loading={saving} />
     </View>
   );
 }
@@ -121,7 +122,7 @@ export function DocumentsStep({ me, onSaved, onNext }: StepProps) {
         <DocumentCard key={`${type}-${find(type)?.id ?? "none"}`} type={type} doc={find(type)} onSaved={onSaved} />
       ))}
       <T variant="bodyS" muted>{t("docs.encrypted")}</T>
-      <Button label={t("common.continue")} onPress={onNext} disabled={!me.steps.documents} />
+      <PillButton label={t("common.continue")} onPress={onNext} disabled={!me.steps.documents} />
     </View>
   );
 }
@@ -135,7 +136,7 @@ export function SelfieStep({ me, onSaved, onNext }: StepProps) {
       <T variant="h2">{t("selfie.title")}</T>
       <T muted>{t("selfie.subtitle")}</T>
       <DocumentCard key={doc?.id ?? "none"} type="selfie" doc={doc} onSaved={onSaved} front />
-      <Button label={t("common.continue")} onPress={onNext} disabled={!me.steps.selfie} />
+      <PillButton label={t("common.continue")} onPress={onNext} disabled={!me.steps.selfie} />
     </View>
   );
 }
@@ -220,7 +221,7 @@ export function SkillsStep({ me, onSaved, onNext }: StepProps) {
       <T muted>{t("skills.subtitle")}</T>
       <SkillsPicker selected={skills} onChange={setSkills} />
       <ErrorBanner message={error} />
-      <Button label={t("common.continue")} onPress={() => void save()} loading={saving} disabled={!skills.length} />
+      <PillButton label={t("common.continue")} onPress={() => void save()} loading={saving} disabled={!skills.length} />
     </View>
   );
 }
@@ -257,7 +258,7 @@ export function AreasStep({ me, onSaved, onNext }: StepProps) {
       </View>
       <T variant="bodyS" muted>{t("areas.nearbyFirst")}</T>
       <ErrorBanner message={error} />
-      <Button label={t("common.continue")} onPress={() => void save()} loading={saving} disabled={!zoneIds.length} />
+      <PillButton label={t("common.continue")} onPress={() => void save()} loading={saving} disabled={!zoneIds.length} />
     </View>
   );
 }
@@ -315,7 +316,7 @@ export function BankForm({ me, onSaved, onDone, submitLabel }: { me: PartnerMe; 
         <T variant="bodyS" muted>{t("bank.ibanHint")}</T>
       )}
       <ErrorBanner message={error} />
-      <Button label={submitLabel} onPress={() => void save()} loading={saving} disabled={!valid} />
+      <PillButton label={submitLabel} onPress={() => void save()} loading={saving} disabled={!valid} />
     </View>
   );
 }
@@ -384,7 +385,7 @@ export function QuizStep({ me, onSaved, onSubmit, submitting }: Omit<StepProps, 
     <View style={{ gap: 10 }}>
       <Banner tone="success" text={t("quiz.passed", { score: me.quizScore ?? result?.score ?? 0, total: questions?.length ?? 5 })} />
       <T muted>{t("submit.ready")}</T>
-      <Button label={t("submit.button")} onPress={onSubmit} loading={submitting} />
+      <PillButton label={t("submit.button")} onPress={onSubmit} loading={submitting} />
     </View>
   );
 
@@ -421,7 +422,7 @@ export function QuizStep({ me, onSaved, onSubmit, submitting }: Omit<StepProps, 
           {result.passed ? submitBlock : (
             <>
               <Banner tone="warning" text={t("quiz.failed", { score: result.score, total: result.total })} />
-              <Button label={t("quiz.tryAgain")} onPress={restart} />
+              <PillButton label={t("quiz.tryAgain")} onPress={restart} />
             </>
           )}
         </View>
@@ -444,9 +445,9 @@ export function QuizStep({ me, onSaved, onSubmit, submitting }: Omit<StepProps, 
             ) : null}
             <View style={{ flex: 2 }}>
               {index < questions.length - 1 ? (
-                <Button label={t("common.next")} onPress={() => setIndex(index + 1)} disabled={answers[index] == null} />
+                <PillButton label={t("common.next")} onPress={() => setIndex(index + 1)} disabled={answers[index] == null} />
               ) : (
-                <Button label={t("quiz.check")} onPress={() => void check()} loading={checking} disabled={answers.some((a) => a == null)} />
+                <PillButton label={t("quiz.check")} onPress={() => void check()} loading={checking} disabled={answers.some((a) => a == null)} />
               )}
             </View>
           </View>

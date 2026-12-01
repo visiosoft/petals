@@ -1,7 +1,8 @@
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Card, Empty, Row, T, useTheme } from "@petals/mobile";
-import { Async, Page, Section, colors } from "../../components/ui";
+import { LinearGradient } from "expo-linear-gradient";
+import { Icon, T, useTheme } from "@petals/mobile";
+import { Async, Card, Empty, Page, Row, Section, colors } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { WalletEntry } from "../../lib/types";
@@ -22,26 +23,29 @@ export default function Wallet() {
           const expiring = w.entries.find((e) => e.amountFils > 0 && e.expiresAt && new Date(e.expiresAt) > new Date());
           return (
             <>
-              <View style={{ backgroundColor: theme.primary, borderRadius: 16, padding: 20, gap: 6 }}>
-                <T variant="bodyS" style={{ color: colors.primary100 }}>{t("wallet.balance")}</T>
-                <T variant="display" style={{ color: "#fff" }}>{tr.money(w.balanceFils)}</T>
+              <LinearGradient colors={[theme.primary, theme.primaryAlt]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 22, gap: 6, overflow: "hidden" }}>
+                <View pointerEvents="none" style={{ position: "absolute", top: -40, right: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: "rgba(255,255,255,0.12)" }} />
+                <Icon name="wallet" size={28} color={theme.onPrimary} />
+                <T variant="bodyS" style={{ color: theme.onPrimaryMuted }}>{t("wallet.balance")}</T>
+                <T variant="display" style={{ color: theme.onPrimary }}>{tr.money(w.balanceFils)}</T>
                 {expiring ? (
-                  <T variant="bodyS" style={{ color: colors.primary100 }}>
+                  <T variant="bodyS" style={{ color: theme.onPrimaryMuted }}>
                     {t("wallet.expires", { amount: tr.money(expiring.amountFils), date: tr.date(expiring.expiresAt!, { time: false, year: true }) })}
                   </T>
                 ) : null}
-                <T variant="bodyS" style={{ color: colors.primary100 }}>{t("wallet.howToUse")}</T>
-              </View>
+                <T variant="bodyS" style={{ color: theme.onPrimaryMuted }}>{t("wallet.howToUse")}</T>
+              </LinearGradient>
               <Section title={t("wallet.activity")}>
                 {w.entries.length ? (
                   <Card style={{ paddingVertical: 4 }}>
                     {w.entries.map((e) => (
                       <Row
                         key={e.id}
+                        leading={e.amountFils >= 0 ? "arrow-down-circle-outline" : "arrow-up-circle-outline"}
                         title={(KINDS as readonly string[]).includes(e.kind) ? t(`wallet.kind.${e.kind as (typeof KINDS)[number]}`) : t("wallet.kind.other")}
                         subtitle={[e.note, tr.date(e.createdAt)].filter(Boolean).join(" · ")}
                         onPress={e.bookingId ? () => router.push({ pathname: "/booking/[id]", params: { id: e.bookingId! } }) : undefined}
-                        right={<T style={{ fontWeight: "700", color: e.amountFils >= 0 ? colors.success : theme.text }}>{(e.amountFils >= 0 ? "+" : "−") + tr.money(Math.abs(e.amountFils))}</T>}
+                        right={<T style={{ fontWeight: "700", color: e.amountFils >= 0 ? colors.success : theme.text }}>{(e.amountFils >= 0 ? "+" : "-") + tr.money(Math.abs(e.amountFils))}</T>}
                       />
                     ))}
                   </Card>

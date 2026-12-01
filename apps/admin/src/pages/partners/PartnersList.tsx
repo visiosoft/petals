@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import type { PartnerListRow } from "../../api/types";
 import { Table, type Column } from "../../components/Table";
-import { Avatar, Badge, Card, ErrorText, PageHeader, Tabs } from "../../components/ui";
-import { TextInput } from "../../components/Field";
+import { Avatar, Badge, Empty, ErrorText, PageHeader, Tabs } from "../../components/ui";
+import { Icon } from "../../components/Icon";
+import { CardGrid, FilterButton, SearchField, ViewToggle, type ViewMode } from "../../components/ListKit";
+import { CardGridSkeleton } from "../../components/Skeleton";
+import { AdvancedFilter, OptionList, type FilterCategory } from "../../components/SlideOver";
 import { useNames } from "../../components/pickers";
 import { useApi, qs } from "../../hooks";
 import { useFmt } from "../../format";
@@ -20,6 +23,7 @@ export function PartnersPage() {
   const fmt = useFmt();
   const navigate = useNavigate();
   const { zone } = useNames();
+  const go = (p: PartnerListRow) => (p.applicationStatus === "submitted" && tab === "queue" ? `/partners/${p.id}/review` : `/partners/${p.id}`);
   const [params, setParams] = useSearchParams();
   const tab = (FILTERS.includes(params.get("tab") as Filter) ? params.get("tab") : "all") as Filter;
   const [search, setSearch] = useState(params.get("q") ?? "");
@@ -30,7 +34,34 @@ export function PartnersPage() {
     return () => window.clearTimeout(id);
   }, [search]);
 
-  const { data, loading, error, reload } = useApi<PartnerListRow[]>(`/v1/admin/partners${qs({ filter: tab, q })}`);
+  const { data: all, loading, error, reload } = useApi<PartnerListRow[]>(`/v1/admin/partners${qs({ filter: tab, q })}`);
+  const view: ViewMode = params.get("view") === "cards" ? "cards" : "list";
+
+  // Advanced filter (applied to the loaded rows in the browser).
+  const [filterOpen, setFilterOpen] = useState(false);
+  const empty = { zones: [] as string[], tiers: [] as string[], avail: [] as string[], skills: [] as string[] };
+  const [applied, setApplied] = useState(empty);
+  const [draft, setDraft] = useState(empty);
+  const appliedCount = [applied.zones, applied.tiers, applied.avail, applied.skills].filter((a) => a.length).length;
+  const data = useMemo(
+    () =>
+      all?.filter(
+        (p) =>
+          (!applied.zones.length || p.zoneIds.some((z) => applied.zones.includes(z))) &&
+          (!applied.tiers.length || applied.tiers.includes(p.tier)) &&
+          (!applied.avail.length || applied.avail.includes(p.online ? "online" : "offline")) &&
+          (!applied.skills.length || p.skills.some((x) => applied.skills.includes(x))),
+      ),
+    [all, applied],
+  );
+  const skillOptions = useMemo(() => [...new Set((all ?? []).flatMap((p) => p.skills))].sort(), [all]);
+  const { name, catalog } = useNames();
+  const categories: FilterCategory[] = [
+    { key: "zone", label: tr("ui.filter.cat.zone"), icon: "map-pin", count: draft.zones.length, content: <OptionList name="zone" options={(catalog?.zones ?? []).map((z) => ({ value: z.id, label: name(z) }))} value={draft.zones} onChange={(v) => setDraft({ ...draft, zones: v })} /> },
+    { key: "tier", label: tr("ui.filter.cat.tier"), icon: "star", count: draft.tiers.length, content: <OptionList name="tier" options={["bronze", "silver", "gold"].map((x) => ({ value: x, label: tierLabel(tr, x) }))} value={draft.tiers} onChange={(v) => setDraft({ ...draft, tiers: v })} /> },
+    { key: "avail", label: tr("ui.filter.cat.availability"), icon: "zap", count: draft.avail.length, content: <OptionList name="avail" options={[{ value: "online", label: tr("ui.avail.online") }, { value: "offline", label: tr("ui.avail.offline") }]} value={draft.avail} onChange={(v) => setDraft({ ...draft, avail: v })} /> },
+    { key: "skill", label: tr("ui.filter.cat.skill"), icon: "clipboard", count: draft.skills.length, content: <OptionList name="skill" options={skillOptions.map((x) => ({ value: x, label: x }))} value={draft.skills} onChange={(v) => setDraft({ ...draft, skills: v })} /> },
+  ];
 
   // Tab counts (one cheap request per filter, without the search).
   const [counts, setCounts] = useState<Partial<Record<Filter, number>>>({});
@@ -49,7 +80,7 @@ export function PartnersPage() {
       key: "name",
       header: tr("pt.col.partner"),
       render: (p) => (
-        <div className="row gap8">
+        <div className="cell-person">
           <Avatar name={p.name} size={32} />
           <div>
             <div className="strong">{p.name ?? tr("pt.noName")}</div>
@@ -70,7 +101,7 @@ export function PartnersPage() {
         ]
       : [
           { key: "online", header: tr("pt.col.online"), render: (p: PartnerListRow) => (p.online ? <Badge tone="ok" dot>{tr("pt.online")}</Badge> : <span className="muted small">{tr("pt.offline")}</span>) },
-          { key: "rating", header: tr("pt.col.rating"), align: "right" as const, render: (p: PartnerListRow) => (p.rating == null ? "—" : `${p.rating} ★`) },
+          { key: "rating", header: tr("pt.col.rating"), align: "right" as const, render: (p: PartnerListRow) => (p.rating == null ? "—" : <span className="row gap4" style={{ justifyContent: "flex-end" }}>{p.rating}<Icon name="star" size={13} /></span>) },
           { key: "jobs", header: tr("pt.col.jobs"), align: "right" as const, render: (p: PartnerListRow) => fmt.num(p.jobsDone) },
         ]),
     ...(tab === "expiring"
@@ -95,31 +126,124 @@ export function PartnersPage() {
 
   return (
     <div className="page">
-      <PageHeader title={tr("pt.title")} subtitle={tr("pt.subtitle")} />
-      <Tabs<Filter>
-        tabs={FILTERS.map((f) => ({ key: f, label: tr(`pt.tab.${f}`), count: counts[f] ?? null }))}
-        value={tab}
-        onChange={(k) => {
-          const next = new URLSearchParams(params);
-          next.set("tab", k);
-          setParams(next, { replace: true });
+      <PageHeader
+        title={tr("pt.title")}
+        subtitle={tr("pt.subtitle")}
+        actions={
+          <ViewToggle
+            value={view}
+            onChange={(v) =>
+              setParams(
+                (prev) => {
+                  const n = new URLSearchParams(prev);
+                  if (v === "cards") n.set("view", "cards");
+                  else n.delete("view");
+                  return n;
+                },
+                { replace: true },
+              )
+            }
+          />
+        }
+      />
+      <div className="list-bar">
+        <Tabs<Filter>
+          variant="pills"
+          label={tr("pt.title")}
+          tabs={FILTERS.map((f) => ({ key: f, label: tr(`pt.tab.${f}`), count: counts[f] ?? null }))}
+          value={tab}
+          onChange={(k) => {
+            const next = new URLSearchParams(params);
+            next.set("tab", k);
+            setParams(next, { replace: true });
+          }}
+        />
+        <div className="toolbar">
+          <SearchField value={search} onChange={setSearch} placeholder={tr("pt.searchPlaceholder")} label={tr("c.search")} />
+          <FilterButton
+            count={appliedCount}
+            onClick={() => {
+              setDraft(applied);
+              setFilterOpen(true);
+            }}
+          />
+        </div>
+      </div>
+      <ErrorText error={error} onRetry={() => void reload()} />
+      {view === "list" ? (
+        <div className="card flush">
+          <Table columns={columns} rows={data} loading={loading} rowKey={(p) => p.id} onRowClick={(p) => navigate(go(p))} maxHeight="calc(100vh - 300px)" />
+        </div>
+      ) : loading && !data ? (
+        <CardGridSkeleton />
+      ) : data && data.length === 0 ? (
+        <div className="card">
+          <Empty title={tr("c.noResults")} hint={tr("c.noResultsHint")} />
+        </div>
+      ) : (
+        <CardGrid>
+          {data?.map((p) => (
+            <div key={p.id} className="ecard clickable" role="link" tabIndex={0} onClick={() => navigate(go(p))} onKeyDown={(e) => e.key === "Enter" && navigate(go(p))}>
+              <div className="ecard-top">
+                <Avatar name={p.name} size={40} />
+                <div className="grow">
+                  <div className="ecard-title">{p.name ?? tr("pt.noName")}</div>
+                  <div className="hint">{p.code}</div>
+                </div>
+                <PartnerStatusBadge status={p.status} application={p.applicationStatus} />
+              </div>
+              <div className="ecard-facts">
+                <div>
+                  <Icon name="phone" size={15} />
+                  <span>{p.phone ?? "—"}</span>
+                </div>
+                <div>
+                  <Icon name="map-pin" size={15} />
+                  <span>{p.zoneIds.map((z) => zone(z)).join(", ") || "—"}</span>
+                </div>
+                <div>
+                  <Icon name="clipboard" size={15} />
+                  <span>{p.skills.join(", ") || "—"}</span>
+                </div>
+                {tab === "queue" ? (
+                  <div>
+                    <Icon name="clock" size={15} />
+                    <span>{fmt.date(p.appliedAt)}</span>
+                    {p.quizScore != null && <Badge tone={p.quizScore >= 4 ? "ok" : "warn"}>{`${p.quizScore}/5`}</Badge>}
+                  </div>
+                ) : (
+                  <div>
+                    <Icon name="star" size={15} />
+                    <span>
+                      {p.rating == null ? "—" : p.rating} · {tr("bk.jobsCount", { n: fmt.num(p.jobsDone) })}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div className="ecard-foot">
+                {p.online ? (
+                  <Badge tone="ok" dot>
+                    {tr("pt.online")}
+                  </Badge>
+                ) : (
+                  <span className="muted small">{tr("pt.offline")}</span>
+                )}
+                <Badge tone="brand">{tierLabel(tr, p.tier)}</Badge>
+              </div>
+            </div>
+          ))}
+        </CardGrid>
+      )}
+      <AdvancedFilter
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        categories={categories}
+        onClear={() => setDraft(empty)}
+        onApply={() => {
+          setApplied(draft);
+          setFilterOpen(false);
         }}
       />
-      <Card pad={false}>
-        <div className="toolbar people-toolbar">
-          <TextInput className="search" type="search" placeholder={tr("pt.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tr("c.search")} />
-        </div>
-        <ErrorText error={error} onRetry={() => void reload()} />
-        <Table
-          columns={columns}
-          rows={data}
-          loading={loading}
-          rowKey={(p) => p.id}
-          onRowClick={(p) => navigate(p.applicationStatus === "submitted" && tab === "queue" ? `/partners/${p.id}/review` : `/partners/${p.id}`)}
-          maxHeight="70vh"
-        />
-      </Card>
     </div>
   );
 }
-

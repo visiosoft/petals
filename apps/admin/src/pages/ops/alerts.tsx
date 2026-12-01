@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Alert } from "../../api/types";
 import { useT, type StringKey } from "../../strings";
+import { Icon, type IconName } from "../../components/Icon";
+
+const ALERT_ICON: Record<string, IconName> = { sos: "alert-triangle", unassigned: "user", late: "clock", over_time: "clock", approval: "shield" };
 
 const TYPES = ["sos", "unassigned", "late", "over_time", "approval"];
 
@@ -20,8 +23,10 @@ export function AlertRow({ alert, action }: { alert: Alert; action?: ReactNode }
   // The server's message starts with the booking ref; drop it since we link the ref separately.
   const detail = alert.ref && alert.message.startsWith(alert.ref) ? alert.message.slice(alert.ref.length).replace(/^\s*·\s*/, "") : alert.message;
   return (
-    <div className="list-item">
-      <span className={`sev ${alert.severity}`} aria-hidden />
+    <div className={`list-item alert-row sev-${alert.severity}`}>
+      <span className="alert-ico" aria-hidden>
+        <Icon name={ALERT_ICON[alert.type] ?? "info"} size={16} />
+      </span>
       <div className="grow">
         <div className="strong">{label(alert)}</div>
         <div className="small muted">

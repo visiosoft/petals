@@ -25,8 +25,8 @@ export function TrackingMap({ home, partner, height = 260 }: { home: LatLng; par
         toolbarEnabled={false}
         accessibilityLabel={t("track.mapLabel")}
       >
-        <MapMarker coordinate={home} title={t("track.home")} pinColor="#0F766E" />
-        {partner ? <MapMarker coordinate={partner} title={t("track.cleaner")} pinColor="#FF6B5B" /> : null}
+        <MapMarker coordinate={home} title={t("track.home")} pinColor="#6A5AE0" />
+        {partner ? <MapMarker coordinate={partner} title={t("track.cleaner")} pinColor="#FF7A59" /> : null}
       </MapView>
     </View>
   );

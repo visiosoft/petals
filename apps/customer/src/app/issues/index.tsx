@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Card, Empty, Pill, T } from "@petals/mobile";
-import { Async, Btn, Inline, Page, Section } from "../../components/ui";
+import { Pill, T } from "@petals/mobile";
+import { Async, Btn, Card, Empty, Inline, Page, Section } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { IssueRow } from "../../lib/types";

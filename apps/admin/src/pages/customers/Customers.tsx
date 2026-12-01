@@ -1,3 +1,5 @@
+import { SearchField } from "../../components/ListKit";
+import { Icon } from "../../components/Icon";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { BusinessListRow, CustomerDetail, CustomerListRow } from "../../api/types";
@@ -73,7 +75,7 @@ function Individuals() {
       key: "name",
       header: tr("c.customer"),
       render: (c) => (
-        <div className="row gap8">
+        <div className="cell-person">
           <Avatar name={c.name} size={30} />
           <span className="strong">{c.name ?? tr("cu.noName")}</span>
           {c.status === "suspended" && <Badge tone="bad">{tr("cu.suspended")}</Badge>}
@@ -95,7 +97,7 @@ function Individuals() {
     <div className={selectedId ? "split wide-side" : "stack"}>
       <Card pad={false}>
         <div className="toolbar people-toolbar">
-          <TextInput className="search" type="search" placeholder={tr("cu.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tr("c.search")} />
+          <SearchField value={search} onChange={setSearch} placeholder={tr("cu.searchPlaceholder")} label={tr("c.search")} />
         </div>
         <ErrorText error={error} onRetry={() => void reload()} />
         <Table columns={cols} rows={data?.rows} loading={loading} rowKey={(c) => c.id} onRowClick={(c) => select(c.id)} selectedKey={selectedId} maxHeight="65vh" />
@@ -159,7 +161,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
           </div>
         </div>
-        <button className="modal-x" onClick={onClose} aria-label={tr("c.close")}>×</button>
+        <button className="modal-x" onClick={onClose} aria-label={tr("c.close")}><Icon name="x" size={18} /></button>
       </div>
       <div className="small">
         {c.phone ?? "—"}
@@ -169,7 +171,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="mini-stats">
         <div><small>{tr("cu.wallet")}</small><b><Money fils={c.walletFils} /></b></div>
         <div><small>{tr("cu.bookings")}</small><b>{c.bookings}</b></div>
-        <div><small>{tr("cu.avgRating")}</small><b>{c.avgRatingGiven != null ? `${c.avgRatingGiven} ★` : "—"}</b></div>
+        <div><small>{tr("cu.avgRating")}</small><b>{c.avgRatingGiven != null ? <span className="row gap4">{c.avgRatingGiven}<Icon name="star" size={13} /></span> : "—"}</b></div>
         <div><small>{tr("cu.openIssues")}</small><b className={c.openIssues ? "text-bad" : undefined}>{c.openIssues}</b></div>
         <div><small>{tr("cu.referrals")}</small><b>{c.referrals}</b></div>
         <div><small>{tr("cu.referralCode")}</small><b className="mono">{c.referralCode ?? "—"}</b></div>

@@ -3,9 +3,9 @@ import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import type { LatLng } from "../../components/maps";
-import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
+import { Chip, ErrorBanner, Field, Hero, Icon, T, useAuth, useTheme } from "@petals/mobile";
 import { DUBAI, PinPicker } from "../../components/maps";
-import { Btn, ChipRow, LoadingBlock, Page, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
+import { Btn, Card, ChipRow, LoadingBlock, Page, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Address, PropertyType } from "../../lib/types";
@@ -145,9 +145,11 @@ export default function EditAddress() {
           </>
         }
       >
-        <View style={{ height: 180, borderRadius: 24, backgroundColor: colors.sand, alignItems: "center", justifyContent: "center", marginTop: 24 }}>
-          <T style={{ fontSize: 56, lineHeight: 64, color: theme.primary }}>⌖</T>
-        </View>
+        <Hero style={{ height: 200, borderRadius: 32, alignItems: "center", justifyContent: "center", marginTop: 16 }}>
+          <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="locate" size={48} color={theme.primary} />
+          </View>
+        </Hero>
         <T variant="h2">{t("location.title")}</T>
         <T muted>{t("location.body")}</T>
       </Page>

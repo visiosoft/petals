@@ -57,7 +57,8 @@
           "photosPermission": "Petals lets you pick document and job photos from your library."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-font"
     ]
   }
 }

@@ -1,3 +1,4 @@
+import { Icon } from "../../components/Icon";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { PartnerDetail, PartnerDocument } from "../../api/types";
@@ -174,11 +175,11 @@ export function PartnerReviewPage() {
             <ul className="checks">
               {Object.entries(p.steps).map(([k, ok]) => (
                 <li key={k} className={ok ? "ok" : "bad"}>
-                  <span aria-hidden>{ok ? "✓" : "✗"}</span> {stepLabel(tr, k)}
+                  <span aria-hidden><Icon name={ok ? "check" : "x"} size={12} strokeWidth={2.5} /></span> {stepLabel(tr, k)}
                 </li>
               ))}
               <li className={(p.quizScore ?? 0) >= 4 ? "ok" : "bad"}>
-                <span aria-hidden>{(p.quizScore ?? 0) >= 4 ? "✓" : "✗"}</span> {tr("pt.review.quiz", { score: p.quizScore ?? 0 })}
+                <span aria-hidden><Icon name={(p.quizScore ?? 0) >= 4 ? "check" : "x"} size={12} strokeWidth={2.5} /></span> {tr("pt.review.quiz", { score: p.quizScore ?? 0 })}
               </li>
             </ul>
           </Card>

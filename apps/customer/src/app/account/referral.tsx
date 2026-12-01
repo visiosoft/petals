@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Share, View } from "react-native";
+import { Image, Share, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { Card, Pill, Row, T, useTheme } from "@petals/mobile";
-import { Async, Btn, Inline, Page, ProgressBar, Section, colors } from "../../components/ui";
+import { Hero, Pill, T, useTheme } from "@petals/mobile";
+import { Async, Btn, Card, Inline, Page, ProgressBar, Row, Section, colors } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
+import { cleanerHero } from "../../lib/images";
 import { useT } from "../../lib/i18n";
 import type { Referral } from "../../lib/types";
 
@@ -22,10 +23,13 @@ export default function ReferralScreen() {
       <Async data={q.data} error={q.error} loading={q.loading} onRetry={() => q.reload()}>
         {(r) => (
           <>
-            <View style={{ backgroundColor: colors.sand, borderRadius: 16, padding: 20, gap: 8 }}>
-              <T variant="h2">{t("refer.title")}</T>
-              <T>{t("refer.body")}</T>
-            </View>
+            <Hero style={{ borderRadius: 28, padding: 20, flexDirection: "row", alignItems: "center", gap: 8, overflow: "hidden" }}>
+              <View style={{ flex: 1, gap: 8 }}>
+                <T variant="h2">{t("refer.title")}</T>
+                <T>{t("refer.body")}</T>
+              </View>
+              <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 110, height: 130, marginEnd: -8 }} />
+            </Hero>
             <Card style={{ alignItems: "center" }}>
               <T variant="bodyS" muted>{t("refer.yourCode")}</T>
               <T variant="h1" style={{ letterSpacing: 2, color: theme.primary }} selectable>{r.code ?? "—"}</T>

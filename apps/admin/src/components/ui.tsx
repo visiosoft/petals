@@ -4,6 +4,8 @@ import { STATUS_BADGE, type JobStatus } from "@petals/shared";
 import { useLocale } from "../locale";
 import { useFmt } from "../format";
 import { useT } from "../strings";
+import { Icon, type IconName } from "./Icon";
+import { Skeleton } from "./Skeleton";
 
 /** Page title row with optional subtitle, breadcrumb back-link and actions on the right. */
 export function PageHeader({ title, subtitle, back, actions }: { title: ReactNode; subtitle?: ReactNode; back?: { to: string; label: string }; actions?: ReactNode }) {
@@ -12,7 +14,7 @@ export function PageHeader({ title, subtitle, back, actions }: { title: ReactNod
       <div className="page-head-text">
         {back && (
           <Link to={back.to} className="crumb">
-            ‹ {back.label}
+            <Icon name="chevron-left" size={14} /> {back.label}
           </Link>
         )}
         <h1 className="h1">{title}</h1>
@@ -70,21 +72,35 @@ export function Money({ fils, signed, strong }: { fils: number | null | undefine
   return <span className={`money${fils < 0 ? " neg" : ""}`}>{strong ? <b>{out}</b> : out}</span>;
 }
 
-export function Kpi({ label, value, hint, tone }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: "up" | "down" | "warn" | "bad" | "muted" }) {
+export function Kpi({ label, value, hint, tone, icon, trend }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: "up" | "down" | "warn" | "bad" | "muted"; icon?: IconName; trend?: "up" | "down" | "muted" }) {
   return (
     <div className="card kpi">
-      <small>{label}</small>
+      <div className="kpi-top">
+        <small>{label}</small>
+        {icon && (
+          <span className={`kpi-ico ${tone ?? "muted"}`} aria-hidden>
+            <Icon name={icon} size={18} />
+          </span>
+        )}
+      </div>
       <b>{value}</b>
-      {hint != null && <span className={`kpi-hint ${tone ?? "muted"}`}>{hint}</span>}
+      {hint != null && (
+        <span className={`kpi-hint ${tone ?? "muted"}`}>
+          {trend && trend !== "muted" && <Icon name="arrow-right" size={13} strokeWidth={2.25} className={`trend-${trend}`} />}
+          {hint}
+        </span>
+      )}
     </div>
   );
 }
 
-export function Empty({ title, hint, children }: { title?: ReactNode; hint?: ReactNode; children?: ReactNode }) {
+export function Empty({ title, hint, children, icon = "search" }: { title?: ReactNode; hint?: ReactNode; children?: ReactNode; icon?: IconName }) {
   const tr = useT();
   return (
     <div className="empty">
-      <div className="empty-dot" aria-hidden />
+      <div className="empty-dot" aria-hidden>
+        <Icon name={icon} size={22} />
+      </div>
       <div className="empty-title">{title ?? tr("c.noResults")}</div>
       {hint && <p className="muted small">{hint}</p>}
       {children}
@@ -95,9 +111,12 @@ export function Empty({ title, hint, children }: { title?: ReactNode; hint?: Rea
 export function Loading({ label }: { label?: string }) {
   const tr = useT();
   return (
-    <div className="loading" role="status">
-      <span className="spinner" aria-hidden />
-      <span className="muted">{label ?? tr("c.loading")}</span>
+    <div className="loading-block" role="status">
+      <Skeleton w="38%" h={16} />
+      <Skeleton h={12} />
+      <Skeleton w="88%" h={12} />
+      <Skeleton w="64%" h={12} />
+      <span className="sr-only">{label ?? tr("c.loading")}</span>
     </div>
   );
 }
@@ -127,11 +146,19 @@ export interface TabItem<K extends string> {
   count?: number | null;
 }
 
-export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: TabItem<K>[]; value: K; onChange: (k: K) => void }) {
+export function Tabs<K extends string>({ tabs, value, onChange, variant = "line", label }: { tabs: TabItem<K>[]; value: K | null; onChange: (k: K) => void; variant?: "line" | "pills"; label?: string }) {
+  const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const btns = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    btns[(i + (e.key === "ArrowRight" ? 1 : -1) + btns.length) % btns.length]?.focus();
+  };
   return (
-    <div className="tabs" role="tablist">
+    <div className={`tabs${variant === "pills" ? " pills" : ""}`} role="tablist" aria-label={label} onKeyDown={onKey}>
       {tabs.map((tab) => (
-        <button key={tab.key} role="tab" aria-selected={tab.key === value} className={tab.key === value ? "on" : undefined} onClick={() => onChange(tab.key)}>
+        <button key={tab.key} type="button" role="tab" aria-selected={tab.key === value} tabIndex={tab.key === value || value == null ? 0 : -1} className={tab.key === value ? "on" : undefined} onClick={() => onChange(tab.key)}>
           {tab.label}
           {tab.count != null && <span className="tab-count">{tab.count}</span>}
         </button>
@@ -154,7 +181,7 @@ export function KV({ items }: { items: [ReactNode, ReactNode][] }) {
   );
 }
 
-/** Initials avatar. */
+/** Initials avatar, tinted by name so the same person always gets the same colour. */
 export function Avatar({ name, size = 36 }: { name: string | null | undefined; size?: number }) {
   const initials = (name ?? "?")
     .split(/\s+/)
@@ -163,8 +190,10 @@ export function Avatar({ name, size = 36 }: { name: string | null | undefined; s
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  let h = 0;
+  for (const ch of name ?? "") h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size / 2.8) }}>
+    <span className={`avatar av-${h % 6}`} style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size / 2.8)) }} aria-hidden>
       {initials || "?"}
     </span>
   );

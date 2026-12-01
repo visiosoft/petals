@@ -18,3 +18,4 @@
 .lock-note .lang { float: right; font-size: 11px; color: var(--color-gray-600); font-weight: 700; }
 .matrix td, .matrix th { text-align: center; }
 .matrix td:first-child, .matrix th:first-child { text-align: left; }
+.lock-note .app { min-height: 0; display: block; }

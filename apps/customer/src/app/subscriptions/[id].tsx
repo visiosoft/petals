@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Card, Chip, ErrorBanner, Pill, StatusBadge, T, useAuth } from "@petals/mobile";
-import { Btn, ChipRow, ErrorState, Inline, LoadingBlock, Page, Section, Sheet, Stepper, colors } from "../../components/ui";
+import { Chip, ErrorBanner, Pill, StatusBadge, T, useAuth } from "@petals/mobile";
+import { Btn, Card, ChipRow, ErrorState, Inline, LoadingBlock, Page, Section, Sheet, Stepper, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { dubaiDate, hoursLabel, shortDate, weekdayName } from "../../lib/dates";

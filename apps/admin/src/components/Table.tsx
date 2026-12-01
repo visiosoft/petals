@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useT } from "../strings";
-import { Empty, Loading } from "./ui";
+import { Empty } from "./ui";
+import { Icon } from "./Icon";
+import { TableSkeleton } from "./Skeleton";
 
 export interface Column<T> {
   key: string;
@@ -43,7 +45,7 @@ export function Table<T>({
   const showLoading = loading && !rows;
   return (
     <div className="table-wrap" style={maxHeight ? { maxHeight } : undefined}>
-      <table className={`table${compact ? " compact" : ""}`}>
+      <table className={`table${compact ? " compact" : ""}`} aria-busy={showLoading || undefined}>
         <thead>
           <tr>
             {columns.map((c) => (
@@ -54,13 +56,7 @@ export function Table<T>({
           </tr>
         </thead>
         <tbody>
-          {showLoading && (
-            <tr>
-              <td colSpan={columns.length}>
-                <Loading />
-              </td>
-            </tr>
-          )}
+          {showLoading && <TableSkeleton cols={columns.length} />}
           {!showLoading && rows && rows.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="wrap">
@@ -109,12 +105,12 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
     <div className="pager">
       <span className="muted small">{tr("c.rowsOf", { from, to, total })}</span>
       <div className="row gap8">
-        <button className="btn secondary small" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={tr("c.previous")}>
-          ‹
+        <button className="btn secondary small icon-only" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={tr("c.previous")}>
+          <Icon name="chevron-left" size={16} />
         </button>
         <span className="small">{tr("c.page", { page, pages })}</span>
-        <button className="btn secondary small" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={tr("c.next")}>
-          ›
+        <button className="btn secondary small icon-only" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={tr("c.next")}>
+          <Icon name="chevron-right" size={16} />
         </button>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Chip, ErrorBanner, Field, T, useAuth } from "@petals/mobile";
+import { Chip, ErrorBanner, Field, Icon, T, useAuth } from "@petals/mobile";
 import { Avatar, Banner, Btn, ChipRow, ErrorState, LoadingBlock, Page, Stars, TextArea, colors } from "../../../components/ui";
 import { useCatalog } from "../../../hooks/useCatalog";
 import { useQuery } from "../../../hooks/useQuery";
@@ -60,7 +60,7 @@ export default function Rate() {
       <Page onBack={() => router.back()} title="" footer={<Btn variant="ghost" label={t("common.done")} onPress={() => router.back()} />}>
         <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
           <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: colors.successBg, alignItems: "center", justifyContent: "center" }}>
-            <T style={{ fontSize: 40, lineHeight: 48, color: colors.success }}>✓</T>
+            <Icon name="checkmark" size={44} color={colors.success} />
           </View>
           <T variant="h2" style={{ textAlign: "center" }}>{t("rate.thanks")}</T>
         </View>
@@ -94,7 +94,7 @@ export default function Rate() {
       <View style={{ alignItems: "center", gap: 10 }}>
         <Avatar name={name} size={72} />
         <T variant="h3">{t("rate.how", { name })}</T>
-        <Stars value={stars} onChange={setStars} />
+        <Stars value={stars} onChange={setStars} size={44} />
       </View>
       <View style={{ gap: 10 }}>
         <T style={{ fontWeight: "700" }}>{t("rate.tip")}</T>

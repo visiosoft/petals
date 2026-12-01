@@ -1,68 +1,159 @@
-import { NavLink, Outlet } from "react-router";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import type { MessageKey } from "@petals/i18n";
 import { useAuth } from "../auth";
 import { useLocale } from "../locale";
-import { NAV } from "../nav";
+import { NAV_FOOTER, NAV_GROUPS, type NavItem } from "../nav";
 import { useApi, useInterval } from "../hooks";
 import { closeRealtime, useRealtime } from "../realtime";
+import { useT } from "../strings";
 import type { Overview } from "../api/types";
+import { Icon } from "../components/Icon";
+import { Menu, MenuItem, MenuSeparator } from "../components/Menu";
+import { Avatar } from "../components/ui";
 
-/** Sidebar counts come from the overview endpoint (partner applications, open support issues). */
+/** Sidebar counts come from the overview endpoint (partner applications, open support issues, live alerts). */
 function useBadges() {
-  const { data, reload } = useApi<Pick<Overview, "partnerApplications" | "support">>("/v1/admin/overview");
+  const { data, reload } = useApi<Pick<Overview, "partnerApplications" | "support" | "needsAttention">>("/v1/admin/overview");
   useInterval(() => void reload(), 60_000);
   useRealtime({ alert: () => void reload(), "alert.resolved": () => void reload() });
-  return { applications: data?.partnerApplications ?? 0, support: data?.support.open ?? 0 };
+  return { applications: data?.partnerApplications ?? 0, support: data?.support.open ?? 0, alerts: data?.needsAttention.length ?? 0 };
 }
+
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform);
 
 export function Shell() {
   const { user, signOut } = useAuth();
-  const { t, toggle } = useLocale();
+  const { t, locale, toggle } = useLocale();
+  const tr = useT();
+  const navigate = useNavigate();
+  const location = useLocation();
   const badges = useBadges();
-  const initials = (user?.name ?? user?.email ?? "?").split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const displayName = user?.name ?? user?.email ?? "?";
+
+  // Ctrl/⌘+K focuses the global search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Close the stacked menu after navigating.
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  function submitSearch(e: FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    navigate(q ? `/bookings?q=${encodeURIComponent(q)}` : "/bookings");
+    searchRef.current?.blur();
+  }
+
+  function logout() {
+    closeRealtime();
+    void signOut();
+  }
+
+  function item(n: NavItem) {
+    const count = n.badge ? badges[n.badge] : 0;
+    return (
+      <NavLink key={n.path} to={n.path} end={n.path === "/"} className={({ isActive }) => (isActive ? "on" : undefined)} title={t(n.label)}>
+        <Icon name={n.icon} size={18} />
+        <span className="nav-label">{t(n.label)}</span>
+        {count > 0 && <span className={`nav-badge${n.badge === "support" ? " bad" : ""}`}>{count}</span>}
+      </NavLink>
+    );
+  }
 
   return (
     <div className="app">
-      <aside className="side">
-        <div className="brand">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          <span>Petals Admin</span>
-        </div>
-        <nav className="nav" aria-label="Main">
-          {NAV.map((n) => {
-            const count = n.badge ? badges[n.badge] : 0;
-            return (
-              <NavLink key={n.path} to={n.path} end={n.path === "/"} className={({ isActive }) => (isActive ? "on" : undefined)}>
-                <span>{t(n.label)}</span>
-                {count > 0 && <span className={`nav-badge${n.badge === "support" ? " bad" : ""}`}>{count}</span>}
-              </NavLink>
-            );
-          })}
-        </nav>
-        <div className="me">
-          <span className="avatar">{initials}</span>
-          <div>
-            <div className="me-name">{user?.name ?? user?.email}</div>
-            {user?.adminRole && <div className="small muted">{t(`admin.role.${user.adminRole}` as MessageKey)}</div>}
+      <aside className={`side${menuOpen ? " open" : ""}`}>
+        <div className="brand-card">
+          <img src="/favicon.svg" alt="" width={34} height={34} />
+          <div className="brand-text">
+            <div className="brand-name">Petals Admin</div>
+            <div className="brand-sub">{tr("ui.workspaceSub")}</div>
           </div>
         </div>
+
+        <nav className="nav" aria-label="Main">
+          <Link to="/live" className="nav-updates" title={tr("ui.updates")}>
+            <Icon name="bell" size={18} />
+            <span className="nav-label">{tr("ui.updates")}</span>
+            {badges.alerts > 0 && <span className="nav-badge alert">{badges.alerts}</span>}
+          </Link>
+          {NAV_GROUPS.map((g) => (
+            <div key={g.label} className="nav-group">
+              <div className="nav-group-label">{tr(g.label)}</div>
+              {g.items.map(item)}
+            </div>
+          ))}
+        </nav>
+
+        <div className="nav nav-foot">{NAV_FOOTER.map(item)}</div>
       </aside>
+      {menuOpen && <div className="side-scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
+
       <div className="main">
         <header className="topbar">
-          <button className="btn ghost small" onClick={toggle}>{t("common.switchLanguage")}</button>
-          <button
-            className="btn secondary small"
-            onClick={() => {
-              closeRealtime();
-              void signOut();
-            }}
-          >
-            {t("common.signOut")}
+          <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen((o) => !o)} aria-label={tr("ui.menu")} aria-expanded={menuOpen}>
+            <Icon name={menuOpen ? "x" : "menu"} />
           </button>
+          <form className="search-box" role="search" onSubmit={submitSearch}>
+            <Icon name="search" size={18} />
+            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && searchRef.current?.blur()} placeholder={tr("ui.searchBox")} aria-label={tr("ui.searchAria")} />
+            <kbd className="kbd" aria-hidden>
+              {isMac ? "⌘ K" : "Ctrl K"}
+            </kbd>
+          </form>
+          <span className="grow" />
+          <button type="button" className="btn ghost small lang-btn" onClick={toggle} aria-label={t("common.switchLanguage")} title={t("common.switchLanguage")}>
+            <Icon name="globe" size={16} />
+            {locale.toUpperCase()}
+          </button>
+          <Menu
+            label={tr("ui.account")}
+            triggerClassName="user-btn"
+            trigger={
+              <>
+                <Avatar name={displayName} size={34} />
+                <span className="user-meta">
+                  <span className="user-name">{displayName}</span>
+                  {user?.adminRole && <span className="user-role">{t(`admin.role.${user.adminRole}` as MessageKey)}</span>}
+                </span>
+                <Icon name="chevron-down" size={16} />
+              </>
+            }
+          >
+            <div className="menu-head">
+              <div className="strong">{displayName}</div>
+              {user?.email && user.name && <div className="hint">{user.email}</div>}
+              {user?.adminRole && <div className="hint">{tr("shell.roleLabel", { role: t(`admin.role.${user.adminRole}` as MessageKey) })}</div>}
+            </div>
+            <MenuItem icon="settings" onClick={() => navigate("/settings")}>
+              {t("admin.nav.settings")}
+            </MenuItem>
+            <MenuItem icon="globe" onClick={toggle}>
+              {t("common.switchLanguage")}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon="log-out" onClick={logout} danger>
+              {t("common.signOut")}
+            </MenuItem>
+          </Menu>
         </header>
-        <Outlet />
+        <main className="content">
+          <Outlet />
+        </main>
       </div>
     </div>
   );
 }
-

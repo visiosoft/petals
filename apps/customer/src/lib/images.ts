@@ -1,0 +1,36 @@
+/** Photos used across the app. Swap a file here and every screen updates. */
+// Transparent cut-out of a cleaner holding a supplies bucket (roughly square, subject centred / lower right).
+export const cleanerHero = require("../../assets/images/cleaner-hero.webp");
+// Friendly surprised helper with cleaning bottles: empty, error and "sorry" states.
+export const surprisedHelper = require("../../assets/images/surprised-helper.webp");
+
+// Stock photos per service (Pexels, see assets/images/services/CREDITS.md).
+const SERVICE_PHOTOS = {
+  deep: require("../../assets/images/services/deep-cleaning.jpg"),
+  move: require("../../assets/images/services/move-in-out.jpg"),
+  sofa: require("../../assets/images/services/sofa-carpet.jpg"),
+  ac: require("../../assets/images/services/ac-cleaning.jpg"),
+  disinfect: require("../../assets/images/services/disinfection.jpg"),
+  office: require("../../assets/images/services/office-cleaning.jpg"),
+  construct: require("../../assets/images/services/post-construction.jpg"),
+};
+/** Wide, bright living room used softly behind banners. */
+export const homeHero = require("../../assets/images/services/home-hero.jpg");
+
+/**
+ * Photo for a service. Pass the slug ("deep-cleaning") or, where only the name is known, the English name.
+ * home-cleaning returns null (it keeps the cut-out / icon); unknown services return undefined.
+ */
+export function serviceImage(slugOrName: string | null | undefined) {
+  const s = (slugOrName ?? "").toLowerCase();
+  if (!s) return undefined;
+  if (s.includes("deep")) return SERVICE_PHOTOS.deep;
+  if (s.includes("move")) return SERVICE_PHOTOS.move;
+  if (s.includes("sofa") || s.includes("carpet") || s.includes("mattress")) return SERVICE_PHOTOS.sofa;
+  if (/(^|[^a-z])ac([^a-z]|$)|air.?con/.test(s)) return SERVICE_PHOTOS.ac;
+  if (s.includes("disinfect") || s.includes("sanit")) return SERVICE_PHOTOS.disinfect;
+  if (s.includes("office") || s.includes("commercial")) return SERVICE_PHOTOS.office;
+  if (s.includes("construct")) return SERVICE_PHOTOS.construct;
+  if (s.includes("home")) return null;
+  return undefined;
+}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ErrorBanner, T, textStyle, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
+import { ErrorBanner, T, textStyle, withFont, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
 import { useT } from "../../../lib/i18n";
 import { useApi } from "../../../hooks/useApi";
 import type { ChatMessage } from "../../../lib/types";
@@ -80,7 +80,7 @@ export default function Chat() {
               placeholderTextColor={theme.textMuted}
               multiline
               maxLength={2000}
-              style={[textStyle("bodyM"), { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, borderWidth: 1.5, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 }]}
+              style={withFont([textStyle("bodyM"), { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, borderWidth: 1.5, borderColor: theme.border, backgroundColor: theme.surface, color: theme.text, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 }])}
             />
             <Pressable
               accessibilityRole="button"

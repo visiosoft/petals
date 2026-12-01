@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { DateStrip, PriceLines, SlotGrid } from "../../components/booking";
 import { Banner, Btn, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { dubaiDate, hoursLabel } from "../../lib/dates";
+import { serviceImage, surprisedHelper } from "../../lib/images";
 import { useT } from "../../lib/i18n";
 import { openCheckout } from "../../lib/pay";
 import type { Address, Availability, BusinessOverview, CreateBookingResult, Favourite, PropertyType, Quote } from "../../lib/types";
@@ -217,15 +219,14 @@ export default function BookFlow() {
   return (
     <Page
       onBack={back}
-      title={stepTitles[step - 1]}
-      right={<T variant="bodyS" muted style={{ fontWeight: "600" }}>{t("book.stepOf", { n: step, total: STEPS })}</T>}
+      title={service ? tr.name(service) : t("book.title")}
       footer={
         <>
           <ErrorBanner message={submitError} />
           <Inline gap={16}>
             <View style={{ minWidth: 96 }}>
               <T variant="caption" muted>{t("book.totalVat")}</T>
-              <T variant="h3">{quote ? tr.money(quote.totalFils) : "—"}</T>
+              <T variant="h3" style={{ color: theme.primary }}>{quote ? tr.money(quote.totalFils) : "—"}</T>
             </View>
             <Btn
               flex
@@ -238,10 +239,21 @@ export default function BookFlow() {
         </>
       }
     >
-      <ProgressBar value={step / STEPS} />
+      <View style={{ gap: 10 }}>
+        <ProgressBar value={step / STEPS} />
+        <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{t("book.stepOf", { n: step, total: STEPS })}</T>
+        <T variant="h1" style={{ fontWeight: "800" }}>{stepTitles[step - 1]}</T>
+      </View>
 
       {step === 1 ? (
         <>
+          {serviceImage(service.slug) ? (
+            <View style={{ height: 120, borderRadius: 22, overflow: "hidden", backgroundColor: theme.primarySoft, justifyContent: "flex-end" }}>
+              <Image source={serviceImage(service.slug)} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", width: "100%", height: "100%" }} />
+              <LinearGradient colors={["rgba(20,16,50,0)", "rgba(20,16,50,0.7)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 80 }} />
+              <T variant="h4" style={{ color: "#fff", padding: 14 }} numberOfLines={1}>{tr.name(service)}</T>
+            </View>
+          ) : null}
           <Section title={t("book.propertyType")}>
             <ChipRow>
               {PROPERTY_TYPES.map((pt) => (
@@ -341,6 +353,8 @@ export default function BookFlow() {
               avail.data.slots.some((s) => s.available) ? (
                 <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} />
               ) : (
+                <View style={{ gap: 8, alignItems: "center" }}>
+                <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 150, height: 150 }} />
                 <Banner tone="warning" title={t("book.fullyBooked")} body={t("book.fullyBookedBody")}>
                   {(() => {
                     const i = avail.data.days.indexOf(date ?? "");
@@ -348,6 +362,7 @@ export default function BookFlow() {
                     return nextDay ? <LinkBtn label={t("book.tryNextDay")} onPress={() => (setDate(nextDay), setStartAt(null))} /> : null;
                   })()}
                 </Banner>
+                </View>
               )
             ) : avail.error ? (
               <ErrorState error={avail.error} onRetry={() => avail.reload()} />
@@ -372,7 +387,7 @@ export default function BookFlow() {
                       onPress={() => setFrequency(f.v)}
                       style={{
                         minHeight: 64,
-                        borderRadius: 16,
+                        borderRadius: 20,
                         borderWidth: 1.5,
                         padding: 12,
                         justifyContent: "center",

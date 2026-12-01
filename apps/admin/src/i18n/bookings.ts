@@ -2,7 +2,7 @@
 const en = {
   // List
   "bk.matchCount": "{n} bookings match",
-  "bk.phoneBooking": "+ Phone booking",
+  "bk.phoneBooking": "Phone booking",
   "bk.searchPlaceholder": "Booking ref, customer name or phone",
   "bk.allStatuses": "Status: all",
   "bk.filter.unassigned": "Waiting for a partner",
@@ -258,7 +258,7 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "bk.matchCount": "{n} reservas coinciden",
-  "bk.phoneBooking": "+ Reserva telefónica",
+  "bk.phoneBooking": "Reserva telefónica",
   "bk.searchPlaceholder": "Referencia, nombre o teléfono del cliente",
   "bk.allStatuses": "Estado: todos",
   "bk.filter.unassigned": "Esperando profesional",

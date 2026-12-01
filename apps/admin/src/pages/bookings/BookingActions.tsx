@@ -1,3 +1,4 @@
+import { Icon } from "../../components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { REFUND_LIMIT_FILS, nextStatuses, type JobStatus } from "@petals/shared";
@@ -44,7 +45,7 @@ function CandidateTable({ bookingId, onPick, busy, pickLabel }: { bookingId: str
     },
     { key: "score", header: tr("bk.cand.score"), render: (c) => <b>{c.score}</b> },
     { key: "dist", header: tr("bk.cand.distance"), render: (c) => tr("bk.cand.km", { km: c.distanceKm, min: c.etaMin }) },
-    { key: "rating", header: tr("bk.cand.rating"), render: (c) => (c.rating != null ? `${c.rating} ★` : "—") },
+    { key: "rating", header: tr("bk.cand.rating"), render: (c) => (c.rating != null ? <span className="row gap4">{c.rating}<Icon name="star" size={13} /></span> : "—") },
     { key: "day", header: tr("bk.cand.jobsThatDay"), render: (c) => c.jobsThatDay, align: "center" },
     {
       key: "flags",

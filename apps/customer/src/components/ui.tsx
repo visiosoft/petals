@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -17,11 +18,12 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Empty, ErrorBanner, Header, T, textStyle, useTheme } from "@petals/mobile";
+import { Avatar as KitAvatar, ErrorBanner, Icon, T, round, textStyle, withFont, useTheme, type IconName } from "@petals/mobile";
+import { serviceImage, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
 
 export const colors = {
-  sand: "#F5E9D3",
+  sand: "#FFEFE9",
   coralInk: "#B42318",
   success: "#15803D",
   successBg: "#DCFCE7",
@@ -29,8 +31,8 @@ export const colors = {
   warningBg: "#FEF3C7",
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
-  primary100: "#CCFBF1",
-  primary800: "#115E59",
+  primary100: "#EEEBFD",
+  primary800: "#4F42B8",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",
   star: "#F59E0B",
@@ -67,7 +69,11 @@ export function Page({
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {title !== undefined || back ? (
           <View style={styles.header}>
-            <Header title={title ?? ""} onBack={back} right={right} />
+            <View style={styles.headerRow}>
+              {back ? <BackButton onPress={back} /> : null}
+              <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>{title ?? ""}</T>
+              {right}
+            </View>
           </View>
         ) : null}
         {scroll ? (
@@ -84,6 +90,89 @@ export function Page({
         {footer ? <Footer>{footer}</Footer> : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/** Round white back button (chevron). */
+export function BackButton({ onPress }: { onPress: () => void }) {
+  const theme = useTheme();
+  const { t } = useT();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={onPress} hitSlop={8} style={[styles.round44, { backgroundColor: theme.surface }]}>
+      <Icon name="chevron-back" size={22} />
+    </Pressable>
+  );
+}
+
+/** Icon inside a soft tinted circle (list rows, empty states). */
+export function SoftIcon({ name, size = 44, tone = "primary" }: { name: IconName; size?: number; tone?: "primary" | "accent" | "neutral" }) {
+  const theme = useTheme();
+  const map = { primary: [theme.primarySoft, theme.primary], accent: [theme.accentSoft, theme.accent], neutral: [theme.raised, theme.textMuted] } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+      <Icon name={name} size={size * 0.48} color={fg} />
+    </View>
+  );
+}
+
+/** Rounded service thumbnail: the stock photo when there is one, otherwise the icon in a soft tile. */
+export function ServiceThumb({ slug, icon, size = 52 }: { slug: string | null | undefined; icon: IconName; size?: number }) {
+  const theme = useTheme();
+  const img = serviceImage(slug);
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, overflow: "hidden", backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}>
+      {img ? <Image source={img} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: size, height: size }} /> : <Icon name={icon} size={size * 0.48} color={theme.primary} />}
+    </View>
+  );
+}
+
+/** Rounded white card with a soft shadow (radius 22). */
+export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+  const theme = useTheme();
+  const body = <View style={[styles.card, { backgroundColor: theme.surface }, style]}>{children}</View>;
+  if (!onPress) return body;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}>
+      {body}
+    </Pressable>
+  );
+}
+
+/** List row: optional leading icon, title, subtitle, right side and a chevron when tappable. */
+export function Row({ title, subtitle, right, onPress, icon, leading, chevron }: { title: string; subtitle?: string | null; right?: ReactNode; onPress?: () => void; icon?: ReactNode; leading?: IconName; chevron?: boolean }) {
+  const theme = useTheme();
+  const showChevron = chevron ?? (!!onPress && !right);
+  return (
+    <Pressable accessibilityRole={onPress ? "button" : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.listRow, { opacity: pressed ? 0.7 : 1, borderBottomColor: theme.raised }]}>
+      {leading ? <SoftIcon name={leading} /> : icon}
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="bodyM" style={{ fontWeight: "600" }}>{title}</T>
+        {subtitle ? <T variant="bodyS" muted>{subtitle}</T> : null}
+      </View>
+      {right}
+      {showChevron ? <Icon name="chevron-forward" size={18} color={theme.textMuted} /> : null}
+    </Pressable>
+  );
+}
+
+/** Friendly empty state: icon in a soft circle, title, text and an optional action. */
+export function Empty({ title, body, action, icon, photo = true }: { title: string; body?: string; action?: ReactNode; icon?: IconName; photo?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.empty}>
+      {photo && !icon ? (
+        <View style={{ width: 200, height: 180, alignItems: "center", justifyContent: "flex-end" }}>
+          <View style={{ position: "absolute", bottom: 0, width: 170, height: 170, borderRadius: 85, backgroundColor: theme.primarySoft }} />
+          <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 190, height: 190, marginBottom: 6 }} />
+        </View>
+      ) : (
+        <SoftIcon name={icon ?? "sparkles-outline"} size={84} />
+      )}
+      <T variant="h4" style={{ textAlign: "center" }}>{title}</T>
+      {body ? <T muted style={{ textAlign: "center" }}>{body}</T> : null}
+      {action}
+    </View>
   );
 }
 
@@ -135,7 +224,7 @@ export function Btn({
       disabled={inactive}
       style={({ pressed }) => [
         styles.btn,
-        { minHeight: small ? 44 : 52, paddingHorizontal: small ? 16 : 22, backgroundColor: l.bg, borderColor: l.border ?? "transparent", borderWidth: l.border ? 1.5 : 0, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
+        { minHeight: small ? 44 : 54, paddingHorizontal: small ? 18 : 24, backgroundColor: l.bg, borderColor: l.border ?? "transparent", borderWidth: l.border ? 1.5 : 0, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
         flex && { flex: 1 },
         style,
       ]}
@@ -182,7 +271,7 @@ export function Stepper({
           onPress={() => onChange(Math.round((value - step) * 100) / 100)}
           style={[styles.stepBtn, { borderWidth: 1.5, borderColor: theme.border, backgroundColor: theme.surface, opacity: canDown ? 1 : 0.4 }]}
         >
-          <T variant="h3">−</T>
+          <Icon name="remove" size={22} />
         </Pressable>
         <T variant="h4" style={{ minWidth: 28, textAlign: "center" }}>{display ?? String(value)}</T>
         <Pressable
@@ -192,7 +281,7 @@ export function Stepper({
           onPress={() => onChange(Math.round((value + step) * 100) / 100)}
           style={[styles.stepBtn, { backgroundColor: theme.primary, opacity: canUp ? 1 : 0.4 }]}
         >
-          <T variant="h3" style={{ color: theme.onPrimary }}>+</T>
+          <Icon name="add" size={22} color={theme.onPrimary} />
         </Pressable>
       </View>
     </View>
@@ -248,7 +337,7 @@ export function Option({
           { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected && kind === "check" ? theme.primary : "transparent" },
         ]}
       >
-        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: theme.primary }]} /> : <T variant="caption" style={{ color: "#fff", fontWeight: "800" }}>✓</T> : null}
+        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: theme.primary }]} /> : <Icon name="checkmark" size={14} color="#fff" /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <T style={{ fontWeight: "700" }}>{title}</T>
@@ -273,7 +362,7 @@ export function Sheet({ visible, onClose, title, children, footer }: { visible: 
           <View style={styles.rowBetween}>
             <T variant="h3" style={{ flex: 1 }}>{title}</T>
             <Pressable accessibilityRole="button" accessibilityLabel={t("common.close")} onPress={onClose} hitSlop={12} style={styles.closeBtn}>
-              <T variant="h3" muted>×</T>
+              <Icon name="close" size={22} color={theme.textMuted} />
             </Pressable>
           </View>
           <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: 14, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
@@ -286,21 +375,9 @@ export function Sheet({ visible, onClose, title, children, footer }: { visible: 
   );
 }
 
-/** Round initials avatar ("Fatima R." → "FR"). */
-export function Avatar({ name, size = 48 }: { name: string | null | undefined; size?: number }) {
-  const initials =
-    (name ?? "?")
-      .replace(/\./g, "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((p) => p[0]!.toUpperCase())
-      .join("") || "?";
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.primary100, alignItems: "center", justifyContent: "center" }}>
-      <T style={{ fontWeight: "700", color: colors.primary800, fontSize: size * 0.33 }}>{initials}</T>
-    </View>
-  );
+/** Round avatar: initials today, a real photo when `uri` is passed. */
+export function Avatar({ name, size = 48, uri, verified }: { name: string | null | undefined; size?: number; uri?: string | null; verified?: boolean }) {
+  return <KitAvatar name={(name ?? "?").replace(/\./g, "")} uri={uri} size={size} verified={verified} />;
 }
 
 /** Loading → error (with retry) → content. */
@@ -333,7 +410,7 @@ export function Stars({ value, onChange, size = 36 }: { value: number; onChange?
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center" }} accessibilityRole={onChange ? "adjustable" : "text"} accessibilityValue={{ now: value, min: 0, max: 5 }}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Pressable key={n} disabled={!onChange} onPress={() => onChange?.(n)} hitSlop={4} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }} accessibilityLabel={`${n}`}>
-          <T style={{ fontSize: size, lineHeight: size + 6, color: n <= value ? colors.star : theme.border }}>★</T>
+          <Icon name={n <= value ? "star" : "star-outline"} size={size} color={n <= value ? colors.star : theme.border} />
         </Pressable>
       ))}
     </View>
@@ -347,11 +424,11 @@ export function Banner({ tone = "info", title, body, children }: { tone?: "info"
     warning: [colors.warningBg, "#92400E"],
     success: [colors.successBg, "#166534"],
     error: [theme.errorBg, theme.errorText],
-    sand: [colors.sand, theme.text],
+    sand: [theme.accentSoft, theme.text],
   } as const;
   const [bg, fg] = map[tone];
   return (
-    <View accessibilityRole={tone === "error" || tone === "warning" ? "alert" : undefined} style={{ backgroundColor: bg, borderRadius: 16, padding: 16, gap: 6 }}>
+    <View accessibilityRole={tone === "error" || tone === "warning" ? "alert" : undefined} style={{ backgroundColor: bg, borderRadius: 20, padding: 16, gap: 6 }}>
       {title ? <T style={{ color: fg, fontWeight: "700" }}>{title}</T> : null}
       {body ? <T variant="bodyS" style={{ color: fg }}>{body}</T> : null}
       {children}
@@ -362,7 +439,7 @@ export function Banner({ tone = "info", title, body, children }: { tone?: "info"
 export function ProgressBar({ value }: { value: number }) {
   const theme = useTheme();
   return (
-    <View style={{ height: 6, borderRadius: 999, backgroundColor: colors.gray200, overflow: "hidden" }}>
+    <View style={{ height: 8, borderRadius: 999, backgroundColor: theme.raised, overflow: "hidden" }}>
       <View style={{ width: `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`, height: "100%", backgroundColor: theme.primary, borderRadius: 999 }} />
     </View>
   );
@@ -413,7 +490,7 @@ export function TextArea({ label, ...input }: TextInputProps & { label: string }
         selectionColor={theme.primary}
         maxFontSizeMultiplier={2}
         {...input}
-        style={[textStyle("bodyM"), styles.textarea, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }, input.style]}
+        style={withFont([textStyle("bodyM"), styles.textarea, { borderColor: theme.border, backgroundColor: theme.surface, color: theme.text }, input.style])}
       />
     </View>
   );
@@ -428,12 +505,12 @@ export function Inline({ children, gap = 12, style }: { children: ReactNode; gap
   return <View style={[{ flexDirection: "row", alignItems: "center", gap }, style]}>{children}</View>;
 }
 
-/** Round icon button (44 px) holding a text glyph. */
-export function IconBtn({ glyph, label, onPress, badge }: { glyph: string; label: string; onPress: () => void; badge?: number }) {
+/** Round icon button (44 px) holding a line icon. */
+export function IconBtn({ icon, label, onPress, badge }: { icon: IconName; label: string; onPress: () => void; badge?: number }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.iconBtn, { backgroundColor: theme.surface }]}>
-      <T variant="h4">{glyph}</T>
+      <Icon name={icon} size={22} />
       {badge ? (
         <View style={styles.badge}>
           <T variant="caption" style={{ color: "#fff", fontWeight: "700", fontSize: 10, lineHeight: 12 }}>{badge > 9 ? "9+" : badge}</T>
@@ -448,21 +525,26 @@ export { ErrorBanner };
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   header: { paddingHorizontal: 20, paddingTop: 4 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
+  round44: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  card: { borderRadius: round.card, padding: 16, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8, borderBottomWidth: 1 },
+  empty: { alignItems: "center", gap: 10, padding: 32 },
   body: { padding: 20, paddingBottom: 32, flexGrow: 1 },
-  footer: { paddingHorizontal: 20, paddingTop: 12, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
+  footer: { paddingHorizontal: 20, paddingTop: 16, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 8, borderTopLeftRadius: round.sheet, borderTopRightRadius: round.sheet },
   btn: { borderRadius: 999, alignItems: "center", justifyContent: "center" },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 12 },
   stepBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  option: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1.5, borderRadius: 16, padding: 14, minHeight: 56 },
+  option: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1.5, borderRadius: 20, padding: 14, minHeight: 60 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
   check: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   scrim: { flex: 1, backgroundColor: "rgba(20,32,31,0.4)" },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 8, gap: 12 },
+  sheet: { borderTopLeftRadius: round.sheet, borderTopRightRadius: round.sheet, paddingHorizontal: 20, paddingTop: 8, gap: 12 },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 4 },
   closeBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  textarea: { minHeight: 96, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  textarea: { minHeight: 96, borderWidth: 1.5, borderRadius: round.input, paddingHorizontal: 14, paddingVertical: 12 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#14201F", shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   badge: { position: "absolute", top: 4, right: 4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: "#B91C1C", alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
 });

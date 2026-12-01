@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { TextInput, View } from "react-native";
-import { T, useTheme } from "@petals/mobile";
+import { T, useTheme, withFont } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 
 /** Web stand-in (maps need a phone): same exports as maps.tsx, shown as plain coordinates. */
@@ -33,8 +33,8 @@ export function PinPicker({ value, onChange }: { value: LatLng; onChange: (c: La
     <View style={{ gap: 6 }}>
       <T variant="caption" muted>Latitude, longitude (the map needs a phone)</T>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <TextInput style={box} value={lat} onChangeText={(v) => { setLat(v); push(v, lng); }} keyboardType="numeric" />
-        <TextInput style={box} value={lng} onChangeText={(v) => { setLng(v); push(lat, v); }} keyboardType="numeric" />
+        <TextInput style={withFont(box)} value={lat} onChangeText={(v) => { setLat(v); push(v, lng); }} keyboardType="numeric" />
+        <TextInput style={withFont(box)} value={lng} onChangeText={(v) => { setLng(v); push(lat, v); }} keyboardType="numeric" />
       </View>
     </View>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { useT } from "../strings";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 /**
  * Dialog. Closes on Escape and backdrop click.
@@ -74,7 +75,7 @@ export function Modal({
         <div className="modal-head">
           <h2 className="h3">{title}</h2>
           <button type="button" className="modal-x" onClick={onClose} aria-label={tr("c.close")}>
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
         {onSubmit ? (

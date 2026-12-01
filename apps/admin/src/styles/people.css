@@ -6,13 +6,13 @@
 .text-bad { color: var(--color-error-fg); }
 
 .doc-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.doc-thumb { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 6px; border-radius: 12px; border: 1.5px solid var(--color-gray-200); background: #fff; cursor: pointer; text-align: left; }
+.doc-thumb { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: #fff; cursor: pointer; text-align: left; }
 .doc-thumb.on { border-color: var(--color-primary-700); background: var(--color-primary-50); }
 .doc-thumb img, .doc-thumb .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--color-gray-100); display: grid; place-items: center; font-weight: 800; color: var(--color-gray-600); }
 
 .checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .checks li { display: flex; gap: 8px; align-items: center; font-weight: 600; }
-.checks li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; flex-shrink: 0; }
+.checks li > span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; flex-shrink: 0; }
 .checks li.ok span { background: var(--color-success-bg); color: var(--color-success-ink); }
 .checks li.bad span { background: var(--color-error-bg); color: var(--color-error-ink); }
 

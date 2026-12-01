@@ -1,15 +1,27 @@
 import { useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Card, Divider, Money, Pill, PriceLine, Row, SectionTitle, Segmented, T, useTheme } from "@petals/mobile";
+import { Icon, Segmented, T, useTheme, type IconName } from "@petals/mobile";
 import { useT } from "../../lib/i18n";
 import { usePartner } from "../../lib/partner";
 import { useApi } from "../../hooks/useApi";
 import { addDays, dateAtNoon, dubaiDate } from "../../lib/dates";
 import type { Earnings as EarningsData, Payout, RatingItem } from "../../lib/types";
-import { Bars, Loader, SosButton, Stat } from "../../components/common";
+import { EmptyState } from "../../components/EmptyState";
+import { Bars, Loader, SosButton } from "../../components/common";
+import { BrandGradient, Card, Heading, IconBadge, StatTile, StatusPill, type Tone } from "../../components/ui";
 
 type Period = "today" | "week" | "month";
+
+function Line({ icon, tone, label, value, strong }: { icon: IconName; tone: Tone; label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+      <IconBadge name={icon} tone={tone} size={36} />
+      <T variant={strong ? "h4" : "bodyM"} style={{ flex: 1, fontWeight: strong ? "800" : "500" }}>{label}</T>
+      <T variant={strong ? "h4" : "bodyM"} style={{ fontWeight: "800" }}>{value}</T>
+    </View>
+  );
+}
 
 export default function Earnings() {
   const tx = useT();
@@ -43,119 +55,139 @@ export default function Earnings() {
     void refresh();
   };
 
+  const scoreColor = stats ? (stats.score >= 85 ? "#16A34A" : stats.score >= 70 ? theme.primary : "#D97706") : theme.primary;
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={theme.primary} />}>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <T variant="h2" style={{ flex: 1 }}>{t("earnings.title")}</T>
-          <SosButton />
-        </View>
-        <Segmented
-          options={[{ value: "today", label: t("earnings.today") }, { value: "week", label: t("earnings.week") }, { value: "month", label: t("earnings.month") }]}
-          value={period}
-          onChange={setPeriod}
-        />
-        <Loader loading={earnings.loading} error={earnings.error} onRetry={() => void earnings.reload()} hasData={!!e}>
-          {e ? (
-            <View style={{ gap: 14 }}>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={theme.primary} />}>
+        <BrandGradient>
+          <SafeAreaView edges={["top"]}>
+            <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 22, gap: 14 }}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <T variant="h2" style={{ flex: 1, color: "#FFFFFF", fontWeight: "800" }}>{t("earnings.title")}</T>
+                <SosButton />
+              </View>
+              <Segmented
+                options={[{ value: "today", label: t("earnings.today") }, { value: "week", label: t("earnings.week") }, { value: "month", label: t("earnings.month") }]}
+                value={period}
+                onChange={setPeriod}
+              />
               <View>
-                <T variant="bodyS" muted>{t("earnings.since", { date: tx.dt(e.from, { time: false }) })}</T>
-                <Money fils={e.totalFils} variant="h1" bold />
+                <T variant="bodyS" style={{ color: "rgba(255,255,255,0.8)" }}>{e ? t("earnings.since", { date: tx.dt(e.from, { time: false }) }) : t("common.loading")}</T>
+                <T variant="display" style={{ color: "#FFFFFF", fontSize: 44, lineHeight: 52, fontWeight: "800" }} adjustsFontSizeToFit numberOfLines={1}>{e ? tx.money(e.totalFils) : "—"}</T>
               </View>
-              {bars.length ? (
+            </View>
+          </SafeAreaView>
+        </BrandGradient>
+
+        <View style={{ padding: 20, gap: 14 }}>
+          <Loader loading={earnings.loading} error={earnings.error} onRetry={() => void earnings.reload()} hasData={!!e}>
+            {e ? (
+              <View style={{ gap: 14 }}>
+                {bars.length ? (
+                  <Card>
+                    <Bars items={bars} highlight={todayIdx >= 0 ? todayIdx : undefined} />
+                  </Card>
+                ) : null}
                 <Card>
-                  <Bars items={bars} highlight={todayIdx >= 0 ? todayIdx : undefined} />
+                  <Line icon="briefcase-outline" tone="primary" label={t("earnings.jobPay", { n: e.jobs })} value={tx.money(e.jobPayFils)} />
+                  <Line icon="heart-outline" tone="accent" label={t("earnings.tips")} value={tx.money(e.tipsFils)} />
+                  <Line icon="gift-outline" tone="warning" label={t("earnings.bonus")} value={tx.money(e.bonusFils)} />
+                  <Line icon="remove-circle-outline" tone="error" label={t("earnings.deductions")} value={tx.money(e.deductionsFils)} />
+                  <View style={{ height: 1, backgroundColor: theme.raised }} />
+                  <Line icon="wallet-outline" tone="success" label={t("earnings.total")} value={tx.money(e.totalFils)} strong />
+                  <T variant="caption" muted>{t("earnings.tipsNote")}</T>
                 </Card>
-              ) : null}
-              <Card>
-                <PriceLine label={t("earnings.jobPay", { n: e.jobs })} fils={e.jobPayFils} />
-                <PriceLine label={t("earnings.tips")} fils={e.tipsFils} />
-                <PriceLine label={t("earnings.bonus")} fils={e.bonusFils} />
-                <PriceLine label={t("earnings.deductions")} fils={e.deductionsFils} />
-                <Divider />
-                <PriceLine label={t("earnings.total")} fils={e.totalFils} strong />
-                <T variant="caption" muted>{t("earnings.tipsNote")}</T>
-              </Card>
-              <Card>
-                <T variant="bodyS" muted>{t("earnings.available")}</T>
-                <Money fils={Math.max(0, e.availableFils)} variant="h2" bold />
-                {e.cashHeldFils > 0 ? <T variant="bodyS" muted>{t("earnings.cashHeld", { amount: tx.money(e.cashHeldFils) })}</T> : null}
-                <T variant="bodyS" muted>
-                  {me?.bank ? t("earnings.payoutNote", { last4: me.bank.last4 }) : t("earnings.payoutNoteNoBank")}
-                </T>
-              </Card>
-            </View>
-          ) : null}
-        </Loader>
-
-        <SectionTitle>{t("earnings.payouts")}</SectionTitle>
-        <Loader loading={payouts.loading} error={payouts.error} onRetry={() => void payouts.reload()} hasData={!!payouts.data}>
-          {payouts.data?.length ? (
-            <Card>
-              {payouts.data.map((p) => (
-                <Row
-                  key={p.id}
-                  title={tx.money(p.amountFils)}
-                  subtitle={[tx.dt(p.paidAt, { time: false, year: true }), p.method === "cash" ? t("earnings.cash") : t("earnings.bankTransfer"), p.bankReference].filter(Boolean).join(" · ")}
-                  right={<Pill tone="success" label={t("earnings.paid")} />}
-                />
-              ))}
-            </Card>
-          ) : (
-            <Card>
-              <T muted>{t("earnings.noPayouts")}</T>
-            </Card>
-          )}
-        </Loader>
-
-        {stats ? (
-          <>
-            <SectionTitle>{t("perf.title")}</SectionTitle>
-            <Card>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <T variant="display">{stats.score}</T>
-                <View style={{ flex: 1 }}>
-                  <T muted>{t("perf.of100")}</T>
-                  <T variant="h4">{stats.score >= 85 ? t("perf.excellent") : stats.score >= 70 ? t("perf.good") : t("perf.needsWork")}</T>
-                </View>
-                <Pill tone="primary" label={t(`tier.${(["bronze", "silver", "gold"].includes(stats.tier) ? stats.tier : "bronze") as "bronze"}`)} />
-              </View>
-              <T variant="bodyS" muted>{t("perf.why")}</T>
-            </Card>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Stat label={t("perf.rating")} value={stats.rating != null ? `${stats.rating} ★ (${stats.ratingCount})` : t("home.noRating")} />
-              <Stat label={t("perf.onTime")} value={`${stats.onTimePct}%`} />
-            </View>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Stat label={t("perf.acceptance")} value={`${stats.acceptancePct}%`} />
-              <Stat label={t("perf.jobs")} value={String(stats.jobsDone)} />
-            </View>
-            {stats.strikes90d ? <T variant="bodyS" style={{ color: "#B45309" }}>{t("perf.strikes", { n: stats.strikes90d })}</T> : null}
-          </>
-        ) : null}
-
-        <SectionTitle>{t("perf.feedback")}</SectionTitle>
-        <Loader loading={ratings.loading} error={ratings.error} onRetry={() => void ratings.reload()} hasData={!!ratings.data}>
-          {ratings.data?.length ? (
-            ratings.data.map((r, i) => (
-              <Card key={i}>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  <T variant="bodyM" style={{ flex: 1, fontWeight: "700" }}>
-                    {"★".repeat(r.stars)}
-                    {"☆".repeat(Math.max(0, 5 - r.stars))} · {(r.customer ?? "").split(" ")[0]}
+                <Card style={{ backgroundColor: theme.primarySoft }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <IconBadge name="card-outline" size={44} />
+                    <View style={{ flex: 1 }}>
+                      <T variant="bodyS" muted>{t("earnings.available")}</T>
+                      <T variant="h2" style={{ fontWeight: "800" }}>{tx.money(Math.max(0, e.availableFils))}</T>
+                    </View>
+                  </View>
+                  {e.cashHeldFils > 0 ? <T variant="bodyS" muted>{t("earnings.cashHeld", { amount: tx.money(e.cashHeldFils) })}</T> : null}
+                  <T variant="bodyS" muted>
+                    {me?.bank ? t("earnings.payoutNote", { last4: me.bank.last4 }) : t("earnings.payoutNoteNoBank")}
                   </T>
-                  <T variant="bodyS" muted>{tx.dt(r.createdAt, { time: false })}</T>
-                </View>
-                {r.comment ? <T muted>“{r.comment}”</T> : null}
+                </Card>
+              </View>
+            ) : null}
+          </Loader>
+
+          <Heading>{t("earnings.payouts")}</Heading>
+          <Loader loading={payouts.loading} error={payouts.error} onRetry={() => void payouts.reload()} hasData={!!payouts.data}>
+            {payouts.data?.length ? (
+              <Card>
+                {payouts.data.map((p) => (
+                  <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 }}>
+                    <IconBadge name={p.method === "cash" ? "cash-outline" : "swap-horizontal-outline"} tone="success" />
+                    <View style={{ flex: 1 }}>
+                      <T variant="bodyM" style={{ fontWeight: "800" }}>{tx.money(p.amountFils)}</T>
+                      <T variant="bodyS" muted>{[tx.dt(p.paidAt, { time: false, year: true }), p.method === "cash" ? t("earnings.cash") : t("earnings.bankTransfer"), p.bankReference].filter(Boolean).join(" · ")}</T>
+                    </View>
+                    <StatusPill tone="success" icon="checkmark" label={t("earnings.paid")} />
+                  </View>
+                ))}
               </Card>
-            ))
-          ) : (
-            <Card>
-              <T muted>{t("perf.noFeedback")}</T>
-            </Card>
-          )}
-        </Loader>
+            ) : (
+              <Card>
+                <EmptyState title={t("earnings.noPayouts")} size={140} />
+              </Card>
+            )}
+          </Loader>
+
+          {stats ? (
+            <>
+              <Heading>{t("perf.title")}</Heading>
+              <Card>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                  <View style={{ width: 92, height: 92, borderRadius: 46, borderWidth: 8, borderColor: scoreColor, alignItems: "center", justifyContent: "center" }}>
+                    <T variant="h2" style={{ fontWeight: "800" }} maxFontSizeMultiplier={1.3}>{stats.score}</T>
+                  </View>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <T muted>{t("perf.of100")}</T>
+                    <T variant="h4" style={{ fontWeight: "800" }}>{stats.score >= 85 ? t("perf.excellent") : stats.score >= 70 ? t("perf.good") : t("perf.needsWork")}</T>
+                    <StatusPill tone={stats.tier === "gold" ? "warning" : "primary"} icon="ribbon-outline" label={t(`tier.${(["bronze", "silver", "gold"].includes(stats.tier) ? stats.tier : "bronze") as "bronze"}`)} />
+                  </View>
+                </View>
+                <T variant="bodyS" muted>{t("perf.why")}</T>
+              </Card>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <StatTile icon="star" tone="warning" label={t("perf.rating")} value={stats.rating != null ? `${stats.rating} (${stats.ratingCount})` : t("home.noRating")} />
+                <StatTile icon="time-outline" label={t("perf.onTime")} value={`${stats.onTimePct}%`} />
+              </View>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <StatTile icon="thumbs-up-outline" tone="info" label={t("perf.acceptance")} value={`${stats.acceptancePct}%`} />
+                <StatTile icon="checkmark-done" tone="success" label={t("perf.jobs")} value={String(stats.jobsDone)} />
+              </View>
+              {stats.strikes90d ? <T variant="bodyS" style={{ color: "#B45309" }}>{t("perf.strikes", { n: stats.strikes90d })}</T> : null}
+            </>
+          ) : null}
+
+          <Heading>{t("perf.feedback")}</Heading>
+          <Loader loading={ratings.loading} error={ratings.error} onRetry={() => void ratings.reload()} hasData={!!ratings.data}>
+            {ratings.data?.length ? (
+              ratings.data.map((r, i) => (
+                <Card key={i}>
+                  <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                    <View style={{ flexDirection: "row", gap: 1 }}>
+                      {[1, 2, 3, 4, 5].map((n) => <Icon key={n} name={n <= r.stars ? "star" : "star-outline"} size={16} color="#F59E0B" />)}
+                    </View>
+                    <T variant="bodyM" style={{ flex: 1, fontWeight: "700" }}>{(r.customer ?? "").split(" ")[0]}</T>
+                    <T variant="bodyS" muted>{tx.dt(r.createdAt, { time: false })}</T>
+                  </View>
+                  {r.comment ? <T muted>“{r.comment}”</T> : null}
+                </Card>
+              ))
+            ) : (
+              <Card>
+                <T muted>{t("perf.noFeedback")}</T>
+              </Card>
+            )}
+          </Loader>
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

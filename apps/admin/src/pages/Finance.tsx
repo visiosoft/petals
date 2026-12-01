@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../auth";
@@ -58,11 +59,11 @@ export function FinancePage() {
           <>
             <div className="month-picker">
               <button className="btn secondary small" onClick={() => setMonth(addMonths(month, -1))} aria-label={tr("c.previous")}>
-                ‹
+                <Icon name="chevron-left" size={16} />
               </button>
               <span className="strong">{fmt.month(month)}</span>
               <button className="btn secondary small" disabled={month >= thisMonth} onClick={() => setMonth(addMonths(month, 1))} aria-label={tr("c.next")}>
-                ›
+                <Icon name="chevron-right" size={16} />
               </button>
             </div>
             <button className="btn secondary small" onClick={() => void exportCsv()}>

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Card, T, useAuth } from "@petals/mobile";
-import { Btn, Page, colors } from "../../components/ui";
+import { T, useAuth } from "@petals/mobile";
+import { Btn, Card, Page, colors } from "../../components/ui";
 import { useT } from "../../lib/i18n";
 import { enableNotifications } from "../../lib/push";
 

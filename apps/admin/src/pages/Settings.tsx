@@ -7,6 +7,7 @@ import type { AuditRow, SettingsMap, StaffMember } from "../api/types";
 import { Field, FormGrid, Select, TextInput } from "../components/Field";
 import { Modal } from "../components/Modal";
 import { Table, type Column } from "../components/Table";
+import { Icon } from "../components/Icon";
 import { Badge, Card, ErrorText, Loading, Notice, PageHeader, Tabs } from "../components/ui";
 import { useFmt } from "../format";
 import { useAction, useApi, usePermission } from "../hooks";
@@ -195,7 +196,7 @@ function StaffTab() {
         actions={
           canManage && (
             <button className="btn primary small" onClick={() => setInviting(true)}>
-              {tr("set.invite")}
+              <Icon name="plus" size={16} />{tr("set.invite")}
             </button>
           )
         }
@@ -221,7 +222,7 @@ function StaffTab() {
                 <tr key={p}>
                   <td>{tr(`set.perm.${p}` as StringKey)}</td>
                   {ADMIN_ROLES.map((r) => (
-                    <td key={r}>{(ADMIN_PERMISSIONS[p] as readonly AdminRole[]).includes(r) ? <span className="strong" style={{ color: "var(--color-success-fg)" }}>✓</span> : <span className="muted">—</span>}</td>
+                    <td key={r}>{(ADMIN_PERMISSIONS[p] as readonly AdminRole[]).includes(r) ? <span className="strong" style={{ color: "var(--color-success-fg)" }}><Icon name="check" size={16} strokeWidth={2.5} /></span> : <span className="muted">—</span>}</td>
                   ))}
                 </tr>
               ))}

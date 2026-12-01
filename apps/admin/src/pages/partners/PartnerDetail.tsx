@@ -1,3 +1,4 @@
+import { Icon } from "../../components/Icon";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { PartnerDetail } from "../../api/types";
@@ -77,7 +78,7 @@ export function PartnerDetailPage() {
     { key: "date", header: tr("c.date"), render: (j) => fmt.dateTime(j.startAt) },
     { key: "dur", header: tr("pt.col.duration"), render: (j) => tr("c.hours", { n: j.durationMin / 60 }) },
     { key: "area", header: tr("c.area"), render: (j) => j.area || "—" },
-    { key: "rating", header: tr("pt.col.rating"), render: (j) => (j.stars ? `${j.stars} ★` : "—") },
+    { key: "rating", header: tr("pt.col.rating"), render: (j) => (j.stars ? <span className="row gap4">{j.stars}<Icon name="star" size={13} /></span> : "—") },
     { key: "status", header: tr("c.status"), render: (j) => (j.active ? <StatusBadge status={j.status} /> : <Badge>{tr("pt.reassigned")}</Badge>) },
     { key: "payout", header: tr("pt.col.payout"), align: "right", render: (j) => <Money fils={j.payoutFils} /> },
   ];
@@ -122,7 +123,7 @@ export function PartnerDetailPage() {
 
       <section className="grid kpis">
         <Kpi label={tr("pt.kpi.jobs")} value={fmt.num(s?.jobsDone ?? 0)} />
-        <Kpi label={tr("pt.kpi.rating")} value={s?.rating != null ? `${s.rating} ★` : "—"} hint={s ? tr("pt.kpi.ratings", { n: s.ratingCount }) : undefined} />
+        <Kpi label={tr("pt.kpi.rating")} value={s?.rating != null ? <span className="row gap4">{s.rating}<Icon name="star" size={13} /></span> : "—"} hint={s ? tr("pt.kpi.ratings", { n: s.ratingCount }) : undefined} />
         <Kpi label={tr("pt.kpi.onTime")} value={fmt.pct(s?.onTimePct ?? 100)} tone={(s?.onTimePct ?? 100) < 90 ? "warn" : "muted"} />
         <Kpi label={tr("pt.kpi.acceptance")} value={fmt.pct(s?.acceptancePct ?? 100)} />
         <Kpi label={tr("pt.kpi.earnedMonth")} value={fmt.money(p.earnedThisMonthFils)} />

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { Card, Divider, ErrorBanner, Pill, StatusBadge, T, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
+import { Divider, ErrorBanner, Icon, Pill, StatusBadge, T, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
 import { CancelSheet, RescheduleSheet } from "../../../components/BookingSheets";
 import { PartnerCard, PriceLines, Timeline, useStatusTimeline } from "../../../components/booking";
 import { TrackingMap } from "../../../components/maps";
-import { Banner, Btn, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Page, ProgressBar, Section, colors } from "../../../components/ui";
+import { Banner, Btn, Card, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Page, ProgressBar, Section, colors } from "../../../components/ui";
 import { useCatalog } from "../../../hooks/useCatalog";
 import { useQuery } from "../../../hooks/useQuery";
 import { clock, hoursLabel } from "../../../lib/dates";
@@ -89,18 +90,27 @@ export default function BookingScreen() {
 
   return (
     <Page onBack title={`#${b.ref}`} right={<StatusBadge status={b.status} />} onRefresh={q.refresh} refreshing={q.refreshing}>
-      <View style={{ gap: 4 }}>
-        <T variant="h3">
+      <LinearGradient colors={[theme.primary, theme.primaryAlt]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 20, gap: 8, overflow: "hidden" }}>
+        <View pointerEvents="none" style={{ position: "absolute", top: -40, right: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: "rgba(255,255,255,0.12)" }} />
+        <T variant="h2" style={{ color: theme.onPrimary }}>
           {tr.name(b.service)} · {what}
           {b.subscriptionId ? ` · ${t("booking.recurring")}` : ""}
         </T>
-        <T muted>
-          {tr.date(b.startAt)} – {tr.time(b.endAt)}
-          {b.propertyType ? ` · ${t(`property.${b.propertyType as "apartment"}`)}` : ""}
-          {b.bedrooms ? ` · ${t("book.bedroomsShort", { n: b.bedrooms })}` : ""}
-        </T>
-        <T variant="bodyS" muted>{[b.address.line1, b.address.area].filter(Boolean).join(", ")}</T>
-      </View>
+        <Inline gap={6}>
+          <Icon name="calendar-outline" size={16} color={theme.onPrimaryMuted} />
+          <T style={{ color: theme.onPrimaryMuted, flex: 1 }}>
+            {tr.date(b.startAt)} – {tr.time(b.endAt)}
+          </T>
+        </Inline>
+        <Inline gap={6}>
+          <Icon name="location-outline" size={16} color={theme.onPrimaryMuted} />
+          <T variant="bodyS" style={{ color: theme.onPrimaryMuted, flex: 1 }}>
+            {[b.address.line1, b.address.area].filter(Boolean).join(", ")}
+            {b.propertyType ? ` · ${t(`property.${b.propertyType as "apartment"}`)}` : ""}
+            {b.bedrooms ? ` · ${t("book.bedroomsShort", { n: b.bedrooms })}` : ""}
+          </T>
+        </Inline>
+      </LinearGradient>
 
       <ErrorBanner message={error} />
 
@@ -163,11 +173,7 @@ export default function BookingScreen() {
             rating={p.rating}
             jobs={p.jobsDone}
             note={favs.data?.some((f) => f.partnerId === p.id) ? t("partner.favourite") : undefined}
-            right={
-              active ? (
-                <Btn small variant="secondary" label={t("detail.chat")} onPress={() => router.push({ pathname: "/booking/[id]/chat", params: { id: b.id } })} />
-              ) : undefined
-            }
+            onChat={active ? () => router.push({ pathname: "/booking/[id]/chat", params: { id: b.id } }) : undefined}
           />
         ))
       ) : active && !unpaid ? (
@@ -183,7 +189,7 @@ export default function BookingScreen() {
           <Card>
             {b.checklist.map((c) => (
               <Inline key={c.id} gap={10}>
-                <T style={{ color: c.done ? colors.success : theme.textMuted, fontWeight: "800", width: 18 }}>{c.done ? "✓" : c.skippedReason ? "–" : "○"}</T>
+                <Icon name={c.done ? "checkmark-circle" : c.skippedReason ? "remove-circle-outline" : "ellipse-outline"} size={20} color={c.done ? colors.success : theme.textMuted} />
                 <View style={{ flex: 1 }}>
                   <T style={{ color: c.done ? theme.text : theme.textMuted }}>{c.room} · {c.task}</T>
                   {c.skippedReason ? <T variant="bodyS" muted>{t("report.skipped", { reason: c.skippedReason })}</T> : null}
@@ -219,7 +225,7 @@ export default function BookingScreen() {
             <Btn label={partner ? t("report.rate", { name: partner.name }) : t("rate.title")} variant={b.status === "completed" ? "secondary" : "primary"} onPress={() => router.push({ pathname: "/booking/[id]/rate", params: { id: b.id } })} />
           ) : b.rating ? (
             <Card>
-              <T style={{ fontWeight: "700" }}>{t("report.yourRating", { stars: "★".repeat(b.rating.stars) })}</T>
+              <T style={{ fontWeight: "700" }}>{t("report.yourRating", { stars: String(b.rating.stars) + " / 5" })}</T>
               {b.rating.comment ? <T variant="bodyS" muted>“{b.rating.comment}”</T> : null}
               {b.rating.tipFils ? <T variant="bodyS">{t("report.tipped", { amount: tr.money(b.rating.tipFils) })}</T> : null}
             </Card>
@@ -384,6 +390,6 @@ function PhotoPairs({ photos }: { photos: BookingDetail["photos"] }) {
 }
 
 const styles = StyleSheet.create({
-  photo: { flex: 1, aspectRatio: 1, borderRadius: 12, overflow: "hidden", backgroundColor: "#ECEFEE", justifyContent: "center" },
+  photo: { flex: 1, aspectRatio: 1, borderRadius: 20, overflow: "hidden", backgroundColor: "#ECEFEE", justifyContent: "center" },
   photoLabel: { position: "absolute", left: 6, bottom: 6, backgroundColor: "rgba(20,32,31,0.6)", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
 });

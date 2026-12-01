@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Card, Empty, Pill, Segmented, T } from "@petals/mobile";
+import { Pill, Segmented, T } from "@petals/mobile";
 import { BookingCard } from "../../components/booking";
-import { Async, Btn, Inline, Page } from "../../components/ui";
+import { Async, Btn, Card, Empty, Inline, Page } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { weekdayName } from "../../lib/dates";
 import { useT } from "../../lib/i18n";

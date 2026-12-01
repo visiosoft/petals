@@ -1,9 +1,38 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Redirect } from "expo-router";
-import { Button, ErrorBanner, Loading, PhoneScreen, Screen, VerifyScreen, useAuth, useTheme } from "@petals/mobile";
+import { Button, ErrorBanner, Loading, PhoneScreen, Screen, T, VerifyScreen, useAuth, useTheme } from "@petals/mobile";
+import { HeroPhoto } from "../components/HeroPhoto";
+import { PillButton } from "../components/ui";
 import { usePartner } from "../lib/partner";
 import { useT } from "../lib/i18n";
+
+/** First screen before sign-in: photo hero, headline and one big button. */
+function Welcome({ onStart }: { onStart: () => void }) {
+  const theme = useTheme();
+  const { t, toggle } = useT();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <HeroPhoto height={340}>
+        <View style={{ alignItems: "flex-end" }}>
+          <Pressable accessibilityRole="button" onPress={toggle} hitSlop={8} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14, borderRadius: 999, backgroundColor: theme.surface }}>
+            <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{t("common.switchLanguage")}</T>
+          </Pressable>
+        </View>
+      </HeroPhoto>
+      <View style={{ flex: 1, padding: 24, gap: 12, justifyContent: "space-between" }}>
+        <View style={{ gap: 10, paddingTop: 8 }}>
+          <T variant="display" style={{ fontWeight: "800" }}>{t("welcome.title")}</T>
+          <T variant="bodyL" muted>{t("welcome.body")}</T>
+        </View>
+        <SafeAreaView edges={["bottom"]}>
+          <PillButton label={t("welcome.cta")} icon="arrow-forward" onPress={onStart} />
+        </SafeAreaView>
+      </View>
+    </View>
+  );
+}
 
 /** Sign-in, then routes by application status (sign-up, review, or the main app). */
 export default function Index() {
@@ -11,6 +40,7 @@ export default function Index() {
   const { me, error, refresh } = usePartner();
   const theme = useTheme();
   const { t, err } = useT();
+  const [started, setStarted] = useState(false);
   const [pending, setPending] = useState<{ phone: string; devCode?: string } | null>(null);
 
   if (status === "loading") {
@@ -21,6 +51,7 @@ export default function Index() {
     );
   }
   if (status === "signedOut") {
+    if (!started && !pending) return <Welcome onStart={() => setStarted(true)} />;
     if (pending) return <VerifyScreen phone={pending.phone} devCode={pending.devCode} onBack={() => setPending(null)} />;
     return <PhoneScreen onCodeSent={(phone, devCode) => setPending({ phone, devCode })} />;
   }

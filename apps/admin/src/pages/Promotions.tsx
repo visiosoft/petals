@@ -6,6 +6,7 @@ import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextArea, 
 import { Modal } from "../components/Modal";
 import { Table, type Column } from "../components/Table";
 import { useNames } from "../components/pickers";
+import { Icon } from "../components/Icon";
 import { Badge, Card, ErrorText, Notice, PageHeader, type Tone } from "../components/ui";
 import { addDays, bpsToPct, dubaiIso, dubaiParts, dubaiToday, filsToInput, pctToBps, toFils, useFmt } from "../format";
 import { useAction, useApi, useCatalog, usePermission } from "../hooks";
@@ -86,10 +87,10 @@ export function PromotionsPage() {
           canEdit && (
             <>
               <button className="btn secondary" onClick={() => setEditing("new")}>
-                {tr("promo.addCoupon")}
+                <Icon name="plus" size={16} />{tr("promo.addCoupon")}
               </button>
               <button className="btn primary" onClick={() => document.getElementById("new-broadcast")?.scrollIntoView({ behavior: "smooth" })}>
-                {tr("promo.addBroadcast")}
+                <Icon name="plus" size={16} />{tr("promo.addBroadcast")}
               </button>
             </>
           )

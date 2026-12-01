@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Empty, ErrorBanner, Header, T, textStyle, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
+import { ErrorBanner, Header, T, textStyle, withFont, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
 import { router } from "expo-router";
-import { ErrorState, LoadingBlock } from "../../../components/ui";
+import { Empty, ErrorState, LoadingBlock } from "../../../components/ui";
 import { useQuery } from "../../../hooks/useQuery";
 import { useT } from "../../../lib/i18n";
 import type { BookingDetail, Message } from "../../../lib/types";
@@ -72,7 +72,7 @@ export default function BookingChat() {
               return (
                 <View style={[styles.bubble, mine ? { alignSelf: "flex-end", backgroundColor: theme.primary } : { alignSelf: "flex-start", backgroundColor: theme.surface }]}>
                   <T style={{ color: mine ? theme.onPrimary : theme.text }}>{item.body}</T>
-                  <T variant="caption" style={{ color: mine ? "#CCFBF1" : theme.textMuted, alignSelf: "flex-end" }}>{tr.time(item.createdAt)}</T>
+                  <T variant="caption" style={{ color: mine ? "#E6E2FF" : theme.textMuted, alignSelf: "flex-end" }}>{tr.time(item.createdAt)}</T>
                 </View>
               );
             }}
@@ -85,7 +85,7 @@ export default function BookingChat() {
             onChangeText={setText}
             placeholder={t("chat.placeholder")}
             placeholderTextColor={theme.textMuted}
-            style={[textStyle("bodyM"), styles.input, { color: theme.text, borderColor: theme.border }]}
+            style={withFont([textStyle("bodyM"), styles.input, { color: theme.text, borderColor: theme.border }])}
             multiline
             maxLength={2000}
           />

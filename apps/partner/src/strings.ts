@@ -198,6 +198,9 @@ export const en = {
 
   // Home
   "home.hi": "Hi {name}",
+  "welcome.title": "Earn on your schedule",
+  "welcome.body": "Clean homes across Dubai, pick your hours and get paid every week.",
+  "welcome.cta": "Get started",
   "home.online": "You're online",
   "home.offline": "You're offline",
   "home.gettingOffers": "Getting job offers",
@@ -757,6 +760,9 @@ export const es: Record<StringKey, string> = {
   "review.rejectedBody": "Gracias por postularte a Petals. Lamentablemente, por ahora no podemos ofrecerte trabajo.",
 
   "home.hi": "Hola, {name}",
+  "welcome.title": "Gana a tu ritmo",
+  "welcome.body": "Limpia hogares en Dubái, elige tus horarios y cobra cada semana.",
+  "welcome.cta": "Empezar",
   "home.online": "Estás conectado",
   "home.offline": "Estás desconectado",
   "home.gettingOffers": "Recibiendo ofertas de trabajo",

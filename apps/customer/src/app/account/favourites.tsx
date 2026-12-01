@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Card, Empty, ErrorBanner, T, useAuth } from "@petals/mobile";
-import { Async, Avatar, Btn, Inline, LinkBtn, Page } from "../../components/ui";
+import { ErrorBanner, T, useAuth } from "@petals/mobile";
+import { Async, Avatar, Btn, Card, Empty, Inline, LinkBtn, Page } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";

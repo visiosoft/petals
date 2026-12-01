@@ -1,3 +1,4 @@
+import { Icon } from "../components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { REFUND_LIMIT_FILS } from "@petals/shared";
@@ -85,7 +86,7 @@ export function SupportPage() {
             {!rows && listState.loading && <Loading />}
             {rows && rows.length === 0 && <Empty title={tr("sup.noIssues")} />}
             {rows?.map((i) => (
-              <Link key={i.id} to={`/support/${i.id}`} className={`issue-item${i.id === id ? " on" : ""}`}>
+              <Link key={i.id} to={`/support/${i.id}`} className={`issue-item${i.id === id ? " on" : ""}${i.priority === "urgent" ? " urgent" : ""}`}>
                 <div className="top">
                   <span className="title">
                     {i.ref} · {typeLabel(tr, i.type)}
@@ -155,7 +156,7 @@ function IssueView({ id, refreshKey, onChanged, onBack }: { id: string; refreshK
         <div className="row between wrap gap12">
           <div className="stack gap4" style={{ minWidth: 0 }}>
             <button className="link-btn small" onClick={onBack} style={{ alignSelf: "flex-start" }}>
-              ‹ {tr("sup.backToList")}
+              <Icon name="chevron-left" size={14} /> {tr("sup.backToList")}
             </button>
             <h2 className="h2">
               {d.ref} · “{d.description.length > 80 ? `${d.description.slice(0, 80)}…` : d.description}”
@@ -337,7 +338,7 @@ function Evidence({ d }: { d: IssueDetail }) {
                   ? tr("sup.checkedIn", { name: p.name ?? "", m: p.checkInDistanceM ?? "?" })
                   : tr("sup.notCheckedIn", { name: p.name ?? "" })}
               </span>
-              <span className={p.checkedInAt && !p.checkInFlagged ? "ok-mark" : "bad-mark"}>{p.checkedInAt && !p.checkInFlagged ? "✓" : "!"}</span>
+              <span className={p.checkedInAt && !p.checkInFlagged ? "ok-mark" : "bad-mark"}><Icon name={p.checkedInAt && !p.checkInFlagged ? "check" : "alert-circle"} size={16} strokeWidth={2.25} /></span>
             </div>
           ))}
           {gpsFirst && gpsLast ? (
@@ -355,7 +356,7 @@ function Evidence({ d }: { d: IssueDetail }) {
             <div className="evidence-row">
               <span className="muted">{fmt.time(b.completedAt)}</span>
               <span>{tr("sup.completedAt")}</span>
-              <span className="ok-mark">✓</span>
+              <span className="ok-mark"><Icon name="check" size={16} strokeWidth={2.5} /></span>
             </div>
           )}
           {(d.gps.length > 0 || b) && <MapView points={points} line={d.gps.map((g) => [g.lat, g.lng] as [number, number])} height={220} />}
@@ -373,7 +374,7 @@ function Evidence({ d }: { d: IssueDetail }) {
                 {c.task}
                 {c.skippedReason ? ` · ${c.skippedReason}` : ""}
               </span>
-              <span className="bad-mark">✗</span>
+              <span className="bad-mark"><Icon name="x" size={16} strokeWidth={2.5} /></span>
             </div>
           ))}
         </section>
@@ -514,7 +515,7 @@ function OfferDialog({ d, limit, refundable, onClose, onDone }: { d: IssueDetail
             <TextInput value={o.label} onChange={(e) => set(i, { label: e.target.value })} maxLength={120} />
           </Field>
           <button type="button" className="btn ghost small" aria-label={tr("c.delete")} onClick={() => setOptions((os) => os.filter((_, j) => j !== i))}>
-            ×
+            <Icon name="x" size={16} />
           </button>
         </div>
       ))}

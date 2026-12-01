@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { lightTheme, radius, textStyle, touchTarget, type Theme } from "../theme";
+import { withFont } from "../fonts";
 import type { TypeStyle } from "@petals/tokens";
 
 const ThemeContext = createContext<Theme>(lightTheme);
@@ -41,7 +42,7 @@ export function T({ variant = "bodyM", muted, style, ...rest }: TextProps & { va
     <Text
       {...rest}
       maxFontSizeMultiplier={2}
-      style={[textStyle(variant), { color: muted ? theme.textMuted : theme.text }, style]}
+      style={withFont([textStyle(variant), { color: muted ? theme.textMuted : theme.text }, style])}
     />
   );
 }
@@ -78,7 +79,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={primary ? theme.onPrimary : theme.primary} />
       ) : (
-        <Text style={[textStyle("button"), { color: primary ? theme.onPrimary : theme.primary }]}>{label}</Text>
+        <Text style={withFont([textStyle("button"), { color: primary ? theme.onPrimary : theme.primary }])}>{label}</Text>
       )}
     </Pressable>
   );
@@ -90,13 +91,13 @@ export function Field({ label, error, prefix, ...input }: TextInputProps & { lab
     <View style={styles.fieldWrap}>
       <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>
       <View style={[styles.field, { borderColor: error ? theme.errorText : theme.border, backgroundColor: theme.surface }]}>
-        {prefix && <Text style={[textStyle("bodyL"), { color: theme.textMuted }]}>{prefix}</Text>}
+        {prefix && <Text style={withFont([textStyle("bodyL"), { color: theme.textMuted }])}>{prefix}</Text>}
         <TextInput
           placeholderTextColor={theme.textMuted}
           selectionColor={theme.primary}
           maxFontSizeMultiplier={2}
           {...input}
-          style={[textStyle("bodyL"), styles.input, { color: theme.text }, input.style]}
+          style={withFont([textStyle("bodyL"), styles.input, { color: theme.text }, input.style])}
         />
       </View>
     </View>

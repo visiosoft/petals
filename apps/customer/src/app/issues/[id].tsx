@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Card, ErrorBanner, Field, Pill, T, useAuth, useTheme } from "@petals/mobile";
+import { ErrorBanner, Field, Pill, T, useAuth, useTheme } from "@petals/mobile";
 import { Timeline } from "../../components/booking";
-import { Btn, ErrorState, Inline, LinkBtn, LoadingBlock, Option, Page, Section } from "../../components/ui";
+import { Btn, Card, ErrorState, Inline, LinkBtn, LoadingBlock, Option, Page, Section } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { IssueDetail } from "../../lib/types";

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
+import { ProgressBar } from "../components/ui";
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { ErrorBanner, Loading, Screen, T, useAuth, useTheme } from "@petals/mobile";
+import { ErrorBanner, GlassButton, Loading, Screen, T, useAuth, useTheme } from "@petals/mobile";
 import { usePartner } from "../lib/partner";
 import { useT } from "../lib/i18n";
 import type { PartnerMe, Steps } from "../lib/types";
@@ -71,12 +72,8 @@ export default function Signup() {
   return (
     <Screen>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48 }}>
-        {step > 1 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={() => go(step - 1)} hitSlop={10} style={{ width: 44, height: 44, justifyContent: "center" }}>
-            <T variant="h3">‹</T>
-          </Pressable>
-        ) : null}
-        <T variant="bodyS" style={{ flex: 1, fontWeight: "700" }}>{t("signup.progress", { n: step, total: TOTAL })}</T>
+        {step > 1 ? <GlassButton icon="chevron-back" label={t("common.back")} onPress={() => go(step - 1)} /> : null}
+        <T variant="bodyM" style={{ flex: 1, fontWeight: "800" }}>{t("signup.progress", { n: step, total: TOTAL })}</T>
         <Pressable accessibilityRole="button" onPress={toggle} hitSlop={8} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 8 }}>
           <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{t("common.switchLanguage")}</T>
         </Pressable>
@@ -84,7 +81,8 @@ export default function Signup() {
           <T variant="bodyS" muted>{t("profile.signOut")}</T>
         </Pressable>
       </View>
-      <View style={{ flexDirection: "row", gap: 4 }}>
+      <ProgressBar value={step / TOTAL} height={10} />
+      <View style={{ flexDirection: "row", gap: 6 }}>
         {Array.from({ length: TOTAL }, (_, i) => (
           <Pressable
             key={i}
@@ -93,7 +91,7 @@ export default function Signup() {
             onPress={() => go(i + 1)}
             style={{ flex: 1, height: 18, justifyContent: "center" }}
           >
-            <View style={{ height: 5, borderRadius: 3, backgroundColor: i + 1 <= step || me.steps[STEP_KEYS[i]!] ? theme.primary : theme.raised }} />
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: i + 1 <= step ? theme.primary : me.steps[STEP_KEYS[i]!] ? theme.primaryAlt : theme.raised }} />
           </Pressable>
         ))}
       </View>

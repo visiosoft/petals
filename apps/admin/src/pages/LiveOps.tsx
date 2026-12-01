@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Alert, LiveBoard, LiveColumn, LiveRow } from "../api/types";
 import { api } from "../auth";
 import { Field, TextArea } from "../components/Field";
+import { Icon } from "../components/Icon";
 import { MapView, type MapPoint } from "../components/MapView";
 import { Modal } from "../components/Modal";
 import { ServiceSelect, ZoneSelect, useNames } from "../components/pickers";
@@ -193,8 +194,8 @@ export function LiveOpsPage() {
 
             <Card title={tr("live.alerts", { n: alerts.length })}>
               <div className="list">
-                <div className="list-item">
-                  <span className={`sev ${sosAlerts.length ? "high" : "low"}`} aria-hidden />
+                <div className={`list-item alert-row sev-${sosAlerts.length ? "high" : "low"}`}>
+                  <span className="alert-ico" aria-hidden><Icon name="alert-triangle" size={16} /></span>
                   <div className="grow">
                     <div className="strong">{tr("alert.sos")}</div>
                     {!sosAlerts.length && <div className="small muted">{tr("live.noSos")}</div>}

@@ -4,7 +4,9 @@ import type { LiveRow, Overview } from "../api/types";
 import { useAuth } from "../auth";
 import { useLocale } from "../locale";
 import { Table, type Column } from "../components/Table";
-import { Card, Empty, ErrorText, Kpi, Loading, Money, PageHeader, StatusBadge } from "../components/ui";
+import { Icon } from "../components/Icon";
+import { Card, Empty, ErrorText, Kpi, Money, PageHeader, StatusBadge } from "../components/ui";
+import { Skeleton } from "../components/Skeleton";
 import { ZoneSelect, useNames } from "../components/pickers";
 import { dubaiParts, useFmt, type Fmt } from "../format";
 import { qs, useApi, useInterval } from "../hooks";
@@ -15,7 +17,7 @@ import { AlertRow } from "./ops/alerts";
 function change(now: number, before: number): { text: string; tone: "up" | "down" | "muted" } | null {
   if (!before) return null;
   const pct = Math.round(((now - before) / before) * 100);
-  return { text: `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%`, tone: pct > 0 ? "up" : pct < 0 ? "down" : "muted" };
+  return { text: `${pct >= 0 ? "+" : "−"}${Math.abs(pct)}%`, tone: pct > 0 ? "up" : pct < 0 ? "down" : "muted" };
 }
 
 /** Short "when" text for a live job (late, checked in, start time…). */
@@ -126,23 +128,31 @@ export function OverviewPage() {
               <ZoneSelect value={zoneId} onChange={setZoneId} />
             </div>
             <Link to="/bookings/new" className="btn primary small">
-              {tr("ov.newBooking")}
+              <Icon name="plus" size={16} />{tr("ov.newBooking")}
             </Link>
           </>
         }
       />
       <ErrorText error={error} onRetry={() => void reload()} />
       {loading && !data ? (
-        <Loading />
+        <section className="grid kpis" role="status" aria-busy="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="card kpi" aria-hidden>
+              <Skeleton w="50%" h={12} />
+              <Skeleton w="35%" h={26} />
+              <Skeleton w="60%" h={10} />
+            </div>
+          ))}
+        </section>
       ) : data ? (
         <>
           <section className="grid kpis" aria-label={tr("ov.bookingsToday")}>
-            <Kpi label={tr("ov.bookingsToday")} value={fmt.num(data.bookingsToday)} hint={bookingsChange ? tr("ov.vsLastWeek", { pct: bookingsChange.text }) : undefined} tone={bookingsChange?.tone} />
-            <Kpi label={tr("ov.liveJobs")} value={fmt.num(data.liveJobs)} hint={tr("ov.liveSplit", { inProgress: data.inProgress, onTheWay: data.onTheWay })} />
-            <Kpi label={tr("ov.revenueToday")} value={fmt.money(data.revenueTodayFils)} hint={revenueChange ? tr("ov.vsLastWeek", { pct: revenueChange.text }) : undefined} tone={revenueChange?.tone} />
-            <Kpi label={tr("ov.completionRate")} value={fmt.pct(data.completionRatePct)} hint={tr("ov.last7")} />
-            <Kpi label={tr("ov.lateArrivals")} value={fmt.num(data.lateArrivals)} hint={tr("ov.over15", { n: data.lateOver15 })} tone={data.lateOver15 ? "warn" : "muted"} />
-            <Kpi label={tr("ov.openDisputes")} value={fmt.num(data.openDisputes)} hint={tr("ov.supportOpen", { n: data.support.open })} tone={data.openDisputes ? "bad" : "muted"} />
+            <Kpi label={tr("ov.bookingsToday")} icon="calendar" value={fmt.num(data.bookingsToday)} hint={bookingsChange ? tr("ov.vsLastWeek", { pct: bookingsChange.text }) : undefined} tone={bookingsChange?.tone} trend={bookingsChange?.tone} />
+            <Kpi icon="route" label={tr("ov.liveJobs")} value={fmt.num(data.liveJobs)} hint={tr("ov.liveSplit", { inProgress: data.inProgress, onTheWay: data.onTheWay })} />
+            <Kpi label={tr("ov.revenueToday")} icon="wallet" value={fmt.money(data.revenueTodayFils)} hint={revenueChange ? tr("ov.vsLastWeek", { pct: revenueChange.text }) : undefined} tone={revenueChange?.tone} trend={revenueChange?.tone} />
+            <Kpi icon="check-circle" label={tr("ov.completionRate")} value={fmt.pct(data.completionRatePct)} hint={tr("ov.last7")} />
+            <Kpi icon="clock" label={tr("ov.lateArrivals")} value={fmt.num(data.lateArrivals)} hint={tr("ov.over15", { n: data.lateOver15 })} tone={data.lateOver15 ? "warn" : "muted"} />
+            <Kpi icon="alert-triangle" label={tr("ov.openDisputes")} value={fmt.num(data.openDisputes)} hint={tr("ov.supportOpen", { n: data.support.open })} tone={data.openDisputes ? "bad" : "muted"} />
           </section>
 
           <section className="split">
@@ -155,8 +165,8 @@ export function OverviewPage() {
                   <AlertRow key={`${a.type}-${a.bookingId ?? a.meta?.sosId ?? i}`} alert={a} action={a.bookingId ? <Link className="btn ghost xs" to={`/bookings/${a.bookingId}`}>{tr("c.open")}</Link> : a.type === "sos" ? <Link className="btn ghost xs" to="/live">{tr("c.open")}</Link> : undefined} />
                 ))}
                 {data.partnerApplications > 0 && (
-                  <div className="list-item">
-                    <span className="sev low" aria-hidden />
+                  <div className="list-item alert-row sev-low">
+                    <span className="alert-ico" aria-hidden><Icon name="shield" size={16} /></span>
                     <div className="grow">
                       <div className="strong">{tr("alert.approval")}</div>
                       <div className="small muted">{tr("ov.applications", { n: data.partnerApplications })}</div>
@@ -165,8 +175,8 @@ export function OverviewPage() {
                   </div>
                 )}
                 {data.support.open > 0 && (
-                  <div className="list-item">
-                    <span className={`sev ${data.support.disputes ? "medium" : "low"}`} aria-hidden />
+                  <div className={`list-item alert-row sev-${data.support.disputes ? "medium" : "low"}`}>
+                    <span className="alert-ico" aria-hidden><Icon name="life-buoy" size={16} /></span>
                     <div className="grow">
                       <div className="strong">{t("admin.nav.support")}</div>
                       <div className="small muted">{tr("ov.supportIssues", { n: data.support.open })}</div>

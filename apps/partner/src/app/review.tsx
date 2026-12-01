@@ -1,33 +1,50 @@
-import { View } from "react-native";
+import type { ReactNode } from "react";
+import { ScrollView, View } from "react-native";
 import { Redirect, router } from "expo-router";
-import { Button, Card, ErrorBanner, Screen, T, useAuth, useTheme } from "@petals/mobile";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Button, ErrorBanner, T, useAuth, useTheme } from "@petals/mobile";
 import { usePartner } from "../lib/partner";
 import { useT } from "../lib/i18n";
 import type { StringKey } from "../strings";
 import { Banner, OutlineButton } from "../components/common";
+import { HeroPhoto } from "../components/HeroPhoto";
+import { Card, CheckCircle, IconBadge, PillButton } from "../components/ui";
 
 function Check({ done, label, sub }: { done: boolean; label: string; sub?: string }) {
-  const theme = useTheme();
   return (
-    <View style={{ flexDirection: "row", gap: 12, alignItems: "center", minHeight: 44 }}>
-      <View
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 14,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: done ? theme.primary : "transparent",
-          borderWidth: done ? 0 : 2,
-          borderColor: theme.border,
-        }}
-      >
-        {done ? <T variant="bodyS" style={{ color: theme.onPrimary, fontWeight: "800" }}>✓</T> : null}
-      </View>
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "center", minHeight: 48 }}>
+      <CheckCircle state={done ? "done" : "open"} />
       <View style={{ flex: 1 }}>
-        <T variant="bodyM" style={{ fontWeight: "600" }}>{label}</T>
+        <T variant="bodyM" style={{ fontWeight: "700" }}>{label}</T>
         {sub ? <T variant="bodyS" muted>{sub}</T> : null}
       </View>
+    </View>
+  );
+}
+
+/** Page shell: photo hero with the headline, scrolling body, footer buttons. */
+function Shell({ title, footer, children, photo = true }: { title: string; footer: ReactNode; children: ReactNode; photo?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
+        {photo ? (
+          <HeroPhoto height={300}>
+            <T variant="h1" style={{ fontWeight: "800", maxWidth: "62%" }}>{title}</T>
+          </HeroPhoto>
+        ) : (
+          <SafeAreaView edges={["top"]}>
+            <View style={{ padding: 20, paddingTop: 32, gap: 12 }}>
+              <IconBadge name="alert-circle" tone="warning" size={56} />
+              <T variant="h1" style={{ fontWeight: "800" }}>{title}</T>
+            </View>
+          </SafeAreaView>
+        )}
+        <View style={{ padding: 20, gap: 14 }}>{children}</View>
+      </ScrollView>
+      <SafeAreaView edges={["bottom"]}>
+        <View style={{ paddingHorizontal: 20, paddingBottom: 12, gap: 8 }}>{footer}</View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -43,61 +60,58 @@ export default function Review() {
   const first = (me.profile.fullName ?? me.name ?? "").split(" ")[0] ?? "";
   const footer = (
     <>
-      <OutlineButton label={t("common.switchLanguage")} onPress={toggle} />
+      <OutlineButton label={t("common.switchLanguage")} icon="language-outline" onPress={toggle} />
       <Button variant="ghost" label={t("profile.signOut")} onPress={() => void signOut()} />
     </>
   );
 
   if (me.applicationStatus === "rejected") {
     return (
-      <Screen footer={footer}>
-        <View style={{ marginTop: 48, gap: 12 }}>
-          <T variant="h1">{t("review.rejectedTitle")}</T>
-          <T muted>{t("review.rejectedBody")}</T>
-          {me.reviewNote ? <Banner tone="error" text={me.reviewNote} /> : null}
-        </View>
-      </Screen>
+      <Shell title={t("review.rejectedTitle")} footer={footer} photo={false}>
+        <T muted>{t("review.rejectedBody")}</T>
+        {me.reviewNote ? <Banner tone="error" text={me.reviewNote} /> : null}
+      </Shell>
     );
   }
 
   if (me.applicationStatus === "changes_requested") {
     const rejected = me.documents.filter((d) => d.status === "rejected");
     const count = Math.max(1, rejected.length);
+    const target = rejected.length ? { pathname: "/signup" as const, params: { step: rejected[0]!.type === "selfie" ? "3" : "2" } } : "/signup";
     return (
-      <Screen footer={footer}>
-        <View style={{ marginTop: 32, gap: 12 }}>
-          <T variant="h1">{count === 1 ? t("review.changesOne") : t("review.changesMany", { n: count })}</T>
-          {me.reviewNote ? <Banner tone="warning" text={me.reviewNote} /> : null}
-        </View>
+      <Shell title={count === 1 ? t("review.changesOne") : t("review.changesMany", { n: count })} footer={footer} photo={false}>
+        {me.reviewNote ? <Banner tone="warning" text={me.reviewNote} /> : null}
         {rejected.map((d) => (
           <Card key={d.id}>
-            <T variant="h4">{t(`doc.${d.type}` as StringKey)}</T>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <IconBadge name="document-text-outline" tone="error" />
+              <T variant="h4" style={{ flex: 1, fontWeight: "800" }}>{t(`doc.${d.type}` as StringKey)}</T>
+            </View>
             <ErrorBanner message={d.rejectReason ?? t("review.needsNewPhoto")} />
-            <OutlineButton
+            <PillButton
+              tone="soft"
+              icon="cloud-upload-outline"
               label={d.daysLeft != null && d.daysLeft < 0 ? t("review.upload") : t("docs.retake")}
               onPress={() => router.push({ pathname: "/signup", params: { step: d.type === "selfie" ? "3" : "2" } })}
             />
           </Card>
         ))}
         <T muted>{t("review.changesFooter")}</T>
-        <Button label={t("review.fixAndResubmit")} onPress={() => router.push(rejected.length ? { pathname: "/signup", params: { step: rejected[0]!.type === "selfie" ? "3" : "2" } } : "/signup")} />
-      </Screen>
+        <PillButton label={t("review.fixAndResubmit")} icon="arrow-forward" onPress={() => router.push(target)} />
+      </Shell>
     );
   }
 
   return (
-    <Screen footer={footer}>
-      <View style={{ marginTop: 32, gap: 10 }}>
-        <T variant="h1">{t("review.title", { name: first })}</T>
-        <T muted>{t("review.body")}</T>
-      </View>
+    <Shell title={t("review.title", { name: first })} footer={footer}>
+      <T muted>{t("review.body")}</T>
       <Card>
         <Check done label={t("review.step.submitted")} />
         <Check done={(me.quizScore ?? 0) >= 4} label={t("review.step.training", { score: me.quizScore ?? 0, total: 5 })} />
         <Check done={false} label={t("review.step.checks")} sub={t("review.inProgress")} />
         <Check done={false} label={t("review.step.kit")} sub={t("review.afterApproval")} />
       </Card>
-      <OutlineButton label={t("review.checkStatus")} onPress={() => void refresh()} loading={loading} />
-    </Screen>
+      <PillButton tone="soft" icon="refresh" label={t("review.checkStatus")} onPress={() => void refresh()} loading={loading} />
+    </Shell>
   );
 }

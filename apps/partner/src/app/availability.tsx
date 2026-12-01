@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { router } from "expo-router";
-import { Button, Card, Chip, ErrorBanner, Field, Row, Screen, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
+import { ErrorBanner, Field, Screen, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { usePartner } from "../lib/partner";
 import { useApi } from "../hooks/useApi";
 import { dateAtNoon, dubaiDate, maskDmy, parseDmy } from "../lib/dates";
 import type { Availability, TimeOff } from "../lib/types";
 import { Banner, OutlineButton, Stepper, TopBar, confirm } from "../components/common";
+import { Card, PillButton, Row } from "../components/ui";
 
 const DAY_KEYS = ["day.sun", "day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat"] as const;
 const ORDER = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as in the design
@@ -90,10 +91,21 @@ export default function AvailabilityScreen() {
     <Screen>
       <TopBar title={t("avail.title")} onBack={() => router.back()} sos={false} />
       <SectionTitle>{t("avail.days")}</SectionTitle>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {ORDER.map((d) => (
-          <Chip key={d} label={t(DAY_KEYS[d]!)} selected={a.days.includes(d)} onPress={() => set({ days: a.days.includes(d) ? a.days.filter((x) => x !== d) : [...a.days, d].sort() })} />
-        ))}
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {ORDER.map((d) => {
+          const on = a.days.includes(d);
+          return (
+            <Pressable
+              key={d}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              onPress={() => set({ days: on ? a.days.filter((x) => x !== d) : [...a.days, d].sort() })}
+              style={{ flex: 1, minHeight: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: on ? theme.primary : theme.surface, borderWidth: 1.5, borderColor: on ? theme.primary : theme.border }}
+            >
+              <T variant="bodyS" style={{ fontWeight: "800", color: on ? theme.onPrimary : theme.text }} numberOfLines={1} maxFontSizeMultiplier={1.3}>{t(DAY_KEYS[d]!)}</T>
+            </Pressable>
+          );
+        })}
       </View>
       <SectionTitle>{t("avail.hours")}</SectionTitle>
       <Card>
@@ -129,13 +141,15 @@ export default function AvailabilityScreen() {
       </Card>
       <ErrorBanner message={error} />
       {saved ? <Banner tone="success" text={t("common.saved")} /> : null}
-      <Button label={t("common.save")} onPress={() => void save()} loading={saving} />
+      <PillButton icon="checkmark" label={t("common.save")} onPress={() => void save()} loading={saving} />
 
       <SectionTitle>{t("timeoff.title")}</SectionTitle>
       {timeOff.data?.length ? (
         <Card>
           {timeOff.data.map((o) => (
             <Row
+              icon="moon-outline"
+              tone="neutral"
               key={o.id}
               title={o.note || t("timeoff.dayOff")}
               subtitle={o.fromDate === o.toDate ? fmtDate(o.fromDate) : `${fmtDate(o.fromDate)} – ${fmtDate(o.toDate)} · ${t("timeoff.noOffers")}`}
@@ -147,7 +161,7 @@ export default function AvailabilityScreen() {
         <T muted>{timeOff.loading ? t("common.loading") : t("timeoff.none")}</T>
       )}
       <Card>
-        <T variant="h4">{t("timeoff.add")}</T>
+        <T variant="h4" style={{ fontWeight: "800" }}>{t("timeoff.add")}</T>
         <Field label={t("timeoff.from")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offFrom} onChangeText={(v) => setOffFrom(maskDmy(v))} maxLength={10} />
         <Field label={t("timeoff.to")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offTo} onChangeText={(v) => setOffTo(maskDmy(v))} maxLength={10} />
         <Field label={t("timeoff.note")} placeholder={t("timeoff.notePlaceholder")} value={offNote} onChangeText={setOffNote} maxLength={200} />

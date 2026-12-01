@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { router } from "expo-router";
-import { ErrorBanner, T, useTheme, Button, Loading } from "@petals/mobile";
+import { ErrorBanner, GlassButton, Icon, T, useTheme, Button, Loading, type IconName } from "@petals/mobile";
 import { useT, type Tx } from "../lib/i18n";
+import { EmptyState } from "./EmptyState";
 import type { PhotoSource } from "../lib/device";
 
 export const SOS_RED = "#DC2626";
@@ -21,25 +22,20 @@ export function SosButton({ bookingId, size = 52 }: { bookingId?: string | null;
         { width: size, height: size, borderRadius: size / 2, opacity: pressed ? 0.85 : 1 },
       ]}
     >
-      <T variant="bodyS" style={{ color: "#FFFFFF", fontWeight: "800" }}>SOS</T>
+      <T variant="bodyS" style={{ color: "#FFFFFF", fontWeight: "900", letterSpacing: 0.5, fontSize: size < 50 ? 13 : 15 }} maxFontSizeMultiplier={1.2}>SOS</T>
     </Pressable>
   );
 }
 
 /** Screen top: back (optional), title + subtitle, SOS on the right. */
 export function TopBar({ title, subtitle, onBack, sos = true, bookingId, right }: { title: string; subtitle?: string | null; onBack?: () => void; sos?: boolean; bookingId?: string | null; right?: ReactNode }) {
-  const theme = useTheme();
   const { t } = useT();
   return (
     <View style={styles.topBar}>
-      {onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={onBack} hitSlop={10} style={styles.back}>
-          <T variant="h3" style={{ color: theme.text }}>‹</T>
-        </Pressable>
-      ) : null}
+      {onBack ? <GlassButton icon="chevron-back" label={t("common.back")} onPress={onBack} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         {subtitle ? <T variant="bodyS" muted numberOfLines={1}>{subtitle}</T> : null}
-        <T variant="h3" numberOfLines={2}>{title}</T>
+        <T variant="h3" numberOfLines={2} style={{ fontWeight: "800" }}>{title}</T>
       </View>
       {right}
       {sos ? <SosButton bookingId={bookingId} size={48} /> : null}
@@ -53,22 +49,20 @@ export function Loader({ loading, error, onRetry, children, hasData }: { loading
   if (hasData) return <>{children}</>;
   if (error)
     return (
-      <View style={{ gap: 12, paddingVertical: 24 }}>
-        <ErrorBanner message={err(error)} />
-        <Button variant="ghost" label={t("common.retry")} onPress={onRetry} />
-      </View>
+      <EmptyState title={err(error)} action={<Button variant="ghost" label={t("common.retry")} onPress={onRetry} />} />
     );
   if (loading) return <Loading />;
   return <>{children}</>;
 }
 
 /** Small key/value tile. */
-export function Stat({ label, value, style, dark }: { label: string; value: string; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+export function Stat({ label, value, style, dark, icon }: { label: string; value: string; style?: StyleProp<ViewStyle>; dark?: boolean; icon?: IconName }) {
   const theme = useTheme();
   return (
-    <View style={[styles.stat, { backgroundColor: dark ? "#1E2B29" : theme.raised }, style]}>
-      <T variant="caption" style={{ color: dark ? "#A3B1AE" : theme.textMuted }}>{label}</T>
-      <T variant="h4" style={dark ? { color: "#F4F6F5" } : undefined} numberOfLines={2}>{value}</T>
+    <View style={[styles.stat, { backgroundColor: dark ? theme.raised : theme.surface }, !dark && styles.soft, style]}>
+      {icon ? <Icon name={icon} size={20} color={theme.primary} /> : null}
+      <T variant="caption" style={{ color: dark ? theme.textMuted : theme.textMuted }}>{label}</T>
+      <T variant="h4" style={dark ? { color: theme.text } : undefined} numberOfLines={2}>{value}</T>
     </View>
   );
 }
@@ -82,13 +76,13 @@ export function Stepper({ value, onChange, min, max, step = 1, format }: { value
       accessibilityLabel={label === "−" ? "decrease" : "increase"}
       disabled={disabled}
       onPress={() => onChange(next)}
-      style={[styles.stepBtn, { borderColor: theme.border, opacity: disabled ? 0.4 : 1 }]}
+      style={[styles.stepBtn, { backgroundColor: theme.primarySoft, opacity: disabled ? 0.4 : 1 }]}
     >
-      <T variant="h4">{label}</T>
+      <Icon name={label === "−" ? "remove" : "add"} size={20} color={theme.primary} />
     </Pressable>
   );
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       {btn("−", Math.max(min, value - step), value <= min)}
       <T variant="h4" style={{ minWidth: 56, textAlign: "center" }}>{format ? format(value) : String(value)}</T>
       {btn("+", Math.min(max, value + step), value >= max)}
@@ -108,8 +102,8 @@ export function Bars({ items, height = 120, highlight }: { items: { label: strin
             style={{
               width: "100%",
               height: Math.max(3, (i.value / max) * height),
-              borderRadius: 6,
-              backgroundColor: idx === highlight ? theme.primary : theme.dark ? "#2C3D3A" : "#99F6E4",
+              borderRadius: 10,
+              backgroundColor: idx === highlight ? theme.primary : theme.dark ? "#3A3670" : "#CFC8FA",
             }}
           />
           <T variant="caption" muted numberOfLines={1}>{i.label}</T>
@@ -177,7 +171,7 @@ export function confirm(title: string, message: string, yes: string, no: string,
 }
 
 /** Outline pill button (secondary actions). */
-export function OutlineButton({ label, onPress, tone, disabled, loading }: { label: string; onPress: () => void; tone?: "danger"; disabled?: boolean; loading?: boolean }) {
+export function OutlineButton({ label, onPress, tone, disabled, loading, icon }: { label: string; onPress: () => void; tone?: "danger"; disabled?: boolean; loading?: boolean; icon?: IconName }) {
   const theme = useTheme();
   const color = tone === "danger" ? SOS_RED : theme.text;
   return (
@@ -186,33 +180,37 @@ export function OutlineButton({ label, onPress, tone, disabled, loading }: { lab
       accessibilityLabel={label}
       disabled={disabled || loading}
       onPress={onPress}
-      style={({ pressed }) => [styles.outline, { borderColor: tone === "danger" ? SOS_RED : theme.border, opacity: disabled || loading ? 0.5 : pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => [styles.outline, { borderColor: tone === "danger" ? SOS_RED : theme.primary, opacity: disabled || loading ? 0.5 : pressed ? 0.8 : 1 }]}
     >
-      <T variant="button" style={{ color }}>{loading ? "…" : label}</T>
+      {icon && !loading ? <Icon name={icon} size={20} color={tone === "danger" ? SOS_RED : theme.primary} /> : null}
+      <T variant="button" style={{ color: tone === "danger" ? color : theme.primary }}>{loading ? "…" : label}</T>
     </Pressable>
   );
 }
 
-export function Banner({ text, tone = "info" }: { text: string; tone?: "info" | "warning" | "error" | "success" }) {
+export function Banner({ text, tone = "info", icon }: { text: string; tone?: "info" | "warning" | "error" | "success"; icon?: IconName }) {
   const theme = useTheme();
   const c = {
-    info: theme.dark ? ["#13332E", "#5EEAD4"] : ["#F0FDFA", "#115E59"],
+    info: [theme.primarySoft, theme.primary],
     warning: theme.dark ? ["#3A2A0B", "#FCD34D"] : ["#FEF3C7", "#92400E"],
     error: theme.dark ? ["#3B1414", "#FCA5A5"] : ["#FEE2E2", "#991B1B"],
     success: theme.dark ? ["#0F2E1C", "#86EFAC"] : ["#DCFCE7", "#166534"],
   }[tone];
+  const glyph: IconName = icon ?? (tone === "error" ? "alert-circle" : tone === "warning" ? "warning" : tone === "success" ? "checkmark-circle" : "information-circle");
   return (
-    <View style={{ backgroundColor: c[0], borderRadius: 12, padding: 12 }}>
-      <T variant="bodyS" style={{ color: c[1], fontWeight: "600" }}>{text}</T>
+    <View style={{ backgroundColor: c[0], borderRadius: 18, padding: 14, flexDirection: "row", gap: 10, alignItems: "center" }}>
+      <Icon name={glyph} size={22} color={c[1]} />
+      <T variant="bodyS" style={{ color: c[1], fontWeight: "600", flex: 1 }}>{text}</T>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sos: { backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center", shadowColor: SOS_RED, shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 3 },
+  sos: { backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "rgba(255,255,255,0.85)", shadowColor: SOS_RED, shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   topBar: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center", marginStart: -10 },
-  stat: { flex: 1, borderRadius: 14, padding: 12, gap: 4, minWidth: 90 },
-  stepBtn: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  outline: { minHeight: 52, borderRadius: 999, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  stat: { flex: 1, borderRadius: 20, padding: 14, gap: 4, minWidth: 90 },
+  soft: { shadowColor: "#14201F", shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  outline: { minHeight: 52, borderRadius: 999, borderWidth: 1.5, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
 });

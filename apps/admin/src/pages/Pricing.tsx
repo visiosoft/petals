@@ -6,6 +6,7 @@ import { PinPicker } from "../components/MapView";
 import { Modal } from "../components/Modal";
 import { Table, type Column } from "../components/Table";
 import { useNames } from "../components/pickers";
+import { Icon } from "../components/Icon";
 import { Badge, Card, ErrorText, Loading, Money, Notice, PageHeader } from "../components/ui";
 import { addDays, bpsToPct, dubaiIso, dubaiToday, filsToInput, pctToBps, toFils } from "../format";
 import { refreshCatalog, useAction, useApi, useCatalog, usePermission } from "../hooks";
@@ -72,7 +73,7 @@ export function PricingPage() {
               ))}
               {canEdit && (
                 <button className={`btn secondary small${selected === "new" ? " on" : ""}`} onClick={() => setSelected("new")}>
-                  {tr("pr.newService")}
+                  <Icon name="plus" size={16} />{tr("pr.newService")}
                 </button>
               )}
             </Card>
@@ -376,7 +377,7 @@ function AddonsCard({ service, canEdit }: { service: Service; canEdit: boolean }
     ...(canEdit ? [{ key: "edit", header: "", align: "right" as const, render: (a: Addon) => <button className="btn ghost xs" onClick={() => setEditing(a)}>{tr("c.edit")}</button> }] : []),
   ];
   return (
-    <Card title={tr("pr.addons")} actions={canEdit && <button className="btn secondary small" onClick={() => setEditing("new")}>{tr("pr.addAddon")}</button>}>
+    <Card title={tr("pr.addons")} actions={canEdit && <button className="btn secondary small" onClick={() => setEditing("new")}><Icon name="plus" size={16} />{tr("pr.addAddon")}</button>}>
       <Table columns={cols} rows={[...service.addons].sort((a, b) => a.sortOrder - b.sortOrder)} rowKey={(a) => a.id} empty={<p className="muted small">{tr("pr.noAddons")}</p>} compact />
       {editing && <AddonDialog service={service} addon={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </Card>
@@ -495,7 +496,7 @@ function RulesCard({ service, rules, canEdit }: { service: Service; rules: TimeR
   ];
 
   return (
-    <Card title={tr("pr.timeRules")} actions={canEdit && <button className="btn secondary small" onClick={() => setEditing("new")}>{tr("pr.addRule")}</button>}>
+    <Card title={tr("pr.timeRules")} actions={canEdit && <button className="btn secondary small" onClick={() => setEditing("new")}><Icon name="plus" size={16} />{tr("pr.addRule")}</button>}>
       <Table columns={cols} rows={mine} rowKey={(r) => r.id} empty={<p className="muted small">{tr("pr.noRules")}</p>} compact />
       {editing && <RuleDialog service={service} rule={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
@@ -750,7 +751,7 @@ function ZonesCard({ zones, canEdit }: { zones: Zone[]; canEdit: boolean }) {
           <span className="muted small">{tr("pr.zonesSummary", { n: zones.filter((z) => z.active).length })}</span>
           {canEdit && (
             <button className="btn secondary small" onClick={() => setEditing("new")}>
-              {tr("pr.addZone")}
+              <Icon name="plus" size={16} />{tr("pr.addZone")}
             </button>
           )}
         </>

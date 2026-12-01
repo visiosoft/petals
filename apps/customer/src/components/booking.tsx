@@ -1,30 +1,42 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Card, Chip, Divider, PriceLine, StatusBadge, T, useTheme } from "@petals/mobile";
+import { Divider, Icon, PriceLine, ProviderRow, StatusBadge, T, round, useTheme } from "@petals/mobile";
 import { STATUS_BADGE } from "@petals/shared";
 import { dayParts, hoursLabel } from "../lib/dates";
 import { useT } from "../lib/i18n";
 import { lineLabel } from "../lib/price";
 import type { BookingDetail, BookingRow, JobStatus, QuoteLine, Slot } from "../lib/types";
-import { Avatar, Inline, colors } from "./ui";
+import { serviceIcon } from "../lib/serviceIcon";
+import { Card, Inline, ServiceThumb, colors } from "./ui";
 
-/** List card for "My bookings". */
+/** List card for "My bookings": service icon, title, status, date and price. */
 export function BookingCard({ b, onPress }: { b: BookingRow; onPress: () => void }) {
   const tr = useT();
+  const theme = useTheme();
   const { t } = tr;
   const what = b.units ? t("booking.units", { n: b.units }) : t("booking.hours", { n: hoursLabel(b.durationMin) });
   const where = [b.address?.line1, b.partners.join(" & ") || null].filter(Boolean).join(" · ");
   return (
-    <Card onPress={onPress}>
-      <Inline style={{ justifyContent: "space-between" }}>
-        <T variant="bodyS" style={{ fontWeight: "700" }}>{tr.date(b.startAt)}</T>
-        <StatusBadge status={b.status} />
+    <Card onPress={onPress} style={{ gap: 12 }}>
+      <Inline gap={12} style={{ alignItems: "flex-start" }}>
+        <ServiceThumb slug={b.serviceEn} icon={serviceIcon(b.serviceEn)} size={56} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <T variant="h4" numberOfLines={2}>
+            {tr.pick(b.serviceEn, b.serviceEs)}
+            {b.subscriptionId ? " · " + t("booking.recurring") : ""}
+          </T>
+          <Inline gap={6}>
+            <Icon name="calendar-outline" size={14} color={theme.textMuted} />
+            <T variant="bodyS" muted style={{ flex: 1 }}>{tr.date(b.startAt)} · {what}</T>
+          </Inline>
+          {where ? <T variant="bodyS" muted numberOfLines={2}>{where}</T> : null}
+        </View>
       </Inline>
-      <T variant="h4">
-        {tr.pick(b.serviceEn, b.serviceEs)} · {what}
-        {b.subscriptionId ? ` · ${t("booking.recurring")}` : ""}
-      </T>
-      {where ? <T variant="bodyS" muted numberOfLines={2}>{where}</T> : null}
+      <View style={{ height: 1, backgroundColor: theme.raised }} />
+      <Inline style={{ justifyContent: "space-between" }}>
+        <StatusBadge status={b.status} />
+        <T variant="h4" style={{ color: theme.primary }}>{tr.money(b.totalFils)}</T>
+      </Inline>
       {b.status === "requested" && b.paymentStatus === "unpaid" ? <T variant="bodyS" style={{ color: colors.warning, fontWeight: "700" }}>{t("booking.awaitingPayment")}</T> : null}
     </Card>
   );
@@ -54,7 +66,7 @@ export function DateStrip({ days, value, onChange }: { days: string[]; value: st
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${p.dow} ${p.num} ${p.month}`}
               onPress={() => onChange(d)}
-              style={[styles.day, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.raised }]}
+              style={[styles.day, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.border }]}
             >
               <T variant="caption" style={{ color: on ? theme.onPrimary : theme.textMuted, textTransform: "capitalize" }}>{p.dow}</T>
               <T variant="h3" style={{ color: on ? theme.onPrimary : theme.text }}>{p.num}</T>
@@ -69,19 +81,31 @@ export function DateStrip({ days, value, onChange }: { days: string[]; value: st
 /** Start-time grid with hints (−10%) and unavailable slots disabled. */
 export function SlotGrid({ slots, value, onChange }: { slots: Slot[]; value: string | null; onChange: (s: Slot) => void }) {
   const { t } = useT();
+  const theme = useTheme();
   return (
     <View style={styles.slots}>
-      {slots.map((s) => (
-        <View key={s.startAt} style={styles.slotCell}>
-          <Chip
-            label={s.time}
-            hint={!s.available ? t("slot.full") : s.hint}
-            selected={value === s.startAt}
-            disabled={!s.available}
-            onPress={() => onChange(s)}
-          />
-        </View>
-      ))}
+      {slots.map((s) => {
+        const on = value === s.startAt;
+        const hint = !s.available ? t("slot.full") : s.hint;
+        return (
+          <View key={s.startAt} style={styles.slotCell}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: on, disabled: !s.available }}
+              disabled={!s.available}
+              onPress={() => onChange(s)}
+              style={[styles.slot, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.border, opacity: s.available ? 1 : 0.45 }]}
+            >
+              <T variant="bodyM" style={{ fontWeight: "700", color: on ? theme.onPrimary : theme.text }}>{s.time}</T>
+              {hint ? (
+                <View style={[styles.hint, { backgroundColor: on ? "rgba(255,255,255,0.22)" : s.available ? theme.accentSoft : theme.raised }]}>
+                  <T variant="caption" style={{ color: on ? theme.onPrimary : s.available ? theme.accent : theme.textMuted, fontWeight: "700" }}>{hint}</T>
+                </View>
+              ) : null}
+            </Pressable>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -107,20 +131,22 @@ export function PriceLines({ lines, subtotalFils, vatFils, totalFils, addons }: 
 export function Timeline({ items }: { items: { title: string; at?: string | null; done: boolean; current?: boolean }[] }) {
   const theme = useTheme();
   return (
-    <View>
+    <Card style={{ paddingBottom: 4 }}>
       {items.map((it, i) => (
         <View key={`${it.title}-${i}`} style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ alignItems: "center", width: 16 }}>
-            <View style={[styles.dot, { backgroundColor: it.done ? theme.primary : theme.surface, borderColor: it.done || it.current ? theme.primary : theme.border }]} />
-            {i < items.length - 1 ? <View style={[styles.line, { backgroundColor: it.done ? theme.primary : theme.border }]} /> : null}
+          <View style={{ alignItems: "center", width: 24 }}>
+            <View style={[styles.dot, { backgroundColor: it.done ? theme.primary : theme.surface, borderColor: it.done || it.current ? theme.primary : theme.border }]}>
+              {it.done ? <Icon name="checkmark" size={13} color={theme.onPrimary} /> : null}
+            </View>
+            {i < items.length - 1 ? <View style={[styles.line, { backgroundColor: it.done ? theme.primary : theme.raised }]} /> : null}
           </View>
           <View style={{ flex: 1, paddingBottom: 16, gap: 2 }}>
-            <T style={{ fontWeight: it.current ? "700" : "600", color: it.done || it.current ? theme.text : theme.textMuted }}>{it.title}</T>
+            <T style={{ fontWeight: it.current ? "800" : "600", color: it.done || it.current ? theme.text : theme.textMuted }}>{it.title}</T>
             {it.at ? <T variant="bodyS" muted>{it.at}</T> : null}
           </View>
         </View>
       ))}
-    </View>
+    </Card>
   );
 }
 
@@ -155,22 +181,14 @@ export function useStatusTimeline(b: BookingDetail) {
   return items;
 }
 
-/** Cleaner card: avatar, name, rating, jobs. */
-export function PartnerCard({ name, rating, jobs, note, right }: { name: string; rating: number | null; jobs: number; note?: string; right?: ReactNode }) {
+/** Cleaner card: avatar, name, rating, jobs, and a round chat button when `onChat` is given. */
+export function PartnerCard({ name, rating, jobs, note, right, onChat }: { name: string; rating: number | null; jobs: number; note?: string; right?: ReactNode; onChat?: () => void }) {
   const { t } = useT();
   return (
     <Card>
-      <Inline>
-        <Avatar name={name} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="h4">{name}</T>
-          <T variant="bodyS" muted>
-            {[rating != null ? `${rating.toFixed(1)} ★` : null, t("partner.jobs", { n: jobs }), t("partner.verified")].filter(Boolean).join(" · ")}
-          </T>
-          {note ? <T variant="bodyS" style={{ color: colors.primary800, fontWeight: "600" }}>{note}</T> : null}
-        </View>
-        {right}
-      </Inline>
+      <ProviderRow name={name} role={t("partner.verified")} rating={rating} jobs={jobs} onChat={onChat} />
+      {note ? <T variant="bodyS" style={{ color: colors.primary800, fontWeight: "600" }}>{note}</T> : null}
+      {right}
     </Card>
   );
 }
@@ -182,9 +200,11 @@ export function StatusDot({ status }: { status: JobStatus }) {
 }
 
 const styles = StyleSheet.create({
-  day: { width: 56, height: 68, borderRadius: 16, borderWidth: 1.5, alignItems: "center", justifyContent: "center", gap: 2 },
+  day: { width: 60, height: 76, borderRadius: round.tile, borderWidth: 1.5, alignItems: "center", justifyContent: "center", gap: 2 },
+  slot: { minHeight: 52, borderRadius: round.input, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, gap: 3 },
+  hint: { paddingHorizontal: 8, height: 18, borderRadius: 9, justifyContent: "center" },
   slots: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
   slotCell: { width: "33.33%", padding: 4 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, marginTop: 4 },
+  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, marginTop: 1, alignItems: "center", justifyContent: "center" },
   line: { width: 2, flex: 1, marginVertical: 2 },
 });

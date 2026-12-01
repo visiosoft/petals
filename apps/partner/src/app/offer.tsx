@@ -2,19 +2,22 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { T, useAuth } from "@petals/mobile";
+import { Icon, T, useAuth, type IconName } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { offerScreen, useWork } from "../lib/work";
 import { SosButton, useCountdown } from "../components/common";
 
-const DARK = { bg: "#0B1413", cell: "#1E2B29", text: "#F4F6F5", muted: "#A3B1AE", accent: "#5EEAD4", line: "#3B4A47" };
+const DARK = { bg: "#0E0D1C", cell: "#211F3A", text: "#F4F3FF", muted: "#A9A6C8", accent: "#B3A8FF", line: "#3A3760" };
 const OFFER_SECONDS = 30;
 
-function Cell({ label, value }: { label: string; value: string }) {
+function Cell({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
     <View style={styles.cell}>
+      <View style={styles.cellIcon}>
+        <Icon name={icon} size={18} color={DARK.accent} />
+      </View>
       <T variant="caption" style={{ color: DARK.muted }}>{label}</T>
-      <T variant="bodyL" style={{ color: DARK.text, fontWeight: "700" }} numberOfLines={2}>{value}</T>
+      <T variant="bodyM" style={{ color: DARK.text, fontWeight: "700" }} numberOfLines={3}>{value}</T>
     </View>
   );
 }
@@ -98,10 +101,10 @@ export default function OfferScreen() {
   };
 
   const pct = Math.min(1, left / OFFER_SECONDS);
-  const extras = [
-    offer.addons.length ? t("offer.addons", { list: offer.addons.map((a) => tx.name(a)).join(", ") }) : null,
+  const urgent = left <= 10;
+  const chips = [
+    ...offer.addons.map((a) => tx.name(a)),
     offer.bringSupplies ? t("offer.bringSupplies") : null,
-    offer.notes,
   ].filter(Boolean) as string[];
 
   return (
@@ -109,39 +112,51 @@ export default function OfferScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16, flexGrow: 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={styles.onlinePill}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: DARK.accent }} />
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#22C55E" }} />
             <T variant="bodyS" style={{ color: DARK.accent, fontWeight: "700" }}>{work.online ? t("home.online") : t("offer.title")}</T>
           </View>
           <SosButton />
         </View>
 
-        <View style={{ alignItems: "center", gap: 8 }}>
-          <View style={[styles.ring, { borderColor: left <= 10 ? "#F87171" : DARK.accent }]} accessibilityLabel={t("offer.secondsLeft", { n: left })}>
-            <T variant="display" style={{ color: DARK.text }}>{`0:${String(left).padStart(2, "0")}`}</T>
-            <T variant="caption" style={{ color: DARK.muted }}>{t("offer.toRespond")}</T>
+        <View style={styles.hero}>
+          <T variant="bodyS" style={{ color: DARK.muted, fontWeight: "700" }}>{t("offer.title")}</T>
+          <T variant="display" style={{ color: DARK.text, fontSize: 52, lineHeight: 60, fontWeight: "800" }} adjustsFontSizeToFit numberOfLines={1}>{tx.money(offer.payoutFils)}</T>
+          <T variant="bodyS" style={{ color: DARK.muted, textAlign: "center" }}>{t("offer.payoutNote")}</T>
+          <View style={{ alignItems: "center", gap: 10, marginTop: 8 }}>
+            <View style={[styles.ring, { borderColor: urgent ? "#F87171" : DARK.accent }]} accessibilityLabel={t("offer.secondsLeft", { n: left })}>
+              <T variant="display" style={{ color: DARK.text }}>{`0:${String(left).padStart(2, "0")}`}</T>
+              <T variant="caption" style={{ color: DARK.muted }}>{t("offer.toRespond")}</T>
+            </View>
+            <View style={{ height: 8, width: "70%", borderRadius: 4, backgroundColor: "#2E2B52" }}>
+              <View style={{ height: 8, width: `${pct * 100}%`, borderRadius: 4, backgroundColor: urgent ? "#F87171" : DARK.accent }} />
+            </View>
           </View>
-          <View style={{ height: 4, width: "60%", borderRadius: 2, backgroundColor: DARK.cell }}>
-            <View style={{ height: 4, width: `${pct * 100}%`, borderRadius: 2, backgroundColor: left <= 10 ? "#F87171" : DARK.accent }} />
-          </View>
-          <T variant="bodyS" style={{ color: DARK.muted, fontWeight: "600" }}>{t("offer.title")}</T>
-          <T variant="display" style={{ color: DARK.text }}>{tx.money(offer.payoutFils)}</T>
-          <T variant="bodyS" style={{ color: DARK.muted }}>{t("offer.payoutNote")}</T>
         </View>
 
         <View style={styles.grid}>
-          <Cell label={t("offer.service")} value={tx.service(offer)} />
-          <Cell label={t("offer.area")} value={offer.area || "—"} />
-          <Cell label={t("offer.when")} value={tx.dt(offer.startAt)} />
-          <Cell label={t("offer.duration")} value={tx.hours(offer.durationMin) + (offer.cleaners > 1 ? ` · ${t("job.cleaners", { n: offer.cleaners })}` : "")} />
-          <Cell label={t("offer.property")} value={tx.property(offer.propertyType, offer.bedrooms) || (offer.units ? t("offer.units", { n: offer.units }) : "—")} />
+          <Cell icon="sparkles-outline" label={t("offer.service")} value={tx.service(offer)} />
+          <Cell icon="location-outline" label={t("offer.area")} value={offer.area || "—"} />
+          <Cell icon="calendar-outline" label={t("offer.when")} value={tx.dt(offer.startAt)} />
+          <Cell icon="time-outline" label={t("offer.duration")} value={tx.hours(offer.durationMin) + (offer.cleaners > 1 ? ` · ${t("job.cleaners", { n: offer.cleaners })}` : "")} />
+          <Cell icon="home-outline" label={t("offer.property")} value={tx.property(offer.propertyType, offer.bedrooms) || (offer.units ? t("offer.units", { n: offer.units }) : "—")} />
           <Cell
+            icon="navigate-outline"
             label={t("offer.distance")}
             value={offer.distanceKm != null ? `${offer.distanceKm.toFixed(1)} km${offer.etaMin != null ? ` · ${t("fmt.min", { n: offer.etaMin })}` : ""}` : "—"}
           />
         </View>
-        {extras.length ? (
+        {chips.length ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {chips.map((c) => (
+              <View key={c} style={styles.chip}>
+                <T variant="bodyS" style={{ color: DARK.accent, fontWeight: "700" }}>{c}</T>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {offer.notes ? (
           <View style={styles.cell}>
-            <T variant="bodyM" style={{ color: "#D5DBDA" }}>{extras.join(" · ")}</T>
+            <T variant="bodyM" style={{ color: "#D9D6F5" }}>{offer.notes}</T>
           </View>
         ) : null}
         {work.offers.length > 1 ? <T variant="bodyS" style={{ color: DARK.muted, textAlign: "center" }}>{t("offer.more", { n: work.offers.length - 1 })}</T> : null}
@@ -152,8 +167,9 @@ export default function OfferScreen() {
           <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => void decline()} style={[styles.btn, styles.decline, { flex: 1, opacity: busy ? 0.6 : 1 }]}>
             <T variant="button" style={{ color: DARK.text }}>{busy === "decline" ? "…" : t("offer.decline")}</T>
           </Pressable>
-          <Pressable accessibilityRole="button" disabled={!!busy || left === 0} onPress={() => void accept()} style={[styles.btn, { flex: 2, backgroundColor: DARK.accent, opacity: busy || left === 0 ? 0.6 : 1 }]}>
-            <T variant="button" style={{ color: DARK.bg, fontWeight: "800" }}>{busy === "accept" ? "…" : t("offer.accept")}</T>
+          <Pressable accessibilityRole="button" disabled={!!busy || left === 0} onPress={() => void accept()} style={[styles.btn, { flex: 2, backgroundColor: DARK.accent, opacity: busy || left === 0 ? 0.6 : 1, flexDirection: "row", gap: 8 }]}>
+            {busy === "accept" ? null : <Icon name="checkmark-circle" size={22} color={DARK.bg} />}
+            <T variant="button" style={{ color: DARK.bg, fontWeight: "800", fontSize: 17 }}>{busy === "accept" ? "…" : t("offer.accept")}</T>
           </Pressable>
         </View>
       </ScrollView>
@@ -163,10 +179,13 @@ export default function OfferScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: DARK.bg },
-  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, height: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: "#13332E" },
-  ring: { width: 140, height: 140, borderRadius: 70, borderWidth: 8, alignItems: "center", justifyContent: "center" },
+  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#26234A" },
+  hero: { alignItems: "center", gap: 4, backgroundColor: "#17162A", borderRadius: 28, padding: 20 },
+  ring: { width: 120, height: 120, borderRadius: 60, borderWidth: 8, alignItems: "center", justifyContent: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  cell: { backgroundColor: DARK.cell, borderRadius: 14, padding: 14, gap: 4, flexGrow: 1, flexBasis: "45%" },
-  btn: { height: 56, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  cell: { backgroundColor: DARK.cell, borderRadius: 20, padding: 14, gap: 4, flexGrow: 1, flexBasis: "45%" },
+  cellIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: "#26234A", alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#26234A", alignItems: "center", justifyContent: "center" },
+  btn: { minHeight: 58, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   decline: { borderWidth: 1.5, borderColor: DARK.line },
 });

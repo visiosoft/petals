@@ -1,6 +1,7 @@
 export { AuthProvider, useAuth, resolveApiUrl } from "./auth";
 export { LocaleProvider, useLocale } from "./locale";
-export { lightTheme, darkTheme, type Theme } from "./theme";
+export { lightTheme, darkTheme, round, type Theme } from "./theme";
+export { Avatar, CategoryTile, GlassButton, Hero, Icon, ProviderRow, PromoBanner, RoundButton, SearchBar, SectionHeader, ServiceCard, StickyCTA, type IconName } from "./components/design";
 export { Button, ErrorBanner, Field, Screen, T, ThemeProvider, useTheme } from "./components/ui";
 export { PhoneScreen } from "./screens/PhoneScreen";
 export { VerifyScreen } from "./screens/VerifyScreen";
@@ -9,3 +10,4 @@ export { Card, Chip, Divider, Empty, Header, Loading, Money, Pill, PriceLine, Ro
 export { RealtimeProvider, useBookingRoom, useLiveEvent, useRealtime } from "./realtime";
 export { textStyle, radius, space } from "./theme";
 export { secureStorage } from "./storage";
+export { FAMILY, FontGate, useAppFonts, withFont } from "./fonts";

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Image, Modal, Pressable, View } from "react-native";
-import { Button, Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
+import { Button, Chip, ErrorBanner, Field, Icon, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../../lib/i18n";
 import { captureAndUpload, lastPoint } from "../../lib/device";
 import type { ChecklistItem, JobAction, JobDetail, Gaps } from "../../lib/types";
 import { OutlineButton, choosePhotoSource } from "../common";
+import { Card, CheckCircle, IconBadge } from "../ui";
 
 type Apply = (res: JobAction<unknown>) => unknown;
 
@@ -17,14 +18,15 @@ function PhotoSlot({ label, url, busy, onPress, disabled }: { label: string; url
       accessibilityLabel={label}
       disabled={busy || disabled}
       onPress={onPress}
-      style={{ flex: 1, height: 96, borderRadius: 12, overflow: "hidden", backgroundColor: theme.raised, borderWidth: url ? 0 : 1.5, borderStyle: "dashed", borderColor: theme.border, opacity: disabled ? 0.45 : 1 }}
+      style={{ flex: 1, height: 132, borderRadius: 20, overflow: "hidden", backgroundColor: theme.primarySoft, borderWidth: url ? 0 : 1.5, borderStyle: "dashed", borderColor: theme.primary, opacity: disabled ? 0.45 : 1 }}
     >
       {url ? <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors /> : null}
-      <View style={{ position: "absolute", left: 8, top: 8, backgroundColor: url ? "rgba(11,20,19,0.7)" : "transparent", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
-        <T variant="caption" style={{ color: url ? "#FFFFFF" : theme.textMuted, fontWeight: "700" }}>{label}</T>
+      <View style={{ position: "absolute", left: 10, top: 10, backgroundColor: url ? "rgba(14,13,28,0.7)" : theme.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+        <T variant="caption" style={{ color: url ? "#FFFFFF" : theme.primary, fontWeight: "800" }}>{label}</T>
       </View>
       {!url ? (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 6, paddingTop: 18 }}>
+          <Icon name="camera-outline" size={30} color={theme.primary} />
           <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{busy ? t("common.uploading") : t("photo.add")}</T>
         </View>
       ) : busy ? (
@@ -46,7 +48,7 @@ function SkipSheet({ item, onClose, onSkip }: { item: ChecklistItem | null; onCl
   return (
     <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} accessibilityLabel={t("common.cancel")} />
-      <View style={{ backgroundColor: theme.surface, padding: 20, gap: 12, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+      <View style={{ backgroundColor: theme.surface, padding: 20, gap: 12, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
         <T variant="h4">{t("skip.title", { task: item?.task ?? "" })}</T>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {presets.map((p) => <Chip key={p} label={p} selected={reason === p} onPress={() => setReason(p)} />)}
@@ -122,7 +124,8 @@ export function RoomCard({ job, room, mode, apply, onGaps }: { job: JobDetail; r
   return (
     <Card style={missingTasks || missingAfter ? { borderWidth: 1.5, borderColor: theme.dark ? "#B45309" : "#F59E0B" } : undefined}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        <T variant="h4" style={{ flex: 1 }}>{room}</T>
+        <IconBadge name="home-outline" size={36} />
+        <T variant="h4" style={{ flex: 1, marginStart: 10, fontWeight: "800" }}>{room}</T>
         {mode === "work" && items.length ? <T variant="bodyS" muted>{t("job.tasksDone", { done, total: items.length })}</T> : null}
       </View>
       {mode === "work"
@@ -138,20 +141,7 @@ export function RoomCard({ job, room, mode, apply, onGaps }: { job: JobDetail; r
                 onLongPress={() => setSkipItem(item)}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 }}
               >
-                <View
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: 8,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: state === "done" ? theme.primary : "transparent",
-                    borderWidth: state === "done" ? 0 : 2,
-                    borderColor: state === "skipped" ? "#F59E0B" : theme.border,
-                  }}
-                >
-                  {state === "done" ? <T variant="bodyS" style={{ color: theme.onPrimary, fontWeight: "800" }}>✓</T> : state === "skipped" ? <T variant="bodyS" style={{ color: "#F59E0B", fontWeight: "800" }}>–</T> : null}
-                </View>
+                <CheckCircle state={state} />
                 <View style={{ flex: 1 }}>
                   <T variant="bodyM" style={{ textDecorationLine: state === "done" ? "line-through" : "none", color: state === "done" ? theme.textMuted : theme.text }}>
                     {item.task}
@@ -161,7 +151,7 @@ export function RoomCard({ job, room, mode, apply, onGaps }: { job: JobDetail; r
                 </View>
                 {state === "open" ? (
                   <Pressable accessibilityRole="button" onPress={() => setSkipItem(item)} hitSlop={8} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 6 }}>
-                    <T variant="caption" muted>{t("skip.short")}</T>
+                    <T variant="caption" style={{ color: theme.primary, fontWeight: "700" }}>{t("skip.short")}</T>
                   </Pressable>
                 ) : null}
               </Pressable>
@@ -201,7 +191,7 @@ export function GapsBanner({ gaps }: { gaps: Gaps | null | undefined }) {
   if (!gaps || (!gaps.openTasks.length && !gaps.missingAfterPhotos.length)) return null;
   const rooms = [...new Set([...gaps.openTasks.map((g) => g.room), ...gaps.missingAfterPhotos])];
   return (
-    <View style={{ backgroundColor: theme.dark ? "#3A2A0B" : "#FEF3C7", borderRadius: 12, padding: 12, gap: 4 }}>
+    <View style={{ backgroundColor: theme.dark ? "#3A2A0B" : "#FEF3C7", borderRadius: 18, padding: 14, gap: 4 }}>
       <T variant="bodyS" style={{ color: theme.dark ? "#FCD34D" : "#92400E", fontWeight: "700" }}>
         {t("gaps.summary", { tasks: gaps.openTasks.length, photos: gaps.missingAfterPhotos.length })}
       </T>

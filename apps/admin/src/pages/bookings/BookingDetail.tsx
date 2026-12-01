@@ -1,9 +1,11 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { nextStatuses } from "@petals/shared";
 import type { BookingDetail, BookingEvent } from "../../api/types";
-import { Badge, Card, ErrorText, KV, Loading, Money, Notice, PageHeader, StatusBadge } from "../../components/ui";
+import { Avatar, Badge, Card, ErrorText, Loading, Money, Notice, PageHeader, StatusBadge, Tabs } from "../../components/ui";
 import { Table, type Column } from "../../components/Table";
+import { Icon, type IconName } from "../../components/Icon";
+import { Menu, MenuItem, MenuSeparator } from "../../components/Menu";
 import { MapView, type MapPoint } from "../../components/MapView";
 import { useNames } from "../../components/pickers";
 import { useApi, usePermission } from "../../hooks";
@@ -15,7 +17,33 @@ import { BookingActionDialog, UnassignDialog, type ActionKind } from "./BookingA
 
 const KNOWN_EVENTS = ["created", "status_changed", "assigned", "unassigned", "paid", "note", "late", "photo", "extra_charge", "extra_charge_paid", "refund", "rescheduled", "payment_link_sent", "issue", "reclean", "check_in", "offer", "cancelled"];
 
-/** Admin › Booking detail with every action ops, support and finance need. */
+type Tone = "ok" | "warn" | "bad" | "info" | "neutral" | "";
+/** Icon and tint of each activity-log event. */
+const EVENT_STYLE: Record<string, { icon: IconName; tone: Tone }> = {
+  created: { icon: "calendar", tone: "" },
+  status_changed: { icon: "refresh", tone: "info" },
+  assigned: { icon: "user", tone: "ok" },
+  unassigned: { icon: "user", tone: "warn" },
+  paid: { icon: "check-circle", tone: "ok" },
+  note: { icon: "message", tone: "info" },
+  late: { icon: "clock", tone: "bad" },
+  photo: { icon: "camera", tone: "neutral" },
+  extra_charge: { icon: "receipt", tone: "warn" },
+  extra_charge_paid: { icon: "receipt", tone: "ok" },
+  refund: { icon: "undo", tone: "warn" },
+  rescheduled: { icon: "calendar", tone: "warn" },
+  payment_link_sent: { icon: "link", tone: "info" },
+  issue: { icon: "alert-triangle", tone: "bad" },
+  reclean: { icon: "repeat", tone: "info" },
+  check_in: { icon: "map-pin", tone: "ok" },
+  offer: { icon: "send", tone: "info" },
+  cancelled: { icon: "ban", tone: "bad" },
+};
+
+type DetailTab = "info" | "checklist" | "payment" | "activity";
+type SideTab = "contact" | "address";
+
+/** Admin › Booking detail: customer and payment on the left, tabs on the right, one primary action in the bottom bar. */
 export function BookingDetailPage() {
   const { id = "" } = useParams();
   const tr = useT();
@@ -26,6 +54,8 @@ export function BookingDetailPage() {
   const { data: b, error, loading, reload, setData } = useApi<BookingDetail>(`/v1/admin/bookings/${id}`);
   const [action, setAction] = useState<ActionKind | null>(null);
   const [unassign, setUnassign] = useState<string | null>(null);
+  const [tab, setTab] = useState<DetailTab>("info");
+  const [sideTab, setSideTab] = useState<SideTab>("contact");
 
   useRealtime({
     "booking.updated": (p) => {
@@ -50,6 +80,7 @@ export function BookingDetailPage() {
   const serviceName = b.service ? (locale === "es" ? b.service.nameEs : b.service.nameEn) : "—";
   const canEdit = can("bookings.edit");
   const canAssign = can("dispatch.assign");
+  const customerName = b.customer?.name ?? b.customer?.phone ?? "—";
 
   const show = {
     assign: canAssign && ["confirmed", "rescheduled", "partner_assigned"].includes(s) && openSlots > 0,
@@ -62,6 +93,24 @@ export function BookingDetailPage() {
     paymentLink: canEdit && s === "requested" && b.paymentStatus === "unpaid",
     status: canEdit && nextStatuses(s, "admin").some((x) => x !== "cancelled"),
   };
+  const openIssue = b.issues.find((i) => i.status !== "resolved");
+
+  // One primary action for the situation; everything else goes into "More actions".
+  type Item = { key: string; label: string; icon: IconName; run: () => void; danger?: boolean };
+  const items: Item[] = [
+    ...(show.assign ? [{ key: "assign", label: tr("bk.act.assign"), icon: "user" as const, run: () => setAction("assign") }] : []),
+    ...(show.markPaid ? [{ key: "markPaid", label: tr("bk.act.markPaid"), icon: "banknote" as const, run: () => setAction("markPaid") }] : []),
+    ...(show.paymentLink ? [{ key: "paymentLink", label: tr("bk.act.paymentLink"), icon: "send" as const, run: () => setAction("paymentLink") }] : []),
+    ...(show.status ? [{ key: "status", label: tr("bk.act.status"), icon: "refresh" as const, run: () => setAction("status") }] : []),
+    ...(show.reassign ? [{ key: "reassign", label: tr("bk.act.reassign"), icon: "repeat" as const, run: () => setAction("reassign") }] : []),
+    ...(show.broadcast ? [{ key: "broadcast", label: tr("bk.act.broadcast"), icon: "megaphone" as const, run: () => setAction("broadcast") }] : []),
+    ...(show.reschedule ? [{ key: "reschedule", label: tr("bk.act.reschedule"), icon: "calendar" as const, run: () => setAction("reschedule") }] : []),
+    ...(show.refund ? [{ key: "refund", label: tr("bk.act.refund"), icon: "undo" as const, run: () => setAction("refund") }] : []),
+    { key: "note", label: tr("c.addNote"), icon: "message" as const, run: () => setAction("note") },
+  ];
+  const primaryKey = ["assign", "markPaid", "paymentLink"].find((k) => items.some((i) => i.key === k)) ?? (openIssue ? "issue" : items.find((i) => i.key !== "note")?.key ?? "note");
+  const primary = items.find((i) => i.key === primaryKey);
+  const more = items.filter((i) => i.key !== primaryKey);
 
   const before = b.photos.filter((p) => p.kind === "before");
   const after = b.photos.filter((p) => p.kind === "after");
@@ -69,6 +118,7 @@ export function BookingDetailPage() {
   const done_ = b.checklist.filter((c) => c.done).length;
   const charges = b.payments.filter((p) => p.kind === "charge");
   const refunds = b.payments.filter((p) => p.kind === "refund");
+  const shownPayable = due > 0 && s !== "cancelled" ? due : b.totalFils;
 
   const mapPoints: MapPoint[] = [
     { id: "address", lat: b.address.lat, lng: b.address.lng, color: "#0F766E", radius: 9, label: b.address.line1 ?? tr("bk.address") },
@@ -79,35 +129,8 @@ export function BookingDetailPage() {
     <div className="page">
       <PageHeader
         back={{ to: "/bookings", label: t("admin.nav.bookings") }}
-        title={
-          <span className="row wrap gap12">
-            <span>
-              #{b.ref} · {serviceName}
-            </span>
-            <StatusBadge status={s} />
-            {b.paymentStatus !== "paid" && <Badge tone={b.paymentStatus === "unpaid" ? "warn" : "info"}>{tr(`payStatus.${b.paymentStatus}`)}</Badge>}
-            {(b.lateMinutes ?? 0) > 0 && <Badge tone="bad">{tr("bk.lateBy", { n: b.lateMinutes ?? 0 })}</Badge>}
-          </span>
-        }
+        title={`#${b.ref} · ${serviceName}`}
         subtitle={tr("bk.createdBy", { who: tr(b.createdByRole === "admin" ? "bk.createdBy.admin" : b.createdByRole === "system" ? "bk.createdBy.system" : "bk.createdBy.customer") })}
-        actions={
-          <>
-            {show.assign && <ActionBtn primary onClick={() => setAction("assign")}>{tr("bk.act.assign")}</ActionBtn>}
-            {show.reassign && <ActionBtn onClick={() => setAction("reassign")}>{tr("bk.act.reassign")}</ActionBtn>}
-            {show.broadcast && <ActionBtn onClick={() => setAction("broadcast")}>{tr("bk.act.broadcast")}</ActionBtn>}
-            {show.reschedule && <ActionBtn onClick={() => setAction("reschedule")}>{tr("bk.act.reschedule")}</ActionBtn>}
-            {show.markPaid && <ActionBtn onClick={() => setAction("markPaid")}>{tr("bk.act.markPaid")}</ActionBtn>}
-            {show.paymentLink && <ActionBtn onClick={() => setAction("paymentLink")}>{tr("bk.act.paymentLink")}</ActionBtn>}
-            {show.refund && <ActionBtn onClick={() => setAction("refund")}>{tr("bk.act.refund")}</ActionBtn>}
-            {show.status && <ActionBtn onClick={() => setAction("status")}>{tr("bk.act.status")}</ActionBtn>}
-            <ActionBtn onClick={() => setAction("note")}>{tr("c.addNote")}</ActionBtn>
-            {show.cancel && (
-              <button className="btn secondary danger small" onClick={() => setAction("cancel")}>
-                {tr("bk.act.cancel")}
-              </button>
-            )}
-          </>
-        }
       />
       <ErrorText error={error} onRetry={() => void reload()} />
       {b.holdExpiresAt && b.paymentStatus === "unpaid" && s === "requested" && <Notice tone="warn">{tr("bk.holdUntil", { time: fmt.dateTime(b.holdExpiresAt) })}</Notice>}
@@ -129,182 +152,441 @@ export function BookingDetailPage() {
         </Notice>
       )}
 
-      <div className="split">
-        <div className="stack">
-          <Card title={tr("bk.section.details")}>
-            <div className="grid two">
-              <KV
-                items={[
-                  [tr("bk.when"), `${fmt.dateTime(b.startAt, { year: true })} – ${fmt.time(b.endAt)} (${tr("c.hours", { n: b.durationMin / 60 })})`],
-                  [
-                    tr("bk.address"),
-                    <span key="a">
-                      {[b.address.line1, b.address.area, b.address.city].filter(Boolean).join(", ")}
-                      {b.address.accessNotes && <div className="hint">{b.address.accessNotes}</div>}
-                    </span>,
-                  ],
-                  [tr("bk.property"), [b.propertyType ? tr(`bk.ptype.${b.propertyType}` as StringKey) : null, b.bedrooms != null ? tr("bk.bedrooms", { n: b.bedrooms }) : null, b.bringSupplies ? tr("bk.suppliesYes") : tr("bk.suppliesNo")].filter(Boolean).join(" · ")],
-                  [b.units ? tr("bk.unitsLabel") : tr("bk.cleaners"), b.units ? tr("c.units", { n: b.units }) : tr("c.cleanersHours", { cleaners: b.cleaners, hours: b.durationMin / 60 })],
-                  [tr("bk.addons"), b.addons.length ? b.addons.map((a) => name(a)).join(", ") : tr("c.none")],
-                  [tr("c.notes"), b.notes || "—"],
-                  ...(b.subscriptionId ? ([[tr("bk.subscription"), tr("bk.subscriptionYes")]] as [ReactNode, ReactNode][]) : []),
-                  ...(b.businessId ? ([[tr("bk.business"), <Link key="biz" to={`/customers/business/${b.businessId}`}>{tr("bk.openBusiness")}</Link>]] as [ReactNode, ReactNode][]) : []),
-                ]}
-              />
-              <MapView points={mapPoints} height={240} />
+      <div className="bd">
+        {/* ── Left column ── */}
+        <aside className="bd-left">
+          <Card>
+            <div className="bd-person">
+              <Avatar name={customerName} size={56} />
+              <div className="grow">
+                <div className="bd-name">
+                  {b.customer ? (
+                    <Link to={`/customers?id=${b.customer.id}`} className="strong">
+                      {customerName}
+                    </Link>
+                  ) : (
+                    customerName
+                  )}
+                </div>
+                <div className="hint">#{b.ref}</div>
+              </div>
+            </div>
+            <div className="bd-status">
+              <small>{tr("bd.currentStatus")}</small>
+              <span className="row gap8">
+                {(b.lateMinutes ?? 0) > 0 && <Badge tone="bad">{tr("bk.lateBy", { n: b.lateMinutes ?? 0 })}</Badge>}
+                <StatusBadge status={s} />
+              </span>
             </div>
           </Card>
 
-          <Card title={tr("bk.section.partners")} actions={openSlots > 0 && s !== "cancelled" ? <Badge tone="warn">{tr("bk.openSlots", { n: openSlots, total: b.cleaners })}</Badge> : undefined}>
-            {b.partners.length === 0 ? (
-              <p className="muted">{tr("bk.noPartner")}</p>
-            ) : (
-              <div className="list">
-                {b.partners.map((p) => (
-                  <div key={p.id} className="list-item">
-                    <div className="grow">
-                      <div className="row wrap gap8">
-                        <Link to={`/partners/${p.id}`} className="strong">
-                          {p.name ?? "—"}
-                        </Link>
-                        {p.rating != null && <span className="small">{p.rating} ★</span>}
-                        <span className="hint">{tr("bk.jobsCount", { n: p.jobsDone })}</span>
-                        {p.assignedBy && <Badge>{tr("bk.assignedBy", { by: p.assignedBy })}{p.score != null ? ` · ${tr("bk.score", { n: p.score })}` : ""}</Badge>}
-                      </div>
-                      <div className="hint">
-                        {p.phone ?? ""} {p.payoutFils != null && <>· {tr("bk.payout")} {fmt.money(p.payoutFils)}</>}
-                      </div>
-                      <div className="row wrap gap8 small" style={{ marginTop: 6 }}>
-                        <span>{tr("bk.p.trip")}: {p.startedTripAt ? fmt.time(p.startedTripAt) : "—"}</span>
-                        <span>
-                          {tr("bk.p.checkIn")}: {p.checkedInAt ? fmt.time(p.checkedInAt) : "—"}
-                          {p.checkInDistanceM != null && <> · {tr("bk.p.distance", { m: p.checkInDistanceM })}</>}
-                        </span>
-                        {p.checkInFlagged && <Badge tone="bad">{tr("bk.p.flagged")}</Badge>}
-                        <span>{tr("bk.p.completed")}: {p.completedAt ? fmt.time(p.completedAt) : "—"}</span>
-                      </div>
-                    </div>
-                    {can("dispatch.assign") && ["partner_assigned", "confirmed", "rescheduled"].includes(s) && (
-                      <button className="btn ghost small" onClick={() => setUnassign(p.id)}>
-                        {tr("bk.unassign.do")}
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card title={tr("bk.section.timeline")}>
-            <Timeline events={b.timeline} />
-          </Card>
-
-          <Card title={tr("bk.section.checklist")} actions={b.checklist.length ? <Badge tone={done_ === b.checklist.length ? "ok" : "neutral"}>{tr("bk.checklistDone", { done: done_, total: b.checklist.length })}</Badge> : undefined}>
-            <Checklist items={b.checklist} />
-          </Card>
-
-          <Card title={tr("bk.section.photos")} actions={<span className="hint">{tr("bk.photoCounts", { before: before.length, after: after.length })}</span>}>
-            {b.photos.length === 0 ? (
-              <p className="muted">{tr("bk.noPhotos")}</p>
-            ) : (
-              <div className="stack gap12">
-                <PhotoGrid title={tr("bk.before")} photos={before} />
-                <PhotoGrid title={tr("bk.after")} photos={after} />
-                {otherPhotos.length > 0 && <PhotoGrid title={tr("bk.otherPhotos")} photos={otherPhotos} />}
-              </div>
-            )}
-          </Card>
-
-          {b.extraCharges.length > 0 && (
-            <Card title={tr("bk.section.extras")}>
-              <ExtraCharges rows={b.extraCharges} />
-            </Card>
-          )}
-        </div>
-
-        <div className="stack">
-          <Card title={tr("bk.section.people")}>
-            <KV
-              items={[
-                [
-                  tr("c.customer"),
-                  b.customer ? (
-                    <span key="c">
-                      <Link to={`/customers?id=${b.customer.id}`} className="strong">
-                        {b.customer.name ?? b.customer.phone}
-                      </Link>
-                      <div className="hint">{[b.customer.phone, b.customer.email].filter(Boolean).join(" · ")}</div>
-                    </span>
-                  ) : (
-                    "—"
-                  ),
-                ],
-                [tr("c.partners"), b.partners.length ? b.partners.map((p) => p.name).join(", ") : <Badge key="u" tone="warn">{tr("c.unassigned")}</Badge>],
-                ...(b.rating ? ([[tr("bk.rating"), `${b.rating.stars} ★${b.rating.comment ? ` · “${b.rating.comment}”` : ""}${b.rating.tipFils ? ` · ${tr("bk.tip")} ${fmt.money(b.rating.tipFils)}` : ""}`]] as [ReactNode, ReactNode][]) : []),
-              ]}
-            />
-          </Card>
-
-          <Card title={tr("bk.section.payment")}>
-            <div className="price-lines">
-              {b.price.lines.map((l, i) => (
-                <div key={i} className={`line${l.kind === "discount" ? " discount" : ""}`}>
-                  <span>{l.label}</span>
-                  <Money fils={l.amountFils} />
-                </div>
-              ))}
-              {b.price.manualDiscountReason && <div className="hint">{tr("bk.manualDiscountReason", { reason: b.price.manualDiscountReason })}</div>}
-              <div className="line">
-                <span>{tr("bk.subtotal")}</span>
-                <Money fils={b.subtotalFils} />
-              </div>
-              <div className="line">
-                <span>{tr("bk.vat")}</span>
-                <Money fils={b.vatFils} />
-              </div>
-              <div className="line total">
-                <span>{tr("c.total")}</span>
-                <Money fils={b.totalFils} />
-              </div>
-              <div className="line">
-                <span>
-                  {tr("bk.paid")} · {tr(`pay.${b.paymentMethod}`)}
-                </span>
-                <Money fils={b.paidFils} />
-              </div>
-              {b.refundedFils > 0 && (
-                <div className="line">
-                  <span>{tr("bk.refunded")}</span>
-                  <Money fils={-b.refundedFils} />
-                </div>
+          <Card className="pay-card">
+            <div className="section-title">{tr("bd.payable")}</div>
+            <div className="pay-amount">
+              <Money fils={shownPayable} />
+            </div>
+            <div className="pay-pills">
+              <Badge tone="neutral">
+                {tr("c.total")} · <Money fils={b.totalFils} />
+              </Badge>
+              {b.paidFils > 0 && (
+                <Badge tone="ok" dot>
+                  {tr("bk.paid")} · <Money fils={b.paidFils} />
+                </Badge>
               )}
               {due > 0 && s !== "cancelled" && (
-                <div className="line strong">
-                  <span>{tr("bk.due")}</span>
-                  <Money fils={due} />
-                </div>
+                <Badge tone="warn" dot>
+                  {tr("bk.due")} · <Money fils={due} />
+                </Badge>
               )}
-              <hr className="divider" />
-              <div className="line">
-                <span>{tr("bk.partnerPayout")}</span>
-                <span>
-                  <Money fils={b.partnerPayFils} /> {b.cleaners > 1 && <span className="hint">× {b.cleaners}</span>}
-                </span>
-              </div>
+              {b.refundedFils > 0 && (
+                <Badge tone="info">
+                  {tr("bk.refunded")} · <Money fils={b.refundedFils} />
+                </Badge>
+              )}
             </div>
-            {b.pendingCheckoutUrl && (
-              <a href={b.pendingCheckoutUrl} target="_blank" rel="noreferrer" className="small">
-                {tr("bk.openCheckout")}
-              </a>
+            <div className="row between small">
+              <span className="muted">{tr("bd.paymentMethod")}</span>
+              <span className="row gap8">
+                <strong>{tr(`pay.${b.paymentMethod}`)}</strong>
+                {b.paymentStatus !== "paid" && <Badge tone={b.paymentStatus === "unpaid" ? "warn" : "info"}>{tr(`payStatus.${b.paymentStatus}`)}</Badge>}
+              </span>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="mini-tabs" role="tablist">
+              <button type="button" role="tab" aria-selected={sideTab === "contact"} className={sideTab === "contact" ? "on" : undefined} onClick={() => setSideTab("contact")}>
+                {tr("bd.tab.contact")}
+              </button>
+              <button type="button" role="tab" aria-selected={sideTab === "address"} className={sideTab === "address" ? "on" : undefined} onClick={() => setSideTab("address")}>
+                {tr("bd.tab.address")}
+              </button>
+            </div>
+            {sideTab === "contact" ? (
+              b.customer ? (
+                <dl className="fields">
+                  <div>
+                    <dt>{tr("c.name")}</dt>
+                    <dd>{b.customer.name ?? "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("c.phone")}</dt>
+                    <dd>{b.customer.phone ? <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a> : "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("c.email")}</dt>
+                    <dd>{b.customer.email ? <a href={`mailto:${b.customer.email}`}>{b.customer.email}</a> : "—"}</dd>
+                  </div>
+                  {b.rating && (
+                    <div>
+                      <dt>{tr("bk.rating")}</dt>
+                      <dd className="row gap4">
+                        {b.rating.stars}
+                        <Icon name="star" size={14} />
+                        {b.rating.tipFils ? <span className="hint">· {tr("bk.tip")} {fmt.money(b.rating.tipFils)}</span> : null}
+                      </dd>
+                      {b.rating.comment && <dd className="hint">“{b.rating.comment}”</dd>}
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="muted">{tr("bd.noContact")}</p>
+              )
+            ) : (
+              <div className="stack gap12">
+                <dl className="fields">
+                  <div>
+                    <dt>{tr("bk.address")}</dt>
+                    <dd>{[b.address.line1, b.address.area, b.address.city].filter(Boolean).join(", ") || "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("bd.tab.address")}</dt>
+                    <dd>{b.address.accessNotes || <span className="muted">{tr("bd.noAccessNotes")}</span>}</dd>
+                  </div>
+                </dl>
+                <MapView points={mapPoints} height={170} />
+              </div>
             )}
           </Card>
 
-          <Card title={tr("bk.section.payments")}>
-            <PaymentsTable rows={charges} />
-          </Card>
+          {b.photos.length > 0 && (
+            <Card title={tr("bd.documents")}>
+              <div className="file-cards">
+                {b.photos.slice(0, 5).map((p) => (
+                  <a key={p.id} className="file-card" href={p.url} target="_blank" rel="noreferrer">
+                    <span className="file-thumb">
+                      <img src={p.url} alt="" loading="lazy" />
+                    </span>
+                    <span className="grow">
+                      <div className="file-name">{(p.kind === "before" ? tr("bk.before") : p.kind === "after" ? tr("bk.after") : p.kind) + (p.room ? ` · ${p.room}` : "")}</div>
+                      <div className="hint">{fmt.dateTime(p.createdAt)}</div>
+                    </span>
+                    <Icon name="download" size={16} />
+                  </a>
+                ))}
+                {b.photos.length > 5 && (
+                  <button type="button" className="link-btn small" onClick={() => setTab("checklist")}>
+                    {tr("live.more", { n: b.photos.length - 5 })}
+                  </button>
+                )}
+              </div>
+            </Card>
+          )}
+        </aside>
 
-          <Card title={tr("bk.section.refunds")}>{refunds.length ? <PaymentsTable rows={refunds} /> : <p className="muted">{tr("bk.noRefunds")}</p>}</Card>
-        </div>
+        {/* ── Right column ── */}
+        <section className="bd-right">
+          <Tabs<DetailTab>
+            label={tr("bk.section.details")}
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { key: "info", label: tr("bd.tab.info") },
+              { key: "checklist", label: tr("bd.tab.checklist"), count: b.checklist.length ? done_ : null },
+              { key: "payment", label: tr("bd.tab.payment") },
+              { key: "activity", label: tr("bd.tab.activity"), count: b.timeline.length || null },
+            ]}
+          />
+
+          {tab === "info" && (
+            <>
+              <Card title={tr("bk.section.details")}>
+                <dl className="info-grid">
+                  <div>
+                    <dt>{tr("bk.when")}</dt>
+                    <dd>{fmt.dateTime(b.startAt, { year: true })}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("c.time")}</dt>
+                    <dd>
+                      {fmt.time(b.startAt)} – {fmt.time(b.endAt)} ({tr("c.hours", { n: b.durationMin / 60 })})
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{tr("c.service")}</dt>
+                    <dd>{serviceName}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("bk.property")}</dt>
+                    <dd>{[b.propertyType ? tr(`bk.ptype.${b.propertyType}` as StringKey) : null, b.bedrooms != null ? tr("bk.bedrooms", { n: b.bedrooms }) : null, b.bringSupplies ? tr("bk.suppliesYes") : tr("bk.suppliesNo")].filter(Boolean).join(" · ")}</dd>
+                  </div>
+                  <div>
+                    <dt>{b.units ? tr("bk.unitsLabel") : tr("bk.cleaners")}</dt>
+                    <dd>{b.units ? tr("c.units", { n: b.units }) : tr("c.cleanersHours", { cleaners: b.cleaners, hours: b.durationMin / 60 })}</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("bk.addons")}</dt>
+                    <dd>{b.addons.length ? b.addons.map((a) => name(a)).join(", ") : tr("c.none")}</dd>
+                  </div>
+                  {b.subscriptionId && (
+                    <div>
+                      <dt>{tr("bk.subscription")}</dt>
+                      <dd>{tr("bk.subscriptionYes")}</dd>
+                    </div>
+                  )}
+                  {b.businessId && (
+                    <div>
+                      <dt>{tr("bk.business")}</dt>
+                      <dd>
+                        <Link to={`/customers/business/${b.businessId}`}>{tr("bk.openBusiness")}</Link>
+                      </dd>
+                    </div>
+                  )}
+                  <div className="span-all">
+                    <dt>{tr("c.notes")}</dt>
+                    <dd>{b.notes || "—"}</dd>
+                  </div>
+                </dl>
+              </Card>
+
+              <Card title={tr("bk.section.partners")} actions={openSlots > 0 && s !== "cancelled" ? <Badge tone="warn">{tr("bk.openSlots", { n: openSlots, total: b.cleaners })}</Badge> : undefined}>
+                {b.partners.length === 0 ? (
+                  <p className="muted">{tr("bk.noPartner")}</p>
+                ) : (
+                  <div>
+                    {b.partners.map((p) => (
+                      <div key={p.id} className="partner-row">
+                        <Avatar name={p.name} size={40} />
+                        <div className="grow">
+                          <div className="row wrap gap8">
+                            <Link to={`/partners/${p.id}`} className="strong">
+                              {p.name ?? "—"}
+                            </Link>
+                            {p.rating != null && (
+                              <span className="small row gap4">
+                                {p.rating}
+                                <Icon name="star" size={13} />
+                              </span>
+                            )}
+                            <span className="hint">{tr("bk.jobsCount", { n: p.jobsDone })}</span>
+                            {p.assignedBy && (
+                              <Badge>
+                                {tr("bk.assignedBy", { by: p.assignedBy })}
+                                {p.score != null ? ` · ${tr("bk.score", { n: p.score })}` : ""}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="hint">
+                            {p.phone ?? ""} {p.payoutFils != null && <>· {tr("bk.payout")} {fmt.money(p.payoutFils)}</>}
+                          </div>
+                          <div className="row wrap gap8 small" style={{ marginTop: 8 }}>
+                            <span>
+                              {tr("bk.p.trip")}: {p.startedTripAt ? fmt.time(p.startedTripAt) : "—"}
+                            </span>
+                            <span>
+                              {tr("bk.p.checkIn")}: {p.checkedInAt ? fmt.time(p.checkedInAt) : "—"}
+                            </span>
+                            {p.checkInDistanceM != null && (
+                              <span className={`chip-info${p.checkInFlagged ? " flag" : ""}`}>
+                                <Icon name="map-pin" size={12} />
+                                {tr("bd.checkInChip", { m: p.checkInDistanceM })}
+                              </span>
+                            )}
+                            {p.checkInFlagged && <Badge tone="bad">{tr("bk.p.flagged")}</Badge>}
+                            <span>
+                              {tr("bk.p.completed")}: {p.completedAt ? fmt.time(p.completedAt) : "—"}
+                            </span>
+                          </div>
+                        </div>
+                        {canAssign && ["partner_assigned", "confirmed", "rescheduled"].includes(s) && (
+                          <button className="btn ghost small" onClick={() => setUnassign(p.id)}>
+                            {tr("bk.unassign.do")}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card title={tr("bd.priceBreakdown")}>
+                <table className="charges">
+                  <thead>
+                    <tr>
+                      <th>{tr("bd.line")}</th>
+                      <th>{tr("c.amount")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.price.lines.map((l, i) => (
+                      <tr key={i} className={l.kind === "discount" ? "discount" : undefined}>
+                        <td>{l.label}</td>
+                        <td>
+                          <Money fils={l.amountFils} />
+                        </td>
+                      </tr>
+                    ))}
+                    {b.price.manualDiscountReason && (
+                      <tr>
+                        <td colSpan={2} className="hint">
+                          {tr("bk.manualDiscountReason", { reason: b.price.manualDiscountReason })}
+                        </td>
+                      </tr>
+                    )}
+                    <tr>
+                      <td>{tr("bk.subtotal")}</td>
+                      <td>
+                        <Money fils={b.subtotalFils} />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>{tr("bk.vat")}</td>
+                      <td>
+                        <Money fils={b.vatFils} />
+                      </td>
+                    </tr>
+                    <tr className="sum">
+                      <td>{tr("c.total")}</td>
+                      <td>
+                        <Money fils={b.totalFils} />
+                      </td>
+                    </tr>
+                    <tr className="paid">
+                      <td>
+                        {tr("bk.paid")} · {tr(`pay.${b.paymentMethod}`)}
+                      </td>
+                      <td>
+                        <Money fils={b.paidFils} />
+                      </td>
+                    </tr>
+                    {b.refundedFils > 0 && (
+                      <tr>
+                        <td>{tr("bk.refunded")}</td>
+                        <td>
+                          <Money fils={-b.refundedFils} />
+                        </td>
+                      </tr>
+                    )}
+                    {due > 0 && s !== "cancelled" && (
+                      <tr className="due">
+                        <td>{tr("bk.due")}</td>
+                        <td>
+                          <Money fils={due} />
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+                <div className="row between small muted">
+                  <span>{tr("bk.partnerPayout")}</span>
+                  <span>
+                    <Money fils={b.partnerPayFils} /> {b.cleaners > 1 && <span className="hint">× {b.cleaners}</span>}
+                  </span>
+                </div>
+              </Card>
+            </>
+          )}
+
+          {tab === "checklist" && (
+            <>
+              <Card title={tr("bk.section.checklist")} actions={b.checklist.length ? <Badge tone={done_ === b.checklist.length ? "ok" : "neutral"}>{tr("bk.checklistDone", { done: done_, total: b.checklist.length })}</Badge> : undefined}>
+                <Checklist items={b.checklist} />
+              </Card>
+              <Card title={tr("bk.section.photos")} actions={<span className="hint">{tr("bk.photoCounts", { before: before.length, after: after.length })}</span>}>
+                {b.photos.length === 0 ? (
+                  <p className="muted">{tr("bk.noPhotos")}</p>
+                ) : (
+                  <div className="stack gap12">
+                    <PhotoGrid title={tr("bk.before")} photos={before} />
+                    <PhotoGrid title={tr("bk.after")} photos={after} />
+                    {otherPhotos.length > 0 && <PhotoGrid title={tr("bk.otherPhotos")} photos={otherPhotos} />}
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
+
+          {tab === "payment" && (
+            <>
+              <Card title={tr("bk.section.payments")}>
+                <PaymentsTable rows={charges} />
+                {b.pendingCheckoutUrl && (
+                  <a href={b.pendingCheckoutUrl} target="_blank" rel="noreferrer" className="small row gap4">
+                    <Icon name="external" size={14} />
+                    {tr("bk.openCheckout")}
+                  </a>
+                )}
+              </Card>
+              <Card title={tr("bk.section.refunds")}>{refunds.length ? <PaymentsTable rows={refunds} /> : <p className="muted">{tr("bk.noRefunds")}</p>}</Card>
+              {b.extraCharges.length > 0 && (
+                <Card title={tr("bk.section.extras")}>
+                  <ExtraCharges rows={b.extraCharges} />
+                </Card>
+              )}
+            </>
+          )}
+
+          {tab === "activity" && (
+            <Card title={tr("bk.section.timeline")}>
+              <Timeline events={b.timeline} />
+            </Card>
+          )}
+        </section>
+      </div>
+
+      {/* ── Sticky action bar ── */}
+      <div className="action-bar">
+        <span className="grow">
+          {due > 0 && s !== "cancelled" ? (
+            <>
+              {tr("bk.due")}: <Money fils={due} strong />
+            </>
+          ) : (
+            `#${b.ref}`
+          )}
+        </span>
+        {show.cancel && (
+          <button className="btn secondary danger" onClick={() => setAction("cancel")}>
+            {tr("bk.act.cancel")}
+          </button>
+        )}
+        {more.length > 0 && (
+          <Menu label={tr("ui.moreActions")} direction="up" trigger={<><Icon name="more-horizontal" size={16} />{tr("ui.moreActions")}</>} triggerClassName="btn secondary">
+            {more.map((m) => (
+              <MenuItem key={m.key} icon={m.icon} onClick={m.run}>
+                {m.label}
+              </MenuItem>
+            ))}
+            {show.cancel && <MenuSeparator />}
+            {show.cancel && (
+              <MenuItem icon="ban" danger onClick={() => setAction("cancel")}>
+                {tr("bk.act.cancel")}
+              </MenuItem>
+            )}
+          </Menu>
+        )}
+        {primaryKey === "issue" && openIssue ? (
+          <Link to={`/support/${openIssue.id}`} className="btn primary large">
+            <Icon name="check-circle" size={18} />
+            {tr("bd.resolveIssue")}
+          </Link>
+        ) : primary ? (
+          <button className="btn primary large" onClick={primary.run}>
+            <Icon name={primary.icon} size={18} />
+            {primary.label}
+          </button>
+        ) : null}
       </div>
 
       {action && <BookingActionDialog kind={action} booking={b} onClose={() => setAction(null)} onDone={done} />}
@@ -313,35 +595,36 @@ export function BookingDetailPage() {
   );
 }
 
-function ActionBtn({ children, onClick, primary }: { children: ReactNode; onClick: () => void; primary?: boolean }) {
-  return (
-    <button className={`btn ${primary ? "primary" : "secondary"} small`} onClick={onClick}>
-      {children}
-    </button>
-  );
-}
-
 function Timeline({ events }: { events: BookingEvent[] }) {
   const tr = useT();
   const { t } = useLocale();
   const fmt = useFmt();
-  if (!events.length) return <p className="muted">{tr("c.noResults")}</p>;
+  if (!events.length) return <p className="muted">{tr("bd.noActivity")}</p>;
   const label = (e: BookingEvent) => {
     if (e.type === "status_changed" && e.to) return e.from ? `${t(`status.${e.from}`)} → ${t(`status.${e.to}`)}` : t(`status.${e.to}`);
     return KNOWN_EVENTS.includes(e.type) ? tr(`bk.ev.${e.type}` as StringKey) : e.type.replace(/_/g, " ");
   };
   return (
-    <ol className="timeline">
-      {[...events].reverse().map((e, i) => (
-        <li key={i}>
-          <div>
-            <div className="strong">{label(e)}</div>
-            {e.message && <div className="small">{e.message}</div>}
-            {e.actorRole && <div className="hint">{tr("bk.by", { who: tr(`bk.actor.${e.actorRole}` as StringKey) || e.actorRole })}</div>}
-          </div>
-          <span className="hint nowrap">{fmt.dateTime(e.at)}</span>
-        </li>
-      ))}
+    <ol className="tl">
+      {[...events].reverse().map((e, i) => {
+        const st = EVENT_STYLE[e.type] ?? { icon: "info" as const, tone: "neutral" as const };
+        const block = e.message && (e.type === "note" || e.type === "issue" || e.type === "late" || e.type === "cancelled");
+        const who = e.actorRole ? tr("bk.by", { who: tr(`bk.actor.${e.actorRole}` as StringKey) || e.actorRole }) : null;
+        return (
+          <li key={i} className="tl-item">
+            <span className={`tl-ico ${st.tone}`} aria-hidden>
+              <Icon name={st.icon} size={17} />
+            </span>
+            <div className="min0">
+              <div className="tl-title">{label(e)}</div>
+              {who && <div className="tl-desc">{who}</div>}
+              {e.message && !block && <div className="tl-desc">{e.message}</div>}
+              {block && <div className={`tl-msg${e.type === "note" ? "" : " peach"}`}>{e.message}</div>}
+            </div>
+            <span className="tl-time">{fmt.dateTime(e.at)}</span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -357,12 +640,12 @@ function Checklist({ items }: { items: BookingDetail["checklist"] }) {
   return (
     <div className="grid three">
       {rooms.map(([room, tasks]) => (
-        <div key={room} className="stack gap4">
+        <div key={room} className="stack gap8">
           <p className="section-title">{room}</p>
           {tasks.map((c) => (
-            <div key={c.id} className="row gap8 small">
-              <span aria-hidden style={{ color: c.done ? "var(--color-success-fg)" : c.skippedReason ? "var(--color-error-fg)" : "var(--color-gray-400)", fontWeight: 800 }}>
-                {c.done ? "✓" : c.skippedReason ? "✗" : "○"}
+            <div key={c.id} className="task">
+              <span className={`task-ico${c.done ? " done" : c.skippedReason ? " skip" : ""}`} aria-hidden>
+                <Icon name={c.done ? "check" : c.skippedReason ? "x" : "minus"} size={12} strokeWidth={2.5} />
               </span>
               <span>
                 {c.task}
@@ -454,3 +737,4 @@ function PaymentsTable({ rows }: { rows: BookingDetail["payments"] }) {
   ];
   return <Table columns={cols} rows={rows} rowKey={(p) => p.id} compact empty={<p className="muted small">{tr("bk.noPayments")}</p>} />;
 }
+

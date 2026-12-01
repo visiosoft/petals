@@ -14,6 +14,7 @@ import { bookingsStrings } from "./i18n/bookings";
 import { peopleStrings } from "./i18n/people";
 import { configStrings } from "./i18n/config";
 import { moneyStrings } from "./i18n/money";
+import { shellStrings } from "./i18n/shell";
 
 const en = {
   ...commonStrings.en,
@@ -22,6 +23,7 @@ const en = {
   ...peopleStrings.en,
   ...configStrings.en,
   ...moneyStrings.en,
+  ...shellStrings.en,
 };
 
 export type StringKey = keyof typeof en;
@@ -33,6 +35,7 @@ const es: Record<StringKey, string> = {
   ...peopleStrings.es,
   ...configStrings.es,
   ...moneyStrings.es,
+  ...shellStrings.es,
 };
 
 export const tx = createTranslator<StringKey>({ en, es });

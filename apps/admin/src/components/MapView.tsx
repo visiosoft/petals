@@ -17,13 +17,17 @@ export interface MapPoint {
   onClick?: () => void;
 }
 
+/** Rough box around the UAE. A stray GPS fix from far away (a phone abroad, a bad reading) shouldn't zoom the map out to half the planet. */
+const inUae = ([lat, lng]: [number, number]) => lat >= 22.4 && lat <= 26.2 && lng >= 51.4 && lng <= 56.5;
+
 function FitTo({ points, fit }: { points: [number, number][]; fit: boolean }) {
   const map = useMap();
-  const key = fit ? points.map((p) => p.join(",")).join(";") : "";
+  const nearby = points.filter(inUae);
+  const key = fit ? nearby.map((p) => p.join(",")).join(";") : "";
   useEffect(() => {
-    if (!fit || !points.length) return;
-    if (points.length === 1) map.setView(points[0]!, 14);
-    else map.fitBounds(points, { padding: [24, 24], maxZoom: 14 });
+    if (!fit || !nearby.length) return;
+    if (nearby.length === 1) map.setView(nearby[0]!, 14);
+    else map.fitBounds(nearby, { padding: [24, 24], maxZoom: 14 });
     // Only refit when the set of points changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

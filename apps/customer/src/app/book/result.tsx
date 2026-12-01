@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Card, ErrorBanner, StatusBadge, T, useAuth, useTheme, useBookingRoom } from "@petals/mobile";
-import { Banner, Btn, ErrorState, KV, LoadingBlock, Page, colors } from "../../components/ui";
+import { ErrorBanner, Hero, Icon, StatusBadge, T, useAuth, useTheme, useBookingRoom } from "@petals/mobile";
+import { Banner, Btn, Card, ErrorState, KV, LoadingBlock, Page, colors } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { clock } from "../../lib/dates";
+import { cleanerHero, surprisedHelper } from "../../lib/images";
 import { useT } from "../../lib/i18n";
 import { openCheckout } from "../../lib/pay";
 import type { BookingDetail } from "../../lib/types";
@@ -60,9 +61,10 @@ export default function BookingResult() {
   if (b.status === "cancelled") {
     return (
       <Page footer={<Btn label={t("result.backHome")} onPress={toHome} />}>
-        <View style={{ gap: 8, marginTop: 48 }}>
-          <T variant="h2">{t("result.expiredTitle")}</T>
-          <T muted>{t("result.expiredBody")}</T>
+        <View style={{ gap: 8, marginTop: 24, alignItems: "center" }}>
+          <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 200, height: 200 }} />
+          <T variant="h2" style={{ textAlign: "center" }}>{t("result.expiredTitle")}</T>
+          <T muted style={{ textAlign: "center" }}>{t("result.expiredBody")}</T>
         </View>
       </Page>
     );
@@ -82,6 +84,9 @@ export default function BookingResult() {
           </>
         }
       >
+        <View style={{ alignItems: "center" }}>
+          <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 170, height: 170 }} />
+        </View>
         <Banner tone="error" title={t("result.notPaidTitle")} body={t("result.notPaidBody")} />
         {left > 0 ? (
           <Card style={{ alignItems: "center" }}>
@@ -106,13 +111,16 @@ export default function BookingResult() {
         </>
       }
     >
-      <View style={{ alignItems: "center", gap: 12, marginTop: 40 }}>
-        <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.successBg, alignItems: "center", justifyContent: "center" }}>
-          <T style={{ fontSize: 44, lineHeight: 52, color: colors.success, fontWeight: "800" }}>✓</T>
+      <Hero style={{ borderRadius: 32, alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 24, paddingHorizontal: 16 }}>
+        <View>
+          <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 170, height: 170 }} />
+          <View style={{ position: "absolute", top: 4, right: -6, width: 48, height: 48, borderRadius: 24, backgroundColor: colors.success, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: theme.surface }}>
+            <Icon name="checkmark" size={28} color="#fff" />
+          </View>
         </View>
         <T variant="h1" style={{ textAlign: "center" }}>{t("result.booked")}</T>
         <T muted style={{ textAlign: "center" }}>{tr.date(b.startAt)}</T>
-      </View>
+      </Hero>
       <Card>
         <KV label={t("result.booking")} value={`#${b.ref}`} />
         <KV label={b.paymentMethod === "invoice" ? t("result.invoiced") : t("result.paid")} value={tr.money(b.paymentMethod === "invoice" ? b.totalFils : b.paidFils)} />

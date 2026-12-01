@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Image, View } from "react-native";
-import { Card, ErrorBanner, Field, Pill, T, useAuth, useTheme } from "@petals/mobile";
+import { ErrorBanner, Field, Icon, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { captureAndUpload } from "../lib/device";
 import { isoToDmy, maskDmy, parseDmy, dubaiDate } from "../lib/dates";
 import type { DocumentType, PartnerDocument, PartnerMe } from "../lib/types";
 import type { StringKey } from "../strings";
-import { OutlineButton, choosePhotoSource } from "./common";
+import { choosePhotoSource } from "./common";
+import { Card, PillButton, StatusPill } from "./ui";
 
 export const EXPIRY_REQUIRED: DocumentType[] = ["emirates_id_back", "visa", "health_card"];
 
@@ -64,15 +65,15 @@ export function DocumentCard({
 
   const status = doc
     ? doc.status === "rejected"
-      ? <Pill tone="error" label={t("docs.status.rejected")} />
+      ? <StatusPill tone="error" icon="close-circle" label={t("docs.status.rejected")} />
       : doc.daysLeft != null && doc.daysLeft < 0
-        ? <Pill tone="error" label={t("docs.expired")} />
+        ? <StatusPill tone="error" icon="alert-circle" label={t("docs.expired")} />
         : doc.daysLeft != null && doc.daysLeft <= 30
-          ? <Pill tone="warning" label={t("docs.daysLeft", { n: doc.daysLeft })} />
+          ? <StatusPill tone="warning" icon="time-outline" label={t("docs.daysLeft", { n: doc.daysLeft })} />
           : doc.status === "approved"
-            ? <Pill tone="success" label={t("docs.status.approved")} />
-            : <Pill tone="info" label={t("docs.status.pending")} />
-    : <Pill label={optional ? t("docs.optional") : t("docs.notAdded")} />;
+            ? <StatusPill tone="success" icon="checkmark-circle" label={t("docs.status.approved")} />
+            : <StatusPill tone="info" icon="hourglass-outline" label={t("docs.status.pending")} />
+    : <StatusPill label={optional ? t("docs.optional") : t("docs.notAdded")} />;
 
   const img = preview ?? (doc && doc.status !== "rejected" ? doc.url : null);
   const hint = `docs.hint.${type}` as StringKey;
@@ -81,12 +82,14 @@ export function DocumentCard({
     <Card>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
         {img ? (
-          <Image source={{ uri: img }} style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: theme.raised }} accessibilityIgnoresInvertColors />
+          <Image source={{ uri: img }} style={{ width: 72, height: 72, borderRadius: 18, backgroundColor: theme.raised }} accessibilityIgnoresInvertColors />
         ) : (
-          <View style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: theme.raised }} />
+          <View style={{ width: 72, height: 72, borderRadius: 18, backgroundColor: theme.primarySoft, borderWidth: 1.5, borderStyle: "dashed", borderColor: theme.primary, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="camera-outline" size={28} color={theme.primary} />
+          </View>
         )}
         <View style={{ flex: 1, gap: 4 }}>
-          <T variant="h4">{t(`doc.${type}` as StringKey)}</T>
+          <T variant="h4" style={{ fontWeight: "800" }}>{t(`doc.${type}` as StringKey)}</T>
           <T variant="bodyS" muted>
             {doc?.expiresOn && doc.status !== "rejected" ? t("docs.expires", { date: tx.dt(`${doc.expiresOn}T12:00:00Z`, { weekday: false, time: false, year: true }) }) : t(hint)}
           </T>
@@ -105,7 +108,9 @@ export function DocumentCard({
         />
       ) : null}
       <ErrorBanner message={error} />
-      <OutlineButton
+      <PillButton
+        tone={doc && doc.status !== "rejected" ? "soft" : "primary"}
+        icon="cloud-upload-outline"
         label={busy ? t("common.uploading") : doc ? (doc.status === "rejected" ? t("docs.retake") : t("docs.replace")) : front ? t("selfie.take") : t("docs.add")}
         onPress={() => void upload()}
         loading={busy}

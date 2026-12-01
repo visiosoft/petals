@@ -3,20 +3,22 @@ import { Stack, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
-import { AuthProvider, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
+import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
 import { registerPushToken, setupForegroundNotifications } from "../lib/push";
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider value={lightTheme}>
-        <LocaleProvider>
-          <AuthProvider role="customer">
-            <RealtimeProvider>
-              <Shell />
-            </RealtimeProvider>
-          </AuthProvider>
-        </LocaleProvider>
+        <FontGate background={lightTheme.bg}>
+          <LocaleProvider>
+            <AuthProvider role="customer">
+              <RealtimeProvider>
+                <Shell />
+              </RealtimeProvider>
+            </AuthProvider>
+          </LocaleProvider>
+        </FontGate>
       </ThemeProvider>
     </SafeAreaProvider>
   );

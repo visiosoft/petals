@@ -1,30 +1,42 @@
-import { View } from "react-native";
-import { T, useTheme } from "@petals/mobile";
+import { useState } from "react";
+import { Image, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Hero, Segmented, T, round, useTheme } from "@petals/mobile";
 import type { Locale } from "@petals/i18n";
+import { cleanerHero } from "../lib/images";
 import { useT } from "../lib/i18n";
-import { Btn, Page, colors } from "./ui";
+import { Btn } from "./ui";
 
-/** First launch: splash + language (design CustOnboarding 1). English ⇄ Español only. */
+/** First launch: hero-led welcome with a big headline, language choice and a full-width "Get started". */
 export function LanguageChoice({ onDone }: { onDone: () => void }) {
   const theme = useTheme();
-  const { setLocale, t } = useT();
-  const choose = (l: Locale) => {
+  const { setLocale, locale, t } = useT();
+  const [lang, setLang] = useState<Locale>(locale);
+  const pick = (l: Locale) => {
+    setLang(l);
     setLocale(l);
-    onDone();
   };
   return (
-    <Page>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingVertical: 48 }}>
-        <View style={{ width: 96, height: 96, borderRadius: 28, backgroundColor: colors.sand, alignItems: "center", justifyContent: "center" }}>
-          <T style={{ fontSize: 44, lineHeight: 52, color: theme.primary, fontWeight: "800" }}>P</T>
-        </View>
-        <T variant="h1" style={{ color: theme.primary, textAlign: "center" }}>Petals Cleaning</T>
-        <T muted style={{ textAlign: "center" }}>{t("lang.choose")}</T>
-      </View>
-      <View style={{ gap: 12 }}>
-        <Btn label="English" onPress={() => choose("en")} />
-        <Btn label="Español" variant="secondary" onPress={() => choose("es")} />
-      </View>
-    </Page>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <Hero style={{ flex: 1, borderBottomLeftRadius: 44, borderBottomRightRadius: 44 }}>
+        <SafeAreaView edges={["top"]} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 24 }}>
+          <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: "100%", flex: 1, maxHeight: 360 }} />
+          <T variant="h4" style={{ color: theme.primary, letterSpacing: 1 }}>Petals Cleaning</T>
+        </SafeAreaView>
+      </Hero>
+      <SafeAreaView edges={["bottom"]} style={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8, gap: 16, borderTopLeftRadius: round.sheet }}>
+        <T variant="display" style={{ textAlign: "center" }}>{t("welcome.title")}</T>
+        <T muted style={{ textAlign: "center" }}>{t("welcome.body")}</T>
+        <Segmented
+          options={[
+            { value: "en", label: "English" },
+            { value: "es", label: "Español" },
+          ]}
+          value={lang}
+          onChange={pick}
+        />
+        <Btn label={t("welcome.cta")} onPress={() => { setLocale(lang); onDone(); }} />
+      </SafeAreaView>
+    </View>
   );
 }
