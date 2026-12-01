@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
-import type { LatLng } from "react-native-maps";
+import type { LatLng } from "../../components/maps";
 import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { DUBAI, PinPicker } from "../../components/maps";
 import { Btn, ChipRow, LoadingBlock, Page, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";

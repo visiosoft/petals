@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { router } from "expo-router";
-import MapView, { Marker } from "react-native-maps";
+import { JobMap } from "./JobMap";
 import { Button, Card, Divider, ErrorBanner, Money, Pill, SectionTitle, StatusBadge, T, useAuth, useLiveEvent, useTheme } from "@petals/mobile";
 import { useT } from "../../lib/i18n";
 import { currentPoint } from "../../lib/device";
@@ -161,17 +161,7 @@ export function OnTheWayView({ job, apply }: { job: JobDetail; apply: Apply }) {
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#14B8A6" }} />
         <T variant="bodyS" style={{ color: theme.dark ? "#5EEAD4" : "#115E59", fontWeight: "700" }}>{t("trip.sharing", { name: job.customer.name })}</T>
       </View>
-      {Platform.OS !== "web" ? (
-        <View style={{ height: 200, borderRadius: 16, overflow: "hidden", backgroundColor: theme.raised }}>
-          <MapView
-            style={{ flex: 1 }}
-            showsUserLocation
-            initialRegion={{ latitude: job.address.lat, longitude: job.address.lng, latitudeDelta: 0.06, longitudeDelta: 0.06 }}
-          >
-            <Marker coordinate={{ latitude: job.address.lat, longitude: job.address.lng }} title={job.address.line1 ?? job.ref} />
-          </MapView>
-        </View>
-      ) : null}
+      <JobMap lat={job.address.lat} lng={job.address.lng} title={job.address.line1 ?? job.ref} />
       <View>
         <T variant="h1">{eta ? `${t("fmt.min", { n: eta.etaMin })} · ${eta.distanceKm.toFixed(1)} km` : t("trip.etaPending")}</T>
         {arrival && diff != null ? (

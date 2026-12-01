@@ -19,9 +19,12 @@ export function createApp(ctx: AppContext) {
   app.set("trust proxy", 1); // real client IP behind the load balancer
   app.disable("x-powered-by");
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+  // Production: only the listed origins. Development: also any localhost / Wi-Fi address,
+  // so the apps' web versions (Expo ports 8081-8099) and phones on the LAN can call the API.
+  const localOrigin = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
   app.use(
     cors({
-      origin: (origin, cb) => cb(null, !origin || ctx.config.corsOrigins.includes(origin)),
+      origin: (origin, cb) => cb(null, !origin || ctx.config.corsOrigins.includes(origin) || (!ctx.config.isProd && localOrigin.test(origin))),
       credentials: true,
     }),
   );

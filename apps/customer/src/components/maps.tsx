@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import MapView, { MapMarker, type LatLng } from "react-native-maps";
+export type { LatLng };
 import { T, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 
