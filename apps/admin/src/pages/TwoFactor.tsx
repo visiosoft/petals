@@ -10,7 +10,7 @@ export function TwoFactorPage() {
   const { t, err } = useLocale();
   const { completeSignIn } = useAuth();
   const navigate = useNavigate();
-  const state = useLocation().state as (AdminLoginResult & { email: string }) | null;
+  const state = useLocation().state as (Exclude<AdminLoginResult, { step: "done" }> & { email: string }) | null;
   const [code, setCode] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -77,7 +77,15 @@ export function authRoutes(ctx: AppContext): Router {
   // ── Admin: email + password, then authenticator code ─────────────────────
   r.post("/v1/admin/auth/login", async (req, res) => {
     const input = adminLoginSchema.parse(req.body);
-    res.json(await adminPasswordStep(ctx, { ...input, ip: req.ip }));
+    const result = await adminPasswordStep(ctx, { ...input, ip: req.ip });
+    if (result.step === "done") {
+      const session = await issueSession(ctx, result.user, clientInfo(req));
+      res.cookie(ADMIN_REFRESH_COOKIE, session.tokens.refreshToken, cookieOptions(ctx));
+      const { refreshToken: _omit, ...tokens } = session.tokens;
+      res.json({ step: "done", user: session.user, tokens });
+      return;
+    }
+    res.json(result);
   });
 
   r.post("/v1/admin/auth/2fa", async (req, res) => {

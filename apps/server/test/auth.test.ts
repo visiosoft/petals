@@ -261,6 +261,23 @@ describe("admin sign-in with 2FA", () => {
   });
 });
 
+describe("demo mode without 2FA", () => {
+  it("password alone signs in when ADMIN_REQUIRE_2FA=false, and production refuses that setting", async () => {
+    const demo = await createTestApp({ env: { ADMIN_REQUIRE_2FA: "false" } });
+    await createAdmin(demo.ctx, { email: "demo@petals.test", name: "Demo", password: "a-long-test-password", adminRole: "super_admin" });
+    const res = await request(demo.app).post("/v1/admin/auth/login").send({ email: "demo@petals.test", password: "a-long-test-password" }).expect(200);
+    expect(res.body.step).toBe("done");
+    expect(res.body.user).toMatchObject({ role: "admin", adminRole: "super_admin" });
+    await request(demo.app).get("/v1/me").set("Authorization", `Bearer ${res.body.tokens.accessToken}`).expect(200);
+    await request(demo.app).post("/v1/admin/auth/login").send({ email: "demo@petals.test", password: "wrong" }).expect(401);
+    await demo.handle.close();
+    const { loadConfig } = await import("../src/config");
+    expect(() =>
+      loadConfig({ NODE_ENV: "production", ADMIN_REQUIRE_2FA: "false", DATABASE_URL: "postgres://x", JWT_ACCESS_SECRET: "a".repeat(32), OTP_PEPPER: "b".repeat(32), DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"), STRIPE_SECRET_KEY: "sk", STRIPE_WEBHOOK_SECRET: "wh", PUBLIC_URL: "https://x.ae", SMS_PROVIDER: "quo", QUO_API_KEY: "k", QUO_FROM: "+1555" }),
+    ).toThrow(/not allowed in production/);
+  });
+});
+
 describe("QuoSmsProvider", () => {
   it("uses the versioned API for PN ids and the v1 API for numbers", async () => {
     const calls: { url: string; init: RequestInit }[] = [];

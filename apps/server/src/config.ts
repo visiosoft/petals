@@ -50,6 +50,8 @@ const envSchema = z.object({
   /** Expo push. Leave empty in development to print pushes to the log. */
   PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
   EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Admin two-step verification. Can only be turned off outside production (demos). */
+  ADMIN_REQUIRE_2FA: z.enum(["true", "false"]).default("true"),
   /** Run the background worker inside the API process (simplest setup). */
   RUN_WORKER: z.enum(["true", "false"]).default("true"),
 
@@ -83,6 +85,7 @@ export interface Config {
   stripe: { secretKey?: string; webhookSecret?: string };
   push: { provider: "console" | "expo"; expoAccessToken?: string };
   runWorker: boolean;
+  adminRequire2fa: boolean;
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -124,6 +127,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   if (isProd && !e.STRIPE_SECRET_KEY) missing.push("STRIPE_SECRET_KEY");
   if (isProd && !e.PUBLIC_URL) missing.push("PUBLIC_URL");
   if (isProd && e.SMS_PROVIDER === "console") missing.push("SMS_PROVIDER=quo (console is for development only)");
+  if (isProd && e.ADMIN_REQUIRE_2FA === "false") throw new Error("ADMIN_REQUIRE_2FA=false is not allowed in production");
   if (missing.length) throw new Error(`Missing required settings: ${missing.join(", ")}`);
 
   return {
@@ -146,5 +150,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     stripe: { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET },
     push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN },
     runWorker: e.RUN_WORKER === "true",
+    adminRequire2fa: e.ADMIN_REQUIRE_2FA === "true",
   };
 }

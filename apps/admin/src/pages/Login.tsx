@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
-import { api } from "../auth";
+import { api, useAuth } from "../auth";
 import { useLocale } from "../locale";
 import { AuthCard } from "./AuthCard";
 
 export function LoginPage() {
   const { t, err } = useLocale();
   const navigate = useNavigate();
+  const { completeSignIn } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +19,10 @@ export function LoginPage() {
     setError(null);
     try {
       const result = await api.adminLogin({ email, password });
-      navigate("/login/2fa", { state: { ...result, email } });
+      if (result.step === "done") {
+        completeSignIn(result);
+        navigate("/", { replace: true });
+      } else navigate("/login/2fa", { state: { ...result, email } });
     } catch (e) {
       setError(err(e));
     } finally {

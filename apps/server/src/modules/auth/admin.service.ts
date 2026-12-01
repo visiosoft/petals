@@ -47,6 +47,12 @@ export async function adminPasswordStep(ctx: AppContext, input: { email: string;
   if (user.status === "suspended") throw new AppError(403, "account_suspended", "Account is suspended");
 
   await ctx.db.update(adminCredentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(adminCredentials.userId, user.id));
+  // Demo mode (never in production): password alone signs in.
+  if (!ctx.config.adminRequire2fa) {
+    const [signedIn] = await ctx.db.update(users).set({ lastLoginAt: now }).where(eq(users.id, user.id)).returning();
+    await audit(ctx, { actorId: user.id, actorRole: cred.adminRole, action: "admin.login_no2fa", ip: input.ip });
+    return { step: "done" as const, user: signedIn! };
+  }
   const challengeToken = await signChallengeToken(ctx, user.id);
 
   if (cred.totpEnabledAt && cred.totpSecretEnc) return { step: "2fa" as const, challengeToken };

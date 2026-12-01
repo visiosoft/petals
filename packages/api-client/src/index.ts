@@ -48,7 +48,9 @@ export interface SessionResult {
 
 export type AdminLoginResult =
   | { step: "2fa"; challengeToken: string }
-  | { step: "2fa_setup"; challengeToken: string; otpauthUrl: string; secret: string };
+  | { step: "2fa_setup"; challengeToken: string; otpauthUrl: string; secret: string }
+  /** Only when the server runs with ADMIN_REQUIRE_2FA=false (demos). */
+  | ({ step: "done" } & SessionResult);
 
 export function createApiClient(opts: ApiClientOptions) {
   const doFetch = opts.fetchImpl ?? fetch;
