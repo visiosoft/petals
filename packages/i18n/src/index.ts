@@ -89,6 +89,7 @@ const en = {
   "error.challenge_expired": "Your sign-in timed out. Enter your email and password again.",
   "error.account_locked": "Too many failed sign-ins. Try again in {minutes} minutes.",
   "error.network": "No connection. Check your internet and try again.",
+  "error.server_unreachable": "Can't reach the Petals server. Try again in a moment.",
   "error.unknown": "Something went wrong. Try again.",
 } as const;
 
@@ -176,6 +177,7 @@ const es: Record<MessageKey, string> = {
   "error.challenge_expired": "El inicio de sesión ha caducado. Vuelve a introducir tu correo y contraseña.",
   "error.account_locked": "Demasiados intentos fallidos. Inténtalo de nuevo en {minutes} minutos.",
   "error.network": "Sin conexión. Comprueba tu conexión a internet e inténtalo de nuevo.",
+  "error.server_unreachable": "No podemos conectar con el servidor de Petals. Inténtalo de nuevo en un momento.",
   "error.unknown": "Algo ha salido mal. Inténtalo de nuevo.",
 };
 
@@ -211,4 +213,35 @@ export function apiErrorMessage(locale: Locale, e: unknown): string {
     return errorMessage(locale, err.code, { seconds: s, minutes: Math.max(1, Math.ceil(s / 60)) });
   }
   return t(locale, "error.unknown");
+}
+
+/**
+ * Per-app dictionaries (screen text that only one app uses). Shared text stays
+ * above. TypeScript makes `es` list every key that `en` has.
+ *
+ *   const en = { "booking.title": "Book a clean" } as const;
+ *   const es: Record<keyof typeof en, string> = { "booking.title": "Reserva una limpieza" };
+ *   export const tx = createTranslator({ en, es });
+ *   tx("es", "booking.title")
+ */
+export function createTranslator<K extends string>(dicts: { en: Record<K, string>; es: Record<K, string> }) {
+  return (locale: Locale, key: K, vars?: Record<string, string | number>): string => {
+    let text = dicts[locale][key] ?? dicts.en[key] ?? key;
+    if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
+    return text;
+  };
+}
+
+/** "Sat 30 Nov · 10:00" in Dubai time, in the reader's language. */
+export function formatDateTime(d: Date | string, locale: Locale, opts: { weekday?: boolean; time?: boolean; year?: boolean } = {}) {
+  const date = typeof d === "string" ? new Date(d) : d;
+  const tag = locale === "es" ? "es-ES" : "en-GB";
+  const day = new Intl.DateTimeFormat(tag, { timeZone: "Asia/Dubai", ...(opts.weekday !== false && { weekday: "short" }), day: "numeric", month: "short", ...(opts.year && { year: "numeric" }) }).format(date);
+  if (opts.time === false) return day;
+  const time = new Intl.DateTimeFormat(tag, { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  return `${day} · ${time}`;
+}
+
+export function formatTime(d: Date | string, locale: Locale) {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hour12: false }).format(typeof d === "string" ? new Date(d) : d);
 }

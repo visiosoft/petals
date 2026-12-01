@@ -42,7 +42,22 @@
             "es"
           ]
         }
-      ]
+      ],
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Petals shares your location with Petals while you're online, and with the customer from Start trip until you check in."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Petals uses the camera for your documents, selfie and before/after job photos.",
+          "photosPermission": "Petals lets you pick document and job photos from your library."
+        }
+      ],
+      "expo-notifications"
     ]
   }
 }

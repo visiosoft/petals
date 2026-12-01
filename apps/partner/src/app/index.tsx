@@ -1,21 +1,55 @@
 import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
-import { PhoneScreen, SignedInPlaceholder, VerifyScreen, useAuth, useTheme } from "@petals/mobile";
+import { View } from "react-native";
+import { Redirect } from "expo-router";
+import { Button, ErrorBanner, Loading, PhoneScreen, Screen, VerifyScreen, useAuth, useTheme } from "@petals/mobile";
+import { usePartner } from "../lib/partner";
+import { useT } from "../lib/i18n";
 
-/** Phase 0: sign in with phone + SMS code, then a placeholder home. Job screens arrive in Phase 2. */
+/** Sign-in, then routes by application status (sign-up, review, or the main app). */
 export default function Index() {
-  const { status } = useAuth();
+  const { status, signOut } = useAuth();
+  const { me, error, refresh } = usePartner();
   const theme = useTheme();
+  const { t, err } = useT();
   const [pending, setPending] = useState<{ phone: string; devCode?: string } | null>(null);
 
   if (status === "loading") {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: theme.bg }}>
-        <ActivityIndicator color={theme.primary} />
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Loading />
       </View>
     );
   }
-  if (status === "signedIn") return <SignedInPlaceholder />;
-  if (pending) return <VerifyScreen phone={pending.phone} devCode={pending.devCode} onBack={() => setPending(null)} />;
-  return <PhoneScreen onCodeSent={(phone, devCode) => setPending({ phone, devCode })} />;
+  if (status === "signedOut") {
+    if (pending) return <VerifyScreen phone={pending.phone} devCode={pending.devCode} onBack={() => setPending(null)} />;
+    return <PhoneScreen onCodeSent={(phone, devCode) => setPending({ phone, devCode })} />;
+  }
+
+  if (!me) {
+    if (error) {
+      return (
+        <Screen>
+          <View style={{ marginTop: 80, gap: 12 }}>
+            <ErrorBanner message={err(error)} />
+            <Button label={t("common.retry")} onPress={() => void refresh()} />
+            <Button variant="ghost" label={t("profile.signOut")} onPress={() => void signOut()} />
+          </View>
+        </Screen>
+      );
+    }
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <Loading />
+      </View>
+    );
+  }
+
+  switch (me.applicationStatus) {
+    case "approved":
+      return <Redirect href="/home" />;
+    case "draft":
+      return <Redirect href="/signup" />;
+    default:
+      return <Redirect href="/review" />;
+  }
 }

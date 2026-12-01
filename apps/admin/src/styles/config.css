@@ -1,0 +1,20 @@
+/* Services & pricing, Promotions, Settings */
+.svc-list { display: flex; flex-direction: column; gap: 2px; }
+.svc-item {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 10px;
+  border: 0; background: none; text-align: left; font-weight: 600; font-size: 14px; color: var(--color-gray-800); cursor: pointer;
+}
+.svc-item:hover { background: var(--color-gray-100); }
+.svc-item.on { background: var(--color-primary-50); color: var(--color-primary-800); }
+.plain-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.preview-box { background: var(--color-gray-100); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.lock-screen {
+  background: linear-gradient(160deg, #134E4A, #0F766E 55%, #14201F); border-radius: 24px; padding: 28px 16px 40px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.lock-time { color: #fff; text-align: center; font-size: 40px; font-weight: 300; line-height: 48px; margin-bottom: 8px; }
+.lock-note { background: rgba(255, 255, 255, 0.92); border-radius: 16px; padding: 10px 12px; font-size: 13px; line-height: 18px; color: var(--color-gray-900); }
+.lock-note .app { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-gray-700); margin-bottom: 2px; }
+.lock-note .lang { float: right; font-size: 11px; color: var(--color-gray-600); font-weight: 700; }
+.matrix td, .matrix th { text-align: center; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }

@@ -8,6 +8,13 @@
       "when": 1796082535371,
       "tag": "0000_careless_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796085358444,
+      "tag": "0001_condemned_triton",
+      "breakpoints": true
     }
   ]
 }

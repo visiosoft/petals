@@ -1,6 +1,6 @@
 /**
- * Phase 0 tables: users, admin sign-in, OTP codes, refresh tokens, audit log.
- * Later phases add bookings, partners, payments, etc. (ARCHITECTURE.md §9).
+ * Identity tables: users, admin sign-in, OTP codes, refresh tokens, audit log.
+ * Business tables are in ./domain.ts (ARCHITECTURE.md §9).
  * Column names are snake_case in the database (drizzle `casing: "snake_case"`).
  */
 import { sql } from "drizzle-orm";
@@ -31,11 +31,15 @@ export const users = pgTable(
     locale: localeEnum().notNull().default("en"),
     status: userStatus().notNull().default("active"),
     lastLoginAt: timestamp({ withTimezone: true }),
+    /** Customers: their share code (e.g. MARIAM25) and who referred them. */
+    referralCode: text(),
+    referredById: uuid(),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("users_role_phone_uq").on(t.role, t.phone).where(sql`${t.phone} is not null`),
     uniqueIndex("users_email_uq").on(t.email).where(sql`${t.email} is not null`),
+    uniqueIndex("users_referral_code_uq").on(t.referralCode).where(sql`${t.referralCode} is not null`),
   ],
 );
 
@@ -111,3 +115,6 @@ export const auditLog = pgTable(
 
 export type User = typeof users.$inferSelect;
 export type AdminCredential = typeof adminCredentials.$inferSelect;
+
+// Phases 1–5: catalog, bookings, partners, payments, support, business accounts.
+export * from "./domain";

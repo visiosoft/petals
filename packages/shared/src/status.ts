@@ -35,6 +35,7 @@ export const STATUS_TRANSITIONS: Record<JobStatus, Partial<Record<JobStatus, rea
     cancelled: ["customer", "admin"],
   },
   partner_assigned: {
+    confirmed: ["system", "admin"], // the partner dropped out; dispatch looks for someone else
     on_the_way: ["partner"],
     rescheduled: ["customer", "admin"],
     cancelled: ["customer", "partner", "admin"],

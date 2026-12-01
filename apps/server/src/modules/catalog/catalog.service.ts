@@ -1,0 +1,216 @@
+import { and, asc, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { calculatePrice, type PriceBreakdown } from "@petals/shared";
+import type { AppContext } from "../../context";
+import { addons, bookings, promotionRedemptions, promotions, services, timeRules, zones, type Addon, type Service } from "../../db/schema";
+import { AppError } from "../../lib/errors";
+import { dubaiParts, timeToMinutes } from "../../lib/time";
+import { getSetting } from "../settings/settings.service";
+
+export async function getCatalog(ctx: AppContext) {
+  const [svc, add, rules, zns, plans, slots, cancellation] = await Promise.all([
+    ctx.db.select().from(services).where(eq(services.active, true)).orderBy(asc(services.sortOrder)),
+    ctx.db.select().from(addons).where(eq(addons.active, true)).orderBy(asc(addons.sortOrder)),
+    ctx.db.select().from(timeRules).where(eq(timeRules.active, true)),
+    ctx.db.select().from(zones).where(eq(zones.active, true)).orderBy(asc(zones.nameEn)),
+    getSetting(ctx, "plans"),
+    getSetting(ctx, "slots"),
+    getSetting(ctx, "cancellation"),
+  ]);
+  return {
+    services: svc.map((s) => ({ ...s, addons: add.filter((a) => a.serviceId === s.id && !a.onSiteOnly) })),
+    timeRules: rules,
+    zones: zns,
+    plans,
+    slots,
+    cancellation,
+  };
+}
+
+export type Frequency = "once" | "weekly" | "biweekly" | "monthly";
+
+export interface QuoteInput {
+  serviceId: string;
+  cleaners?: number;
+  durationMin?: number;
+  units?: number;
+  bringSupplies?: boolean;
+  addonIds?: string[];
+  startAt: Date;
+  frequency?: Frequency;
+  promoCode?: string | null;
+  customerId?: string | null;
+  /** Admin phone booking: manual discount with a reason. */
+  manualDiscountFils?: number;
+}
+
+export interface Quote {
+  service: Service;
+  addons: Addon[];
+  cleaners: number;
+  durationMin: number;
+  units: number | null;
+  bringSupplies: boolean;
+  breakdown: PriceBreakdown;
+  lines: { label: string; amountFils: number; kind: "item" | "discount" | "surcharge" }[];
+  subtotalFils: number;
+  vatFils: number;
+  totalFils: number;
+  /** What each assigned cleaner is paid for the job. */
+  partnerPayPerCleanerFils: number;
+  promotionId: string | null;
+  promoDiscountFils: number;
+}
+
+function ruleApplies(rule: typeof timeRules.$inferSelect, startAt: Date, serviceId: string) {
+  if (rule.serviceId && rule.serviceId !== serviceId) return false;
+  const p = dubaiParts(startAt);
+  if (rule.days.length && !rule.days.includes(p.dow)) return false;
+  if (rule.seasonFrom && p.date < rule.seasonFrom) return false;
+  if (rule.seasonTo && p.date > rule.seasonTo) return false;
+  return p.minutes >= timeToMinutes(rule.startTime) && p.minutes < timeToMinutes(rule.endTime);
+}
+
+/** Server-side price — the same formula the apps preview with, so the shown total is what's charged. */
+export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> {
+  const service = await ctx.db.query.services.findFirst({ where: eq(services.id, input.serviceId) });
+  if (!service || !service.active) throw new AppError(400, "service_unavailable", "This service isn't available");
+
+  const perUnit = service.pricingModel === "per_unit";
+  const units = perUnit ? Math.max(1, Math.floor(input.units ?? 1)) : null;
+  const cleaners = perUnit ? 1 : Math.floor(input.cleaners ?? 1);
+  if (!perUnit && (cleaners < 1 || cleaners > service.maxCleaners)) throw new AppError(400, "invalid_cleaners", `1–${service.maxCleaners} cleaners`);
+
+  const wantedAddonIds = [...new Set(input.addonIds ?? [])];
+  const chosen = wantedAddonIds.length
+    ? await ctx.db.select().from(addons).where(and(inArray(addons.id, wantedAddonIds), eq(addons.serviceId, service.id), eq(addons.active, true)))
+    : [];
+  if (chosen.length !== wantedAddonIds.length) throw new AppError(400, "invalid_addon", "One of the extras isn't available");
+
+  let durationMin: number;
+  if (perUnit) durationMin = Math.max(60, units! * (service.minutesPerUnit ?? 60));
+  else {
+    durationMin = Math.round(input.durationMin ?? service.minHours * 60);
+    if (durationMin % 30 !== 0 || durationMin < service.minHours * 60 || durationMin > service.maxHours * 60) {
+      throw new AppError(400, "invalid_hours", `${service.minHours}–${service.maxHours} hours, in half hours`);
+    }
+  }
+  const bringSupplies = !perUnit && !!input.bringSupplies;
+
+  // Time-of-day rules (off-peak −10 %, weekend +10 %…)
+  const rules = (await ctx.db.select().from(timeRules).where(and(eq(timeRules.active, true), or(isNull(timeRules.serviceId), eq(timeRules.serviceId, service.id))))).filter((r) =>
+    ruleApplies(r, input.startAt, service.id),
+  );
+  const rateDiscountsBps: { label: string; bps: number }[] = rules.filter((r) => r.pctBps < 0).map((r) => ({ label: r.name, bps: -r.pctBps }));
+  const rateSurchargesBps = rules.filter((r) => r.pctBps > 0).map((r) => ({ label: r.name, bps: r.pctBps }));
+
+  // Subscription discount
+  const plans = await getSetting(ctx, "plans");
+  const freq = input.frequency ?? "once";
+  const planBps = freq === "weekly" ? plans.weeklyBps : freq === "biweekly" ? plans.biweeklyBps : freq === "monthly" ? plans.monthlyBps : 0;
+  const planLabel = { once: "", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" }[freq];
+  if (planBps > 0) rateDiscountsBps.unshift({ label: planLabel, bps: planBps });
+
+  // Promo code
+  let promotionId: string | null = null;
+  let fixedDiscount = 0;
+  if (input.promoCode) {
+    const promo = await validatePromo(ctx, input.promoCode, { serviceId: service.id, customerId: input.customerId ?? null });
+    promotionId = promo.id;
+    if (promo.type === "percent") rateDiscountsBps.push({ label: promo.code, bps: promo.percentBps ?? 0 });
+    else fixedDiscount += promo.amountFils ?? 0;
+  }
+  if (input.manualDiscountFils && input.manualDiscountFils > 0) fixedDiscount += input.manualDiscountFils;
+
+  const breakdown = calculatePrice({
+    ratePerCleanerHour: perUnit ? service.rateFils * units! : service.rateFils,
+    suppliesPerHour: service.suppliesPerHourFils,
+    cleaners,
+    durationMinutes: perUnit ? 60 : durationMin,
+    bringSupplies,
+    addons: chosen.map((a) => ({ id: a.id, price: a.priceFils })),
+    rateDiscountsBps,
+    rateSurchargesBps,
+    fixedDiscount,
+  });
+
+  const hours = durationMin / 60;
+  const name = service.nameEn;
+  const lines: Quote["lines"] = [
+    {
+      label: perUnit ? `${name} (${units} × ${(service.rateFils / 100).toFixed(0)})` : `Cleaning (${cleaners} × ${hours} hrs × AED ${(service.rateFils / 100).toFixed(0)})`,
+      amountFils: breakdown.cleaning,
+      kind: "item",
+    },
+    ...breakdown.surcharges.map((s) => ({ label: s.label, amountFils: s.amount, kind: "surcharge" as const })),
+    ...(breakdown.supplies ? [{ label: "Supplies", amountFils: breakdown.supplies, kind: "item" as const }] : []),
+    ...chosen.map((a) => ({ label: a.nameEn, amountFils: a.priceFils, kind: "item" as const })),
+    ...breakdown.discounts.map((d) => ({ label: d.label, amountFils: d.amount, kind: "discount" as const })),
+  ];
+
+  const addonShare = chosen.reduce((s, a) => s + a.partnerShareFils, 0);
+  const partnerPayPerCleanerFils = perUnit
+    ? Math.round((breakdown.cleaning * service.partnerShareBps) / 10_000) + addonShare
+    : Math.round((service.partnerPayFils * durationMin) / 60) + Math.round(addonShare / cleaners);
+
+  const promoDiscountFils = -breakdown.discounts.filter((d) => d.label === input.promoCode?.toUpperCase() || d.label === "Promo").reduce((s, d) => s + d.amount, 0);
+
+  return {
+    service,
+    addons: chosen,
+    cleaners,
+    durationMin,
+    units,
+    bringSupplies,
+    breakdown,
+    lines,
+    subtotalFils: breakdown.subtotal,
+    vatFils: breakdown.vat,
+    totalFils: breakdown.total,
+    partnerPayPerCleanerFils,
+    promotionId,
+    promoDiscountFils,
+  };
+}
+
+export async function validatePromo(ctx: AppContext, rawCode: string, opts: { serviceId: string; customerId: string | null }) {
+  const code = rawCode.trim().toUpperCase();
+  const promo = await ctx.db.query.promotions.findFirst({ where: eq(promotions.code, code) });
+  const now = ctx.now();
+  if (!promo || !promo.active || (promo.validFrom && promo.validFrom > now) || (promo.validTo && promo.validTo < now)) {
+    throw new AppError(400, "promo_invalid", "This code isn't valid");
+  }
+  if (promo.serviceId && promo.serviceId !== opts.serviceId) throw new AppError(400, "promo_not_for_service", "This code is for another service");
+  if (promo.totalLimit != null && promo.usedCount >= promo.totalLimit) throw new AppError(400, "promo_used_up", "This code has been used up");
+  if (opts.customerId) {
+    const [used] = await ctx.db
+      .select({ n: count() })
+      .from(promotionRedemptions)
+      .where(and(eq(promotionRedemptions.promotionId, promo.id), eq(promotionRedemptions.customerId, opts.customerId)));
+    if ((used?.n ?? 0) >= promo.perCustomerLimit) throw new AppError(400, "promo_already_used", "You've already used this code");
+    if (promo.firstBookingOnly) {
+      const [prior] = await ctx.db
+        .select({ n: count() })
+        .from(bookings)
+        .where(and(eq(bookings.customerId, opts.customerId), ne(bookings.status, "cancelled")));
+      if ((prior?.n ?? 0) > 0) throw new AppError(400, "promo_first_booking_only", "This code is for your first booking");
+    }
+  }
+  return promo;
+}
+
+/** Plain JSON for API responses. */
+export function quoteToJson(q: Quote) {
+  return {
+    serviceId: q.service.id,
+    cleaners: q.cleaners,
+    durationMin: q.durationMin,
+    units: q.units,
+    bringSupplies: q.bringSupplies,
+    addons: q.addons.map((a) => ({ id: a.id, nameEn: a.nameEn, nameEs: a.nameEs, priceFils: a.priceFils })),
+    lines: q.lines,
+    subtotalFils: q.subtotalFils,
+    vatFils: q.vatFils,
+    totalFils: q.totalFils,
+    promotionId: q.promotionId,
+  };
+}

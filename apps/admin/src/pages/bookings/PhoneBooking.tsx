@@ -1,0 +1,483 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { formatAed } from "@petals/shared";
+import { api } from "../../auth";
+import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Service } from "../../api/types";
+import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
+import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextArea, TextInput } from "../../components/Field";
+import { PinPicker } from "../../components/MapView";
+import { useNames } from "../../components/pickers";
+import { useAction, usePermission } from "../../hooks";
+import { addDays, dubaiIso, dubaiToday, toFils, useFmt } from "../../format";
+import { useLocale } from "../../locale";
+import { useT, type StringKey } from "../../strings";
+
+type Payment = "link" | "cash" | "invoice" | "wallet";
+const PROPERTY_TYPES = ["apartment", "villa", "office", "warehouse", "other"] as const;
+
+interface Slot {
+  time: string;
+  startAt: string;
+  free: number;
+  available: boolean;
+  hint: string | null;
+}
+
+function Step({ n, title, children }: { n: number; title: ReactNode; children: ReactNode }) {
+  return (
+    <section className="card">
+      <div className="row gap12">
+        <span className="avatar" style={{ width: 28, height: 28, fontSize: 13 }}>
+          {n}
+        </span>
+        <h2 className="h3">{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Admin › New phone booking: the agent fills this in while the customer is on the line. */
+export function PhoneBookingPage() {
+  const tr = useT();
+  const { t, locale, err } = useLocale();
+  const fmt = useFmt();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { can } = usePermission();
+  const { catalog, name } = useNames();
+
+  // ── Customer ──
+  const [phone, setPhone] = useState(params.get("phone") ?? "");
+  const [custName, setCustName] = useState("");
+  const [lookup, setLookup] = useState<CustomerLookup | null | undefined>(undefined);
+  const [detail, setDetail] = useState<CustomerDetail | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  async function doLookup() {
+    if (phone.trim().length < 7) return;
+    setLookingUp(true);
+    setLookupError(null);
+    try {
+      const out = await api.get<CustomerLookup | null>(`/v1/admin/customers/lookup?phone=${encodeURIComponent(phone.trim())}`);
+      setLookup(out);
+      setDetail(null);
+      if (out) {
+        setCustName(out.name ?? "");
+        setAddressId(out.addresses.find((a) => a.isDefault)?.id ?? out.addresses[0]?.id ?? "new");
+        api.get<CustomerDetail>(`/v1/admin/customers/${out.id}`).then(setDetail).catch(() => undefined);
+      } else setAddressId("new");
+    } catch (e) {
+      setLookupError(err(e));
+    } finally {
+      setLookingUp(false);
+    }
+  }
+  useEffect(() => {
+    if (params.get("phone")) void doLookup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Service ──
+  const services = useMemo(() => (catalog?.services ?? []).filter((s) => s.active), [catalog]);
+  const [serviceId, setServiceId] = useState("");
+  const service: Service | undefined = services.find((s) => s.id === serviceId);
+  useEffect(() => {
+    if (!serviceId && services[0]) setServiceId(services[0].id);
+  }, [services, serviceId]);
+  const perUnit = service?.pricingModel === "per_unit";
+  const [cleaners, setCleaners] = useState(1);
+  const [hours, setHours] = useState(3);
+  const [units, setUnits] = useState(1);
+  const [supplies, setSupplies] = useState(false);
+  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [propertyType, setPropertyType] = useState("");
+  const [bedrooms, setBedrooms] = useState("");
+  useEffect(() => {
+    if (!service) return;
+    setAddonIds([]);
+    setCleaners((c) => Math.min(Math.max(1, c), service.maxCleaners));
+    setHours((h) => Math.min(Math.max(h, service.minHours), service.maxHours));
+  }, [service]);
+  const hourOptions = useMemo(() => {
+    if (!service) return [];
+    const out: number[] = [];
+    for (let h = service.minHours; h <= service.maxHours; h += 0.5) out.push(h);
+    return out;
+  }, [service]);
+  const addons = (service?.addons ?? []).filter((a) => a.active && !a.onSiteOnly);
+
+  // ── When and where ──
+  const [date, setDate] = useState(addDays(dubaiToday(), 1));
+  const [time, setTime] = useState("10:00");
+  const [addressId, setAddressId] = useState<string>("new");
+  const [addr, setAddr] = useState<{ label: string; line1: string; area: string; lat: number | null; lng: number | null; accessNotes: string }>({ label: "Home", line1: "", area: "", lat: null, lng: null, accessNotes: "" });
+  const [notes, setNotes] = useState("");
+  const addresses: Address[] = lookup?.addresses ?? [];
+  const chosenAddress = addresses.find((a) => a.id === addressId);
+  const durationMin = perUnit ? undefined : Math.round(hours * 60);
+
+  const [slots, setSlots] = useState<Slot[] | null>(null);
+  useEffect(() => {
+    if (!serviceId || !date) return;
+    const q = new URLSearchParams({ serviceId, date, durationMin: String(durationMin ?? 120), cleaners: String(perUnit ? 1 : cleaners) });
+    if (chosenAddress?.zoneId) q.set("zoneId", chosenAddress.zoneId);
+    let live = true;
+    api
+      .get<{ slots: Slot[] }>(`/v1/availability?${q}`)
+      .then((r) => live && setSlots(r.slots))
+      .catch(() => live && setSlots(null));
+    return () => {
+      live = false;
+    };
+  }, [serviceId, date, durationMin, cleaners, perUnit, chosenAddress?.zoneId]);
+
+  // ── Payment and discounts ──
+  const [payment, setPayment] = useState<Payment>("link");
+  const [businessId, setBusinessId] = useState("");
+  const [promo, setPromo] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
+  const discountFils = toFils(discount) ?? 0;
+  const businesses = detail?.businesses ?? [];
+  useEffect(() => {
+    if (payment === "invoice" && !businessId && businesses[0]) setBusinessId(businesses[0].id);
+  }, [payment, businessId, businesses]);
+
+  // ── Live price ──
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const quoteBody = useMemo(
+    () =>
+      service && date && time
+        ? {
+            serviceId: service.id,
+            cleaners: perUnit ? undefined : cleaners,
+            durationMin,
+            units: perUnit ? units : undefined,
+            bringSupplies: perUnit ? false : supplies,
+            addonIds,
+            startAt: dubaiIso(date, time),
+            promoCode: promo.trim() || undefined,
+            manualDiscountFils: discountFils > 0 ? discountFils : undefined,
+            customerId: lookup?.id,
+          }
+        : null,
+    [service, date, time, perUnit, cleaners, durationMin, units, supplies, addonIds, promo, discountFils, lookup?.id],
+  );
+  useEffect(() => {
+    if (!quoteBody) return;
+    let live = true;
+    setQuoting(true);
+    const id = window.setTimeout(() => {
+      api
+        .post<Quote>("/v1/admin/quote", quoteBody)
+        .then((q) => {
+          if (!live) return;
+          setQuote(q);
+          setQuoteError(null);
+        })
+        .catch((e) => live && setQuoteError(err(e)))
+        .finally(() => live && setQuoting(false));
+    }, 300);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
+  }, [quoteBody, err]);
+
+  // ── Submit ──
+  const act = useAction();
+  const newAddressOk = addr.line1.trim().length >= 3 && addr.lat != null && addr.lng != null;
+  const problems: string[] = [];
+  if (phone.trim().length < 7) problems.push(tr("pb.need.phone"));
+  if (lookup === null && !custName.trim()) problems.push(tr("pb.need.name"));
+  if (!service) problems.push(tr("pb.need.service"));
+  if (addressId === "new" && !newAddressOk) problems.push(tr("pb.need.address"));
+  if (discountFils > 0 && !discountReason.trim()) problems.push(tr("pb.need.discountReason"));
+  if (payment === "invoice" && !businessId) problems.push(tr("pb.need.business"));
+  if (payment === "wallet" && detail && quote && detail.walletFils < quote.totalFils) problems.push(tr("pb.need.wallet"));
+
+  async function submit() {
+    if (!service || problems.length) return;
+    await act.run(
+      () =>
+        api.post<{ booking: BookingDetail; checkoutUrl: string | null }>("/v1/admin/bookings", {
+          customer: { phone: phone.trim(), name: custName.trim() || undefined },
+          addressId: addressId !== "new" ? addressId : undefined,
+          address:
+            addressId === "new"
+              ? { label: addr.label.trim() || undefined, line1: addr.line1.trim(), area: addr.area.trim(), lat: addr.lat, lng: addr.lng, accessNotes: addr.accessNotes.trim() || null, propertyType: propertyType || null, bedrooms: bedrooms ? Number(bedrooms) : null }
+              : undefined,
+          serviceId: service.id,
+          startAt: dubaiIso(date, time),
+          cleaners: perUnit ? undefined : cleaners,
+          durationMin,
+          units: perUnit ? units : undefined,
+          bringSupplies: perUnit ? false : supplies,
+          addonIds,
+          notes: notes.trim() || null,
+          propertyType: propertyType || null,
+          bedrooms: bedrooms ? Number(bedrooms) : null,
+          promoCode: promo.trim() || null,
+          payment,
+          businessId: payment === "invoice" ? businessId : null,
+          manualDiscountFils: discountFils > 0 ? discountFils : undefined,
+          manualDiscountReason: discountFils > 0 ? discountReason.trim() : undefined,
+        }),
+      (r) => navigate(`/bookings/${r.booking.id}`),
+    );
+  }
+
+  if (!can("bookings.edit"))
+    return (
+      <div className="page">
+        <PageHeader back={{ to: "/bookings", label: t("admin.nav.bookings") }} title={tr("pb.title")} />
+        <Notice tone="warn">{tr("c.noPermission")}</Notice>
+      </div>
+    );
+
+  return (
+    <div className="page">
+      <PageHeader back={{ to: "/bookings", label: t("admin.nav.bookings") }} title={tr("pb.title")} />
+      <div className="split wide-side">
+        <div className="stack">
+          <Step n={1} title={tr("c.customer")}>
+            <FormGrid cols={2}>
+              <Field label={tr("c.phone")} hint={tr("pb.phoneHint")}>
+                <div className="row gap8">
+                  <TextInput
+                    type="tel"
+                    value={phone}
+                    placeholder="+971 50 123 4567"
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      setLookup(undefined);
+                    }}
+                    onBlur={() => lookup === undefined && void doLookup()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void doLookup();
+                      }
+                    }}
+                  />
+                  <button type="button" className="btn secondary small" onClick={() => void doLookup()} disabled={lookingUp}>
+                    {lookingUp ? tr("c.loading") : tr("pb.lookup")}
+                  </button>
+                </div>
+              </Field>
+              <Field label={tr("c.name")}>
+                <TextInput value={custName} onChange={(e) => setCustName(e.target.value)} maxLength={120} disabled={!!lookup?.name} />
+              </Field>
+            </FormGrid>
+            <ErrorText error={lookupError} />
+            {lookup && (
+              <Notice tone="ok">
+                {tr("pb.existing", {
+                  bookings: lookup.pastBookings,
+                  addresses: lookup.addresses.length,
+                  lang: lookup.locale === "es" ? "Español" : "English",
+                })}
+                {detail && <> · {tr("pb.wallet", { amount: fmt.money(detail.walletFils) })}</>}
+              </Notice>
+            )}
+            {lookup === null && <Notice tone="info">{tr("pb.newCustomer")}</Notice>}
+          </Step>
+
+          <Step n={2} title={tr("c.service")}>
+            {!catalog ? (
+              <Loading />
+            ) : (
+              <>
+                {(["home", "business"] as const).map((cat) => {
+                  const list = services.filter((s) => s.category === cat);
+                  if (!list.length) return null;
+                  return (
+                    <div key={cat} className="stack gap8">
+                      <p className="section-title">{tr(cat === "home" ? "pb.home" : "pb.business")}</p>
+                      <Chips options={list.map((s) => ({ value: s.id, label: name(s) }))} value={[serviceId]} onChange={(v) => setServiceId(v[0] ?? "")} />
+                    </div>
+                  );
+                })}
+                {service && (
+                  <>
+                    <FormGrid cols={4}>
+                      <Field label={tr("pb.property")}>
+                        <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((p) => ({ value: p, label: tr(`bk.ptype.${p}` as StringKey) }))} />
+                      </Field>
+                      <Field label={tr("pb.bedrooms")}>
+                        <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
+                      </Field>
+                      {perUnit ? (
+                        <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatAed(service.rateFils, locale) })}>
+                          <input type="number" className="input" min={1} max={50} value={units} onChange={(e) => setUnits(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+                        </Field>
+                      ) : (
+                        <>
+                          <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatAed(service.rateFils, locale) })}>
+                            <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: service.maxCleaners }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
+                          </Field>
+                          <Field label={tr("pb.hours")}>
+                            <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))} options={hourOptions.map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
+                          </Field>
+                        </>
+                      )}
+                    </FormGrid>
+                    {!perUnit && service.suppliesPerHourFils > 0 && (
+                      <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatAed(service.suppliesPerHourFils, locale) })} />
+                    )}
+                    {addons.length > 0 && (
+                      <div className="stack gap8">
+                        <span className="label">{tr("bk.addons")}</span>
+                        <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${(a.priceFils / 100).toFixed(0)}` }))} value={addonIds} onChange={setAddonIds} />
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </Step>
+
+          <Step n={3} title={tr("pb.whenWhere")}>
+            <FormGrid cols={2}>
+              <Field label={tr("c.date")}>
+                <input type="date" className="input" value={date} min={dubaiToday()} onChange={(e) => setDate(e.target.value)} />
+              </Field>
+              <Field label={tr("bk.startTime")} hint={tr("bk.dubaiTime")}>
+                <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
+              </Field>
+            </FormGrid>
+            {slots && slots.length > 0 && (
+              <div className="stack gap8">
+                <span className="label">{tr("pb.slots")}</span>
+                <Chips
+                  options={slots.map((s) => ({ value: s.time, label: `${s.time} · ${tr("pb.free", { n: s.free })}${s.hint ? ` · ${s.hint}` : ""}` }))}
+                  value={[time]}
+                  onChange={(v) => v[0] && setTime(v[0])}
+                />
+              </div>
+            )}
+            <div className="stack gap8">
+              <span className="label">{tr("bk.address")}</span>
+              {addresses.map((a) => (
+                <Radio
+                  key={a.id}
+                  name="address"
+                  checked={addressId === a.id}
+                  onChange={() => setAddressId(a.id)}
+                  label={
+                    <span>
+                      <b>{a.label}</b> · {a.line1}
+                      {a.area ? `, ${a.area}` : ""}
+                    </span>
+                  }
+                />
+              ))}
+              <Radio name="address" checked={addressId === "new"} onChange={() => setAddressId("new")} label={tr("pb.newAddress")} />
+            </div>
+            {addressId === "new" && (
+              <div className="stack gap12">
+                <FormGrid cols={3}>
+                  <Field label={tr("pb.addrLabel")}>
+                    <TextInput value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
+                  </Field>
+                  <Field label={tr("pb.line1")} className="span-all">
+                    <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
+                  </Field>
+                  <Field label={tr("c.area")}>
+                    <TextInput value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
+                  </Field>
+                  <Field label={tr("c.lat")}>
+                    <input type="number" step="any" className="input" value={addr.lat ?? ""} onChange={(e) => setAddr({ ...addr, lat: e.target.value === "" ? null : Number(e.target.value) })} />
+                  </Field>
+                  <Field label={tr("c.lng")}>
+                    <input type="number" step="any" className="input" value={addr.lng ?? ""} onChange={(e) => setAddr({ ...addr, lng: e.target.value === "" ? null : Number(e.target.value) })} />
+                  </Field>
+                </FormGrid>
+                <PinPicker lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
+                <Field label={tr("pb.access")}>
+                  <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
+                </Field>
+              </div>
+            )}
+            <Field label={tr("pb.notes")}>
+              <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
+            </Field>
+          </Step>
+
+          <Step n={4} title={tr("pb.payment")}>
+            <div className="stack gap4">
+              <Radio name="pay" checked={payment === "link"} onChange={() => setPayment("link")} label={tr("pb.pay.link")} />
+              <Radio name="pay" checked={payment === "cash"} onChange={() => setPayment("cash")} label={tr("pb.pay.cash")} />
+              <Radio name="pay" checked={payment === "wallet"} onChange={() => setPayment("wallet")} disabled={!lookup} label={detail ? tr("pb.pay.walletBal", { amount: fmt.money(detail.walletFils) }) : tr("pb.pay.wallet")} />
+              <Radio name="pay" checked={payment === "invoice"} onChange={() => setPayment("invoice")} disabled={!businesses.length} label={tr("pb.pay.invoice")} />
+            </div>
+            {payment === "invoice" && businesses.length > 0 && (
+              <Field label={tr("bk.business")}>
+                <Select value={businessId} onChange={(e) => setBusinessId(e.target.value)} options={businesses.map((b) => ({ value: b.id, label: b.name }))} />
+              </Field>
+            )}
+            <p className="hint">{tr(`pb.payHint.${payment}` as StringKey)}</p>
+            <FormGrid cols={3}>
+              <Field label={tr("pb.promo")}>
+                <TextInput value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} maxLength={40} />
+              </Field>
+              <Field label={tr("pb.manualDiscount")}>
+                <MoneyInput value={discount} onChange={setDiscount} />
+              </Field>
+              <Field label={tr("pb.discountReason")} hint={discountFils > 0 ? tr("c.required") : undefined}>
+                <TextInput value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} maxLength={200} />
+              </Field>
+            </FormGrid>
+          </Step>
+        </div>
+
+        <div className="panel-sticky">
+          <Card title={tr("pb.price")} actions={quoting ? <span className="spinner" aria-hidden /> : undefined}>
+            <ErrorText error={quoteError} />
+            {quote ? (
+              <div className="price-lines">
+                {quote.lines.map((l, i) => (
+                  <div key={i} className={`line${l.kind === "discount" ? " discount" : ""}`}>
+                    <span>{l.label}</span>
+                    <span className="money">{l.amountFils < 0 ? `−${fmt.money(-l.amountFils)}` : fmt.money(l.amountFils)}</span>
+                  </div>
+                ))}
+                <div className="line">
+                  <span>{tr("bk.subtotal")}</span>
+                  <span className="money">{fmt.money(quote.subtotalFils)}</span>
+                </div>
+                <div className="line">
+                  <span>{tr("bk.vat")}</span>
+                  <span className="money">{fmt.money(quote.vatFils)}</span>
+                </div>
+                <div className="line total">
+                  <span>{tr("c.total")}</span>
+                  <span className="money">{fmt.money(quote.totalFils)}</span>
+                </div>
+              </div>
+            ) : (
+              !quoteError && <Loading />
+            )}
+            <Notice tone="brand">{tr("pb.readTotal")}</Notice>
+            {problems.length > 0 && (
+              <ul className="hint" style={{ margin: 0, paddingInlineStart: 18 }}>
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            )}
+            <ErrorText error={act.error} />
+            <button className="btn primary" disabled={act.busy || problems.length > 0 || !!quoteError} onClick={() => void submit()}>
+              {act.busy ? tr("c.saving") : tr(payment === "link" ? "pb.submitLink" : "pb.submit")}
+            </button>
+            <p className="hint">{tr("pb.dispatchHint")}</p>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

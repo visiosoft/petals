@@ -1,0 +1,168 @@
+import express, { Router } from "express";
+import multer from "multer";
+import { z } from "zod";
+import { formatAed } from "@petals/shared";
+import type { AppContext } from "../context";
+import { payments, uploads } from "../db/schema";
+import { eq } from "drizzle-orm";
+import { AppError } from "../lib/errors";
+import { requireAuth } from "../modules/auth/middleware";
+import { verifyAccessToken } from "../modules/auth/session.service";
+import { referralDiscountFor } from "../modules/bookings/booking.service";
+import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
+import { nextDays, slotsForDay } from "../modules/catalog/availability.service";
+import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
+import { seedDemo } from "../scripts/seed-demo";
+
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+
+export const quoteSchema = z.object({
+  serviceId: z.string().uuid(),
+  cleaners: z.coerce.number().int().min(1).max(10).optional(),
+  durationMin: z.coerce.number().int().min(30).max(16 * 60).optional(),
+  units: z.coerce.number().int().min(1).max(50).optional(),
+  bringSupplies: z.coerce.boolean().optional(),
+  addonIds: z.array(z.string().uuid()).optional(),
+  startAt: z.coerce.date(),
+  frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).optional(),
+  promoCode: z.string().max(40).optional().nullable(),
+});
+
+/** Webhook must see the raw body to check Stripe's signature — mounted before express.json(). */
+export function webhookRoutes(ctx: AppContext): Router {
+  const r = Router();
+  r.post("/v1/payments/webhook", express.raw({ type: "*/*", limit: "1mb" }), async (req, res) => {
+    let event;
+    try {
+      event = await ctx.payments.parseWebhook(req.body as Buffer, req.get("stripe-signature") ?? undefined);
+    } catch (err) {
+      ctx.logger.warn({ err }, "webhook signature check failed");
+      res.status(400).json({ error: { code: "invalid_signature", message: "Bad signature" } });
+      return;
+    }
+    await handlePaymentEvent(ctx, event);
+    res.json({ received: true });
+  });
+  return r;
+}
+
+export function publicRoutes(ctx: AppContext): Router {
+  const r = Router();
+  const anyUser = requireAuth(ctx);
+
+  r.get("/v1/catalog", async (_req, res) => {
+    res.json(await getCatalog(ctx));
+  });
+
+  // Signed-in customers get their own price (friend-referral discount, promo limits).
+  r.post("/v1/quote", async (req, res) => {
+    const input = quoteSchema.parse(req.body);
+    let customerId: string | undefined;
+    const header = req.headers.authorization;
+    if (header?.startsWith("Bearer ")) {
+      const claims = await verifyAccessToken(ctx, header.slice(7)).catch(() => null);
+      if (claims?.role === "customer") customerId = claims.sub;
+    }
+    const referral = customerId && !input.promoCode ? await referralDiscountFor(ctx, customerId) : 0;
+    const q = await quote(ctx, { ...input, customerId, manualDiscountFils: referral });
+    const json = quoteToJson(q);
+    if (referral) json.lines = json.lines.map((l) => (l.label === "Promo" ? { ...l, label: "Friend referral" } : l));
+    res.json(json);
+  });
+
+  r.get("/v1/availability", async (req, res) => {
+    const q = z
+      .object({
+        serviceId: z.string().uuid(),
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        durationMin: z.coerce.number().int().min(30).max(16 * 60).default(120),
+        cleaners: z.coerce.number().int().min(1).max(10).default(1),
+        zoneId: z.string().uuid().optional(),
+      })
+      .parse(req.query);
+    const days = nextDays(ctx, 14);
+    res.json({ days, ...(await slotsForDay(ctx, { ...q, date: q.date ?? days[0]!, zoneId: q.zoneId ?? null })) });
+  });
+
+  // ── Files ──
+  r.post("/v1/uploads", anyUser, upload.single("file"), async (req, res) => {
+    const file = req.file;
+    if (!file) throw new AppError(400, "file_required", "Attach a file");
+    if (!ALLOWED_TYPES.includes(file.mimetype)) throw new AppError(400, "file_type", "Photos (JPG, PNG, WebP, HEIC) or PDF only");
+    const purpose = z.enum(["job_photo", "document", "issue", "proof", "extra_charge"]).parse(req.body?.purpose ?? "job_photo");
+    const key = await ctx.storage.put(file.buffer, file.mimetype, `${purpose}/${req.auth!.sub}`);
+    await ctx.db.insert(uploads).values({ key, ownerId: req.auth!.sub, contentType: file.mimetype, sizeBytes: file.size, purpose });
+    res.status(201).json({ key, url: ctx.storage.url(key) });
+  });
+
+  r.get(/^\/v1\/files\/(.+)$/, async (req, res) => {
+    const key = (req.params as unknown as string[])[0]!;
+    const { exp, sig } = z.object({ exp: z.string(), sig: z.string() }).parse(req.query);
+    if (!ctx.storage.verify(key, exp, sig, Date.now())) throw new AppError(403, "link_expired", "This link has expired");
+    const file = await ctx.storage.get(key);
+    if (!file) throw new AppError(404, "not_found", "File not found");
+    res.setHeader("Content-Type", file.contentType);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.send(file.buffer);
+  });
+
+  // ── After paying on the hosted page ──
+  r.get("/pay/done", (req, res) => {
+    const ok = req.query.status === "success";
+    res.type("html").send(page(ok ? "Payment received" : "Payment not completed", ok ? "You can close this page and go back to the Petals app." : "No money was taken. Go back to the app to try again."));
+  });
+
+  // ── Demo data for exploring the apps (development only) ──
+  if (!ctx.config.isProd) {
+    r.post("/dev/seed-demo", async (_req, res) => {
+      res.json(await seedDemo(ctx));
+    });
+  }
+
+  // ── Local test payment page (only without Stripe keys, never in production) ──
+  if (ctx.payments.name === "dev" && !ctx.config.isProd) {
+    r.get("/dev/pay/:paymentId", async (req, res) => {
+      const p = await ctx.db.query.payments.findFirst({ where: eq(payments.id, req.params.paymentId) });
+      if (!p) throw new AppError(404, "not_found", "Payment not found");
+      const done = p.state !== "pending";
+      res.type("html").send(
+        page(
+          `Test payment · ${formatAed(p.amountFils)}`,
+          done
+            ? `This payment is ${p.state}.`
+            : `This is the local stand-in for Stripe Checkout. No real money moves.
+               <form method="post" action="/dev/pay/${p.id}/complete"><button class="pay">Pay ${formatAed(p.amountFils)}</button></form>
+               <form method="post" action="/dev/pay/${p.id}/fail"><button class="fail">Simulate a declined card</button></form>`,
+        ),
+      );
+    });
+    r.post("/dev/pay/:paymentId/complete", async (req, res) => {
+      await paymentSucceeded(ctx, req.params.paymentId, undefined, {
+        providerCustomerId: "dev_customer",
+        providerMethodId: `dev_pm_${req.params.paymentId.slice(0, 8)}`,
+        brand: "visa",
+        last4: "4242",
+        expMonth: 12,
+        expYear: 2030,
+      });
+      res.redirect(303, "/pay/done?status=success");
+    });
+    r.post("/dev/pay/:paymentId/fail", async (req, res) => {
+      await paymentFailed(ctx, req.params.paymentId, "Your card was declined (test)");
+      res.redirect(303, "/pay/done?status=failed");
+    });
+  }
+
+  return r;
+}
+
+function page(title: string, body: string) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+<style>body{font-family:system-ui,sans-serif;background:#FAFAF7;color:#14201F;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}
+main{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(20,32,31,.08);padding:32px;max-width:420px;width:100%}
+h1{font-size:22px;margin:0 0 12px}p{color:#4B5856;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:12px;cursor:pointer}
+.pay{background:#0F766E;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
+<body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
+}

@@ -1,0 +1,213 @@
+import { useEffect, useState } from "react";
+import { Alert, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import * as Location from "expo-location";
+import type { LatLng } from "react-native-maps";
+import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
+import { DUBAI, PinPicker } from "../../components/maps";
+import { Btn, ChipRow, LoadingBlock, Page, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
+import { useQuery } from "../../hooks/useQuery";
+import { useT } from "../../lib/i18n";
+import type { Address, PropertyType } from "../../lib/types";
+
+const LABELS = ["Home", "Work", "Other"] as const;
+const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehouse", "other"];
+
+/**
+ * Add or edit an address with a draggable map pin (design CustOnboarding 6 asks for location first).
+ * With `businessId` it adds a business site instead (owners only).
+ */
+export default function EditAddress() {
+  const { id, businessId } = useLocalSearchParams<{ id?: string; businessId?: string }>();
+  const { api } = useAuth();
+  const theme = useTheme();
+  const tr = useT();
+  const { t } = tr;
+  const existing = useQuery<Address[]>(id ? "/v1/me/addresses" : null);
+  const [stage, setStage] = useState<"ask" | "form" | null>(id ? "form" : null);
+  const [coord, setCoord] = useState<LatLng>(DUBAI);
+  const [locating, setLocating] = useState(false);
+  const [label, setLabel] = useState<string>("Home");
+  const [line1, setLine1] = useState("");
+  const [area, setArea] = useState("");
+  const [notes, setNotes] = useState("");
+  const [propertyType, setPropertyType] = useState<PropertyType>(businessId ? "office" : "apartment");
+  const [bedrooms, setBedrooms] = useState(2);
+  const [isDefault, setIsDefault] = useState(false);
+  const [siteName, setSiteName] = useState("");
+  const [areaM2, setAreaM2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Ask nicely before the system prompt, only when we haven't asked yet.
+  useEffect(() => {
+    if (id) return;
+    void Location.getForegroundPermissionsAsync()
+      .then((p) => {
+        if (p.granted) {
+          setStage("form");
+          void locate();
+        } else setStage(p.canAskAgain ? "ask" : "form");
+      })
+      .catch(() => setStage("form"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  useEffect(() => {
+    const a = existing.data?.find((x) => x.id === id);
+    if (!a) return;
+    setCoord({ latitude: a.lat, longitude: a.lng });
+    setLabel(a.label);
+    setLine1(a.line1);
+    setArea(a.area);
+    setNotes(a.accessNotes ?? "");
+    if (a.propertyType) setPropertyType(a.propertyType);
+    if (a.bedrooms != null) setBedrooms(a.bedrooms);
+    setIsDefault(a.isDefault);
+  }, [existing.data, id]);
+
+  async function fillFrom(c: LatLng) {
+    try {
+      const [g] = await Location.reverseGeocodeAsync(c);
+      if (!g) return;
+      if (!line1) setLine1([g.name, g.street].filter((x, i, arr) => x && arr.indexOf(x) === i).join(", "));
+      if (!area) setArea(g.district ?? g.subregion ?? "");
+    } catch {
+      /* geocoding isn't available everywhere; the person types it */
+    }
+  }
+
+  async function locate() {
+    setLocating(true);
+    try {
+      const p = await Location.requestForegroundPermissionsAsync();
+      if (!p.granted) return;
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const c = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      setCoord(c);
+      void fillFrom(c);
+    } catch {
+      setError(t("address.locateFailed"));
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    const address = {
+      label: businessId ? siteName.trim() : label,
+      line1: line1.trim(),
+      area: area.trim(),
+      lat: coord.latitude,
+      lng: coord.longitude,
+      propertyType,
+      bedrooms: propertyType === "apartment" || propertyType === "villa" ? bedrooms : null,
+      accessNotes: notes.trim() || null,
+      ...(businessId ? {} : { isDefault }),
+    };
+    try {
+      if (businessId) {
+        await api.post(`/v1/business/${businessId}/sites`, { name: siteName.trim(), address, ...(areaM2 ? { areaM2: Number(areaM2) } : {}) });
+        router.back();
+        return;
+      }
+      const saved = id ? await api.put<Address>(`/v1/me/addresses/${id}`, address) : await api.post<Address>("/v1/me/addresses", address);
+      if (saved.inServiceArea === false) {
+        Alert.alert(t("address.outsideTitle"), t("address.outsideBody"), [{ text: t("common.ok"), onPress: () => router.back() }]);
+      } else router.back();
+    } catch (e) {
+      setError(tr.err(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (stage === null || (id && !existing.data)) return <Page onBack title=""><LoadingBlock /></Page>;
+
+  if (stage === "ask") {
+    return (
+      <Page
+        onBack
+        title=""
+        footer={
+          <>
+            <Btn
+              label={t("location.allow")}
+              loading={locating}
+              onPress={async () => {
+                await locate();
+                setStage("form");
+              }}
+            />
+            <Btn variant="ghost" label={t("location.manual")} onPress={() => setStage("form")} />
+          </>
+        }
+      >
+        <View style={{ height: 180, borderRadius: 24, backgroundColor: colors.sand, alignItems: "center", justifyContent: "center", marginTop: 24 }}>
+          <T style={{ fontSize: 56, lineHeight: 64, color: theme.primary }}>⌖</T>
+        </View>
+        <T variant="h2">{t("location.title")}</T>
+        <T muted>{t("location.body")}</T>
+      </Page>
+    );
+  }
+
+  const valid = line1.trim().length >= 3 && (!businessId || siteName.trim().length > 0);
+  return (
+    <Page
+      onBack
+      title={businessId ? t("biz.addSite") : id ? t("address.editTitle") : t("address.newTitle")}
+      footer={
+        <>
+          <ErrorBanner message={error} />
+          <Btn label={t("common.save")} disabled={!valid} loading={busy} onPress={save} />
+        </>
+      }
+    >
+      <PinPicker
+        value={coord}
+        onChange={(c) => {
+          setCoord(c);
+          void fillFrom(c);
+        }}
+      />
+      <Btn small variant="secondary" label={t("address.useMyLocation")} loading={locating} onPress={locate} />
+      {businessId ? (
+        <>
+          <Field label={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
+          <Field label={t("biz.areaM2")} value={areaM2} onChangeText={(v) => setAreaM2(v.replace(/\D/g, ""))} keyboardType="number-pad" />
+        </>
+      ) : (
+        <Section title={t("address.label")}>
+          <ChipRow>
+            {LABELS.map((l) => (
+              <Chip key={l} label={t(`address.label.${l}`)} selected={label === l} onPress={() => setLabel(l)} />
+            ))}
+          </ChipRow>
+        </Section>
+      )}
+      <Field label={t("address.line1")} placeholder={t("address.line1Placeholder")} value={line1} onChangeText={setLine1} />
+      <Field label={t("address.area")} placeholder={t("address.areaPlaceholder")} value={area} onChangeText={setArea} />
+      <TextArea label={t("address.accessNotes")} placeholder={t("address.accessPlaceholder")} value={notes} onChangeText={setNotes} maxLength={500} />
+      <Section title={t("book.propertyType")}>
+        <ChipRow>
+          {PROPERTY_TYPES.map((p) => (
+            <Chip key={p} label={t(`property.${p}`)} selected={propertyType === p} onPress={() => setPropertyType(p)} />
+          ))}
+        </ChipRow>
+      </Section>
+      {propertyType === "apartment" || propertyType === "villa" ? (
+        <Card>
+          <Stepper label={t("book.bedrooms")} value={bedrooms} display={bedrooms === 0 ? t("book.studio") : String(bedrooms)} min={0} max={10} onChange={setBedrooms} />
+        </Card>
+      ) : null}
+      {!businessId ? (
+        <Card>
+          <Toggle label={t("address.setDefault")} value={isDefault} onChange={setIsDefault} />
+        </Card>
+      ) : null}
+    </Page>
+  );
+}

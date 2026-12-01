@@ -1,7 +1,10 @@
-import { Stack } from "expo-router";
+import { useEffect } from "react";
+import { Stack, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider, LocaleProvider, ThemeProvider, lightTheme } from "@petals/mobile";
+import * as Notifications from "expo-notifications";
+import { AuthProvider, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
+import { registerPushToken, setupForegroundNotifications } from "../lib/push";
 
 export default function RootLayout() {
   return (
@@ -9,11 +12,54 @@ export default function RootLayout() {
       <ThemeProvider value={lightTheme}>
         <LocaleProvider>
           <AuthProvider role="customer">
-            <StatusBar style="dark" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: lightTheme.bg } }} />
+            <RealtimeProvider>
+              <Shell />
+            </RealtimeProvider>
           </AuthProvider>
         </LocaleProvider>
       </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+function Shell() {
+  const { status, api } = useAuth();
+  const segments = useSegments() as string[];
+
+  // Signed out anywhere (sign-out, expired session) → back to the sign-in gate.
+  useEffect(() => {
+    if (status === "signedOut" && segments.length > 0) router.replace("/");
+  }, [status, segments]);
+
+  useEffect(() => {
+    setupForegroundNotifications();
+  }, []);
+
+  useEffect(() => {
+    if (status === "signedIn") void registerPushToken(api);
+  }, [status, api]);
+
+  // Tapping a push opens the booking or issue it is about.
+  useEffect(() => {
+    if (status !== "signedIn") return;
+    try {
+      const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+        const data = (r.notification.request.content.data ?? {}) as { bookingId?: string; issueId?: string };
+        if (data.bookingId) router.push({ pathname: "/booking/[id]", params: { id: data.bookingId } });
+        else if (data.issueId) router.push({ pathname: "/issues/[id]", params: { id: data.issueId } });
+      });
+      return () => sub.remove();
+    } catch {
+      return undefined;
+    }
+  }, [status]);
+
+  return (
+    <>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: lightTheme.bg } }}>
+        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+      </Stack>
+    </>
   );
 }

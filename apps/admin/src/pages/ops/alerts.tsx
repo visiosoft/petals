@@ -1,0 +1,36 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import type { Alert } from "../../api/types";
+import { useT, type StringKey } from "../../strings";
+
+const TYPES = ["sos", "unassigned", "late", "over_time", "approval"];
+
+/** Translated label for an alert type ("Late 18m" for late alerts). */
+export function useAlertLabel() {
+  const tr = useT();
+  return (a: Alert) => {
+    if (a.type === "late" && a.meta?.minutes != null) return tr("alert.lateMin", { n: a.meta.minutes });
+    return tr((TYPES.includes(a.type) ? `alert.${a.type}` : "alert.other") as StringKey);
+  };
+}
+
+/** One alert line: severity dot, label, ref + detail, and an action on the right. */
+export function AlertRow({ alert, action }: { alert: Alert; action?: ReactNode }) {
+  const label = useAlertLabel();
+  // The server's message starts with the booking ref; drop it since we link the ref separately.
+  const detail = alert.ref && alert.message.startsWith(alert.ref) ? alert.message.slice(alert.ref.length).replace(/^\s*·\s*/, "") : alert.message;
+  return (
+    <div className="list-item">
+      <span className={`sev ${alert.severity}`} aria-hidden />
+      <div className="grow">
+        <div className="strong">{label(alert)}</div>
+        <div className="small muted">
+          {alert.ref && alert.bookingId ? <Link to={`/bookings/${alert.bookingId}`}>{alert.ref}</Link> : alert.ref}
+          {alert.ref && detail ? " · " : ""}
+          {detail}
+        </div>
+      </div>
+      {action}
+    </div>
+  );
+}

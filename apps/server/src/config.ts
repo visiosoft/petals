@@ -1,4 +1,13 @@
+import { networkInterfaces } from "node:os";
 import { z } from "zod";
+
+/** This computer's Wi-Fi/LAN address, so phones on the same network can open links. */
+function lanAddress(): string | null {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const a of list ?? []) if (a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254.")) return a.address;
+  }
+  return null;
+}
 
 /**
  * All settings come from environment variables (see .env.example).
@@ -29,6 +38,21 @@ const envSchema = z.object({
   QUO_FROM: z.string().optional(),
   QUO_BASE_URL: z.string().url().default("https://api.quo.com"),
 
+  /** Where this API is reachable from phones and browsers (payment pages, file links). */
+  PUBLIC_URL: z.string().url().optional(),
+  /** Admin web address (links in emails, payment return pages). */
+  ADMIN_WEB_URL: z.string().url().default("http://localhost:5173"),
+  UPLOADS_DIR: z.string().default(".data/uploads"),
+
+  /** Stripe. Without a secret key, a local test payment page is used instead. */
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  /** Expo push. Leave empty in development to print pushes to the log. */
+  PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
+  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Run the background worker inside the API process (simplest setup). */
+  RUN_WORKER: z.enum(["true", "false"]).default("true"),
+
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   OTP_RESEND_SECONDS: z.coerce.number().int().positive().default(60),
   OTP_MAX_PER_HOUR: z.coerce.number().int().positive().default(5),
@@ -53,6 +77,12 @@ export interface Config {
   sms: { provider: "console" | "quo"; quoApiKey?: string; quoFrom?: string; quoBaseUrl: string };
   otp: { ttlSeconds: number; resendSeconds: number; maxPerHour: number; maxAttempts: number };
   tokens: { accessTtlSeconds: number; refreshTtlDays: number; adminRefreshTtlHours: number };
+  publicUrl: string;
+  adminWebUrl: string;
+  uploadsDir: string;
+  stripe: { secretKey?: string; webhookSecret?: string };
+  push: { provider: "console" | "expo"; expoAccessToken?: string };
+  runWorker: boolean;
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -90,6 +120,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     if (!e.QUO_API_KEY) missing.push("QUO_API_KEY");
     if (!e.QUO_FROM) missing.push("QUO_FROM");
   }
+  if (e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET) missing.push("STRIPE_WEBHOOK_SECRET");
+  if (isProd && !e.STRIPE_SECRET_KEY) missing.push("STRIPE_SECRET_KEY");
+  if (isProd && !e.PUBLIC_URL) missing.push("PUBLIC_URL");
   if (isProd && e.SMS_PROVIDER === "console") missing.push("SMS_PROVIDER=quo (console is for development only)");
   if (missing.length) throw new Error(`Missing required settings: ${missing.join(", ")}`);
 
@@ -106,5 +139,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     sms: { provider: e.SMS_PROVIDER, quoApiKey: e.QUO_API_KEY, quoFrom: e.QUO_FROM, quoBaseUrl: e.QUO_BASE_URL },
     otp: { ttlSeconds: e.OTP_TTL_SECONDS, resendSeconds: e.OTP_RESEND_SECONDS, maxPerHour: e.OTP_MAX_PER_HOUR, maxAttempts: e.OTP_MAX_ATTEMPTS },
     tokens: { accessTtlSeconds: e.ACCESS_TOKEN_TTL_SECONDS, refreshTtlDays: e.REFRESH_TOKEN_TTL_DAYS, adminRefreshTtlHours: e.ADMIN_REFRESH_TOKEN_TTL_HOURS },
+    // Development without PUBLIC_URL: use the LAN address so phones can open payment pages and photos.
+    publicUrl: (e.PUBLIC_URL ?? (e.NODE_ENV === "development" && lanAddress() ? `http://${lanAddress()}:${e.PORT}` : `http://localhost:${e.PORT}`)).replace(/\/$/, ""),
+    adminWebUrl: e.ADMIN_WEB_URL.replace(/\/$/, ""),
+    uploadsDir: e.UPLOADS_DIR,
+    stripe: { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET },
+    push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN },
+    runWorker: e.RUN_WORKER === "true",
   };
 }

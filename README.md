@@ -4,18 +4,19 @@ Home and office cleaning marketplace for the UAE: a **Customer app** and a **Par
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and build phases.
 
-## Status: Phase 0 (foundation)
+## Status
 
-| Done | What |
+All five build phases are in place: server, admin web, customer app and partner app. See [ARCHITECTURE.md §15](ARCHITECTURE.md) for how the build differs from the original plan.
+
+| Phase | What works |
 |---|---|
-| ✅ | Monorepo (pnpm + Turborepo), shared TypeScript packages |
-| ✅ | Design tokens, English and Spanish (follows the phone/browser language; switch on every screen) |
-| ✅ | Job status machine and price calculator (shared, tested) |
-| ✅ | API: phone + SMS code sign-in, refresh tokens with reuse detection, admin email + password + authenticator (2FA) |
-| ✅ | SMS through Quo (or printed to the terminal in development) |
-| ✅ | Admin web: sign-in, 2FA setup with QR code, navigation shell |
-| ✅ | Customer and Partner apps: phone sign-in, session kept in Keychain/Keystore, language switch, dark mode (Partner) |
-| ⏳ | **Check Quo delivers to UAE numbers** (`pnpm sms:test`, below) |
+| 0 · Foundation | Monorepo, shared packages, English + Spanish, phone + SMS-code sign-in, admin email + password + authenticator (2FA) |
+| 1 · Book it | Catalog and price list, live price quote (same formula everywhere), time-slot availability, addresses, booking flow, **pay in advance** by Stripe Checkout or wallet, unpaid bookings released after 15 min, admin **phone booking** with payment link / cash / invoice, admin **Mark as paid** |
+| 2 · Do it | Partner sign-up (7 steps, documents, IBAN check, training quiz) and approval queue, dispatch (ranked offers, 30 s timeout, broadcast, manual assign), job flow (start trip, check-in with GPS match, before/after photos, checklist, extra charges approved by the customer, complete), 24 h auto-close |
+| 3 · Live | Live updates over WebSockets, partner live location shared only from Start trip to check-in, late alerts, live operations board, SOS |
+| 4 · Money & care | Cancellation fees, refunds (Ops ≤ AED 200, Support ≤ AED 500), wallet, promo codes, referrals, ratings and tips (100 % to the partner), issues and disputes with resolution choices, partner deductions, **manual payouts** recorded by Finance |
+| 5 · Grow | Subscriptions (weekly / every 2 weeks / monthly, charged 48 h before each visit), business accounts (sites, team roles, contracts, monthly VAT invoices), reports, broadcasts |
+| ⏳ | **Check Quo delivers to UAE numbers** (`pnpm sms:test`), add Stripe test keys, and have a Spanish speaker review the copy |
 
 ## Layout
 
@@ -31,7 +32,8 @@ packages/
   mobile/     Sign-in screens and providers shared by both mobile apps
   i18n/       English + Spanish strings
   tokens/     Design tokens (colors, type, spacing)
-infra/        docker-compose (Postgres + PostGIS, Redis) for later phases
+infra/        docker-compose (Postgres + PostGIS, Redis) for production-like local runs
+docs/         API.md (every endpoint) and design-screens.md (text of every designed screen)
 ```
 
 ## Getting started
@@ -53,7 +55,28 @@ pnpm dev:server
 
 With `DATABASE_URL` empty, the server starts an embedded Postgres in `apps/server/.data/`, so nothing else needs installing. With `SMS_PROVIDER=console`, sign-in codes are printed in this terminal instead of texted.
 
-### 2. First admin
+### 2. Demo data (optional)
+
+With the API running, load sample partners, customers, bookings and a business account:
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:4000/dev/seed-demo
+```
+
+Demo phone numbers (the sign-in code is printed in the API terminal):
+
+| Who | Phone |
+|---|---|
+| Customer · Mariam | +971 50 000 0101 |
+| Customer · Ahmed | +971 50 000 0102 |
+| Business owner · Khalid | +971 50 000 0103 |
+| Partner · Fatima (cleaner) | +971 50 000 0201 |
+| Partner · Grace (cleaner) | +971 50 000 0202 |
+| Partner · Joseph (AC technician) | +971 50 000 0203 |
+
+To start over, stop the API and delete `apps/server/.data/`.
+
+### 3. First admin
 
 ```powershell
 pnpm seed:admin --email you@company.ae --name "Your Name"
@@ -61,7 +84,7 @@ pnpm seed:admin --email you@company.ae --name "Your Name"
 
 This prints a temporary password once. On first sign-in, the admin web shows a QR code to scan with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
 
-### 3. Admin web
+### 4. Admin web
 
 ```powershell
 pnpm dev:admin
@@ -69,7 +92,7 @@ pnpm dev:admin
 
 Open http://localhost:5173. In development, Vite forwards `/v1` to the API on port 4000.
 
-### 4. Mobile apps
+### 5. Mobile apps
 
 ```powershell
 pnpm dev:customer
@@ -77,6 +100,30 @@ pnpm dev:partner
 ```
 
 Scan the QR code with **Expo Go** on a phone on the same Wi-Fi. The app finds the API on your computer automatically (port 4000). You may need to allow Node through Windows Firewall. In development the code is filled in for you.
+
+### Troubleshooting
+
+- **Admin sign-in says it can't reach the server, or the browser shows `502 Bad Gateway`:** the API isn't running. Start `pnpm dev:server` in its own terminal and wait for `Petals API listening on http://localhost:4000`.
+- **Admin sign-in says "Email or password is wrong":** copy the password from the `ADMIN_SEED_PASSWORD=` line in `apps/server/.env` (only the part after `=`). Five wrong tries lock the account for 15 minutes.
+- **Admin account locked, or password forgotten:** stop `pnpm dev:server` (Ctrl+C), run `pnpm admin:reset --email admin@petals.test`, then start the server again. This clears the lock and sets the password to `ADMIN_SEED_PASSWORD` again. Add `--reset-2fa` if the authenticator app was lost.
+- **`'"node"' is not recognized` or `Unsupported engine … v20`:** that terminal is on Node 20. Run `nvm use 24` there and start again. Each terminal running a Petals command needs Node 24.
+
+## Payments (Stripe)
+
+Without keys, card payments open a **local test page** (`/dev/pay/…`) with "Pay" and "Simulate a declined card" buttons, so every flow works offline.
+
+To use Stripe test mode:
+
+1. In the Stripe dashboard (test mode), copy the secret key `sk_test_…` into `STRIPE_SECRET_KEY` in `apps/server/.env`.
+2. Forward webhooks to your machine with the Stripe CLI and copy the `whsec_…` it prints into `STRIPE_WEBHOOK_SECRET`:
+
+   ```powershell
+   stripe listen --forward-to localhost:4000/v1/payments/webhook
+   ```
+
+3. Restart the API. Pay with test card `4242 4242 4242 4242`, any future date, any CVC.
+
+Bookings are confirmed only when the webhook reports the payment — never by the app.
 
 ## Quo SMS
 

@@ -11,6 +11,11 @@ let accessToken: string | null = null;
 let refreshing: Promise<SessionResult | null> | null = null;
 let onSession: (s: SessionResult | null) => void = () => {};
 
+/** Current access token (memory only) — used by the realtime socket. */
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 function refreshSession(): Promise<SessionResult | null> {
   refreshing ??= api
     .refresh()

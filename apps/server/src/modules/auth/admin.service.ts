@@ -85,6 +85,33 @@ export async function adminTotpStep(ctx: AppContext, input: { challengeToken: st
   return updated!;
 }
 
+/**
+ * Sets a new password and clears any sign-in lock. With `reset2fa`, the admin
+ * sets up their authenticator again on next sign-in (e.g. a lost phone).
+ */
+export async function resetAdmin(ctx: AppContext, input: { email: string; password: string; reset2fa: boolean }, actorId?: string) {
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.email, input.email) });
+  if (!user || user.role !== "admin") throw new AppError(404, "not_found", `No admin with email ${input.email}`);
+  await ctx.db
+    .update(adminCredentials)
+    .set({
+      passwordHash: await hashPassword(input.password),
+      failedAttempts: 0,
+      lockedUntil: null,
+      ...(input.reset2fa && { totpSecretEnc: null, totpEnabledAt: null, lastTotpStep: null }),
+    })
+    .where(eq(adminCredentials.userId, user.id));
+  await audit(ctx, {
+    actorId: actorId ?? null,
+    actorRole: actorId ? "admin" : "system",
+    action: "admin.reset",
+    entity: "user",
+    entityId: user.id,
+    meta: { reset2fa: input.reset2fa },
+  });
+  return user;
+}
+
 /** Creates an admin (used by the seed script; later by Settings › Roles). */
 export async function createAdmin(ctx: AppContext, input: { email: string; name: string; password: string; adminRole: AdminRole }, actorId?: string) {
   const existing = await ctx.db.query.users.findFirst({ where: eq(users.email, input.email) });

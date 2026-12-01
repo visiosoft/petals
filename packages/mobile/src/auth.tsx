@@ -27,6 +27,8 @@ interface AuthValue {
   completeSignIn: (s: SessionResult) => Promise<void>;
   setUser: (u: PublicUser) => void;
   signOut: () => Promise<void>;
+  /** Current access token (for the live-updates socket). */
+  getAccessToken: () => string | null;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -104,9 +106,10 @@ export function AuthProvider({ role, children }: { role: AppRole; children: Reac
     await clear();
   }, [api, storageKey, clear]);
 
+  const getAccessToken = useCallback(() => accessToken.current, []);
   const value = useMemo<AuthValue>(
-    () => ({ role, status, user, api, completeSignIn: applySession, setUser, signOut }),
-    [role, status, user, api, applySession, signOut],
+    () => ({ role, status, user, api, completeSignIn: applySession, setUser, signOut, getAccessToken }),
+    [role, status, user, api, applySession, signOut, getAccessToken],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

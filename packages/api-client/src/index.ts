@@ -55,7 +55,8 @@ export function createApiClient(opts: ApiClientOptions) {
 
   async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     const token = opts.getAccessToken?.();
     if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -64,7 +65,7 @@ export function createApiClient(opts: ApiClientOptions) {
       res = await doFetch(`${opts.baseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
         credentials: opts.credentials ?? "omit",
       });
     } catch {
@@ -80,13 +81,35 @@ export function createApiClient(opts: ApiClientOptions) {
     const json = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       const err = (json as ApiError | null)?.error;
-      throw new ApiRequestError(res.status, err?.code ?? "unknown", err?.message ?? res.statusText, err?.retryAfterSeconds, err?.details);
+      // A gateway error with no API error body means a proxy (Vite in dev, the load balancer
+      // in production) couldn't reach the API at all — e.g. the server isn't running.
+      const fallback = !err && res.status >= 502 && res.status <= 504 ? "server_unreachable" : "unknown";
+      throw new ApiRequestError(res.status, err?.code ?? fallback, err?.message ?? res.statusText, err?.retryAfterSeconds, err?.details);
     }
     return json as T;
   }
 
   return {
-    health: () => request<{ ok: true; db: string; sms: string }>("GET", "/health"),
+    // Generic calls for any endpoint (see apps/server/src/routes/*.routes.ts).
+    get: <T>(path: string) => request<T>("GET", path),
+    post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+    put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body ?? {}),
+    patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body ?? {}),
+    del: <T = void>(path: string) => request<T>("DELETE", path),
+    /**
+     * Uploads a photo or PDF; returns the key to send with the next request.
+     * Web: pass a File/Blob. React Native: pass { uri, name, type }.
+     */
+    upload: (file: Blob | { uri: string; name: string; type: string }, purpose: "job_photo" | "document" | "issue" | "proof" | "extra_charge", filename = "upload.jpg") => {
+      const form = new FormData();
+      form.append("purpose", purpose);
+      if (typeof Blob !== "undefined" && file instanceof Blob) form.append("file", file, filename);
+      else form.append("file", file as unknown as Blob);
+      return request<{ key: string; url: string }>("POST", "/v1/uploads", form);
+    },
+    baseUrl: opts.baseUrl,
+
+    health: () => request<{ ok: true; db: string; sms: string; payments: string }>("GET", "/health"),
 
     // Customer + partner (phone + OTP)
     requestOtp: (input: OtpRequest) => request<OtpRequestResult>("POST", "/v1/auth/otp/request", input),
@@ -103,3 +126,4 @@ export function createApiClient(opts: ApiClientOptions) {
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+export { connectRealtime, type Realtime } from "./realtime";

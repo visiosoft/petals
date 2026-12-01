@@ -405,3 +405,20 @@ Still open:
 | **3 · Live** | Socket.IO, live location, customer tracking, check-in geofence, admin live ops board, alerts, auto-dispatch engine, SOS | Real-time operations |
 | **4 · Money & care** | Refunds (Stripe + manual), cancellations, ledger, **admin manual payouts + cleaner earnings screen**, wallet/promos, issues & disputes, ratings & tips, masked calls | Ready for paying customers |
 | **5 · Grow** | Subscriptions, business accounts + invoices, rewards, reports, broadcasts, full Spanish copy review | Feature-complete v1 |
+
+---
+
+## 15. Implementation notes (1 Dec 2026)
+
+Where the build differs from the plan above, and why. All are swappable later without changing the apps.
+
+| Plan | Built | Why / when to change |
+|---|---|---|
+| BullMQ on Redis for background jobs | **Postgres job table** (`jobs`) claimed with `FOR UPDATE SKIP LOCKED`; worker runs inside the API (`RUN_WORKER=true`) or as `pnpm --filter @petals/server worker` | One less service to run. Handles offer timeouts, holds, auto-close, reminders and pushes at launch scale. Move to BullMQ/RabbitMQ only if job volume needs it. |
+| Socket.IO with the Redis adapter | **Socket.IO in the API process** | Fine for one server. Add `@socket.io/redis-adapter` when running more than one API instance. |
+| PostGIS for distance and geofences | **Latitude/longitude columns + haversine in code**; zones are centre + radius | Exact enough for one city and a few hundred partners. Switch to PostGIS (`postgis/postgis` image is already in docker-compose) when partners or zones grow. |
+| Stripe PaymentSheet in the apps | **Stripe Checkout (hosted page)**, opened from the apps and texted as a link for phone bookings | Works in Expo Go, supports cards, Apple Pay, Google Pay and 3-D Secure, and the same page serves SMS payment links. Saved cards are charged off-session for subscription visits. Without Stripe keys a local test page stands in. |
+| S3 for photos and documents | **Local disk behind a `Storage` interface**, served through signed, expiring links | Implement the same interface for S3 before going live. |
+| Background location on the partner app | **Foreground location** (every ~5 s while the app is open) | Background tracking needs a development build (`expo-task-manager`); add it with the first EAS build. |
+| Arabic + English | **English + Spanish** | Business decision, 1 Dec 2026. |
+| Instant payouts | **Removed**; Finance records manual payouts | Business decision, 1 Dec 2026. |

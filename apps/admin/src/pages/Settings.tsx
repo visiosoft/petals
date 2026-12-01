@@ -1,0 +1,358 @@
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
+import { ADMIN_PERMISSIONS, ADMIN_ROLES, REFUND_LIMIT_FILS, type AdminPermission, type AdminRole } from "@petals/shared";
+import type { MessageKey } from "@petals/i18n";
+import { api } from "../auth";
+import type { AuditRow, SettingsMap, StaffMember } from "../api/types";
+import { Field, FormGrid, Select, TextInput } from "../components/Field";
+import { Modal } from "../components/Modal";
+import { Table, type Column } from "../components/Table";
+import { Badge, Card, ErrorText, Loading, Notice, PageHeader, Tabs } from "../components/ui";
+import { useFmt } from "../format";
+import { useAction, useApi, usePermission } from "../hooks";
+import { useLocale } from "../locale";
+import { useT, type StringKey } from "../strings";
+import { SettingsForm } from "./config/SettingsForm";
+import "../styles/config.css";
+
+type Tab = "staff" | "cancellation" | "booking" | "referral" | "company" | "audit";
+const TABS: Tab[] = ["staff", "cancellation", "booking", "referral", "company", "audit"];
+
+export function SettingsPage() {
+  const tr = useT();
+  const { isSuper } = usePermission();
+  const [params, setParams] = useSearchParams();
+  const raw = params.get("tab") as Tab | null;
+  const tab: Tab = raw && TABS.includes(raw) ? raw : "staff";
+  const settings = useApi<SettingsMap>("/v1/admin/settings");
+  const s = settings.data;
+  const save = <K extends keyof SettingsMap>(k: K) => (v: SettingsMap[K]) => settings.setData({ ...s!, [k]: v });
+
+  const settingsTab = tab !== "staff" && tab !== "audit";
+
+  return (
+    <div className="page">
+      <PageHeader title={tr("set.title")} />
+      <Tabs tabs={TABS.map((k) => ({ key: k, label: tr(`set.tab.${k}` as StringKey) }))} value={tab} onChange={(k) => setParams(k === "staff" ? {} : { tab: k })} />
+      {settingsTab && !isSuper && <Notice tone="warn">{tr("set.readOnly")}</Notice>}
+      {settingsTab && <ErrorText error={settings.error} onRetry={() => void settings.reload()} />}
+      {settingsTab && !s && settings.loading && <Loading />}
+
+      {tab === "staff" && <StaffTab />}
+      {tab === "audit" && <AuditTab />}
+
+      {tab === "cancellation" && s && (
+        <Card title={tr("set.cancel.title")}>
+          <p className="muted small">{tr("set.cancel.hint")}</p>
+          <SettingsForm
+            settingsKey="cancellation"
+            value={s.cancellation}
+            canEdit={isSuper}
+            onSaved={save("cancellation")}
+            fields={[
+              { name: "freeHoursBefore", label: tr("set.cancel.freeHours"), kind: "int" },
+              { name: "lateFeeFils", label: tr("set.cancel.lateFee"), kind: "aed" },
+              { name: "onTheWayPercentBps", label: tr("set.cancel.onTheWay"), kind: "pct" },
+              { name: "partnerLateMinutes", label: tr("set.cancel.lateMinutes"), kind: "int" },
+              { name: "partnerLateCreditFils", label: tr("set.cancel.lateCredit"), kind: "aed" },
+            ]}
+          />
+        </Card>
+      )}
+
+      {tab === "booking" && s && (
+        <div className="grid two">
+          <Card title={tr("set.booking.title")}>
+            <SettingsForm
+              settingsKey="booking"
+              value={s.booking}
+              canEdit={isSuper}
+              onSaved={save("booking")}
+              fields={[
+                { name: "unpaidHoldMinutes", label: tr("set.booking.hold"), kind: "int", hint: tr("set.booking.holdHint") },
+                { name: "autoCloseHours", label: tr("set.booking.autoClose"), kind: "int" },
+                { name: "checkInRadiusM", label: tr("set.booking.radius"), kind: "int" },
+                { name: "minLeadHours", label: tr("set.booking.lead"), kind: "int" },
+              ]}
+            />
+          </Card>
+          <Card title={tr("set.pay.title")}>
+            <SettingsForm
+              settingsKey="partnerPay"
+              value={s.partnerPay}
+              canEdit={isSuper}
+              onSaved={save("partnerPay")}
+              fields={[
+                { name: "lateDeductionFils", label: tr("set.pay.deduction"), kind: "aed" },
+                { name: "lateGraceMinutes", label: tr("set.pay.grace"), kind: "int" },
+              ]}
+            />
+          </Card>
+        </div>
+      )}
+
+      {tab === "referral" && s && (
+        <Card title={tr("set.ref.title")}>
+          <SettingsForm
+            settingsKey="referral"
+            value={s.referral}
+            canEdit={isSuper}
+            cols={3}
+            onSaved={save("referral")}
+            fields={[
+              { name: "friendDiscountFils", label: tr("set.ref.friend"), kind: "aed" },
+              { name: "referrerCreditFils", label: tr("set.ref.referrer"), kind: "aed" },
+              { name: "bonusAfter", label: tr("set.ref.bonus"), kind: "int" },
+            ]}
+          />
+        </Card>
+      )}
+
+      {tab === "company" && s && (
+        <Card title={tr("set.co.title")}>
+          <SettingsForm
+            settingsKey="company"
+            value={s.company}
+            canEdit={isSuper}
+            onSaved={save("company")}
+            fields={[
+              { name: "name", label: tr("set.co.name"), kind: "text" },
+              { name: "trn", label: tr("set.co.trn"), kind: "text" },
+              { name: "address", label: tr("set.co.address"), kind: "text" },
+              { name: "supportPhone", label: tr("set.co.phone"), kind: "text" },
+            ]}
+          />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+// ── Staff and roles ──────────────────────────────────────────────────────────
+function StaffTab() {
+  const tr = useT();
+  const fmt = useFmt();
+  const { t } = useLocale();
+  const { can, userId } = usePermission();
+  const canManage = can("admins.manage");
+  const staff = useApi<StaffMember[]>("/v1/admin/staff");
+  const act = useAction();
+  const [inviting, setInviting] = useState(false);
+  const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword: string } | null>(null);
+  const roleLabel = (r: AdminRole) => t(`admin.role.${r}` as MessageKey);
+
+  const patch = (id: string, body: { adminRole?: AdminRole; disabled?: boolean }) => act.run(() => api.patch(`/v1/admin/staff/${id}`, body), () => staff.reload());
+
+  const cols: Column<StaffMember>[] = [
+    {
+      key: "name",
+      header: tr("c.name"),
+      render: (m) => (
+        <div>
+          <div className="strong">
+            {m.name ?? "—"} {m.id === userId && <span className="muted small">{tr("set.you")}</span>}
+          </div>
+          <div className="muted small">{m.email}</div>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      header: tr("set.role"),
+      render: (m) =>
+        canManage && m.id !== userId ? (
+          <Select value={m.adminRole} disabled={act.busy} onChange={(e) => void patch(m.id, { adminRole: e.target.value as AdminRole })} options={ADMIN_ROLES.map((r) => ({ value: r, label: roleLabel(r) }))} style={{ height: 36, width: 170 }} />
+        ) : (
+          roleLabel(m.adminRole)
+        ),
+    },
+    { key: "2fa", header: tr("set.twoFactor"), render: (m) => (m.twoFactor ? <Badge tone="ok">{tr("set.2faOn")}</Badge> : <Badge tone="warn">{tr("set.2faOff")}</Badge>) },
+    { key: "status", header: tr("c.status"), render: (m) => (m.status === "suspended" ? <Badge tone="bad">{tr("set.disabled")}</Badge> : <Badge tone="ok">{tr("c.active")}</Badge>) },
+    { key: "last", header: tr("set.lastActive"), render: (m) => (m.lastLoginAt ? fmt.dateTime(m.lastLoginAt) : tr("set.invitedOn", { date: fmt.date(m.createdAt) })) },
+    ...(canManage
+      ? [
+          {
+            key: "act",
+            header: "",
+            align: "right" as const,
+            render: (m: StaffMember) =>
+              m.id === userId ? null : (
+                <button className={`btn xs ${m.status === "suspended" ? "secondary" : "secondary danger"}`} disabled={act.busy} onClick={() => void patch(m.id, { disabled: m.status !== "suspended" })}>
+                  {m.status === "suspended" ? tr("set.enable") : tr("set.disable")}
+                </button>
+              ),
+          },
+        ]
+      : []),
+  ];
+
+  const perms = Object.keys(ADMIN_PERMISSIONS) as AdminPermission[];
+
+  return (
+    <>
+      <Card
+        title={tr("set.staff", { n: staff.data?.length ?? 0 })}
+        actions={
+          canManage && (
+            <button className="btn primary small" onClick={() => setInviting(true)}>
+              {tr("set.invite")}
+            </button>
+          )
+        }
+      >
+        {!canManage && <Notice tone="info">{tr("set.staffReadOnly")}</Notice>}
+        <ErrorText error={staff.error ?? act.error} onRetry={staff.error ? () => void staff.reload() : undefined} />
+        <Table columns={cols} rows={staff.data} loading={staff.loading} rowKey={(m) => m.id} empty={<p className="muted small">{tr("set.noStaff")}</p>} />
+      </Card>
+
+      <Card title={tr("set.matrix")}>
+        <div className="table-wrap">
+          <table className="table compact matrix">
+            <thead>
+              <tr>
+                <th>{tr("set.permission")}</th>
+                {ADMIN_ROLES.map((r) => (
+                  <th key={r}>{roleLabel(r)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {perms.map((p) => (
+                <tr key={p}>
+                  <td>{tr(`set.perm.${p}` as StringKey)}</td>
+                  {ADMIN_ROLES.map((r) => (
+                    <td key={r}>{(ADMIN_PERMISSIONS[p] as readonly AdminRole[]).includes(r) ? <span className="strong" style={{ color: "var(--color-success-fg)" }}>✓</span> : <span className="muted">—</span>}</td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td>{tr("set.refundLimit")}</td>
+                {ADMIN_ROLES.map((r) => {
+                  const lim = REFUND_LIMIT_FILS[r];
+                  return <td key={r}>{lim == null ? tr("set.any") : tr("set.upTo", { amount: fmt.money(lim) })}</td>;
+                })}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {inviting && (
+        <InviteDialog
+          onClose={() => setInviting(false)}
+          onCreated={(c) => {
+            setInviting(false);
+            setCreated(c);
+            void staff.reload();
+          }}
+        />
+      )}
+      {created && <TempPasswordDialog created={created} onClose={() => setCreated(null)} />}
+    </>
+  );
+}
+
+function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { name: string; email: string; temporaryPassword: string }) => void }) {
+  const tr = useT();
+  const { t } = useLocale();
+  const act = useAction();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<AdminRole>("ops");
+
+  async function submit() {
+    if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return act.setError(tr("set.inviteInvalid"));
+    await act.run(
+      () => api.post<{ id: string; email: string; temporaryPassword: string }>("/v1/admin/staff", { name: name.trim(), email: email.trim().toLowerCase(), adminRole: role }),
+      (r) => onCreated({ name: name.trim(), email: r.email, temporaryPassword: r.temporaryPassword }),
+    );
+  }
+
+  return (
+    <Modal open title={tr("set.inviteTitle")} onClose={onClose} onSubmit={submit} submitLabel={tr("set.inviteSubmit")} busy={act.busy} error={act.error}>
+      <FormGrid cols={1}>
+        <Field label={tr("c.name")}>
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={tr("c.email")}>
+          <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label={tr("set.role")}>
+          <Select value={role} onChange={(e) => setRole(e.target.value as AdminRole)} options={ADMIN_ROLES.map((r) => ({ value: r, label: t(`admin.role.${r}` as MessageKey) }))} />
+        </Field>
+      </FormGrid>
+    </Modal>
+  );
+}
+
+function TempPasswordDialog({ created, onClose }: { created: { name: string; email: string; temporaryPassword: string }; onClose: () => void }) {
+  const tr = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <Modal
+      open
+      title={tr("set.tempTitle")}
+      onClose={onClose}
+      footer={
+        <button className="btn primary" onClick={onClose}>
+          {tr("set.done")}
+        </button>
+      }
+    >
+      <Notice tone="warn">{tr("set.tempWarn")}</Notice>
+      <p>{tr("set.tempBody", { name: created.name, email: created.email })}</p>
+      <div className="row gap8">
+        <div className="secret-box grow">{created.temporaryPassword}</div>
+        <button
+          className="btn secondary small"
+          onClick={() =>
+            void navigator.clipboard.writeText(created.temporaryPassword).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? tr("c.copied") : tr("c.copy")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ── Audit log ────────────────────────────────────────────────────────────────
+function AuditTab() {
+  const tr = useT();
+  const fmt = useFmt();
+  const audit = useApi<AuditRow[]>("/v1/admin/audit");
+  const [filter, setFilter] = useState("");
+
+  const details = (meta: unknown) => {
+    if (meta == null) return "";
+    const s = JSON.stringify(meta);
+    return s.length > 140 ? `${s.slice(0, 140)}…` : s;
+  };
+
+  const rows = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!audit.data || !q) return audit.data;
+    return audit.data.filter(({ a, actor }) => [a.action, a.entity, a.entityId, actor, a.actorRole, JSON.stringify(a.meta ?? "")].some((v) => v?.toLowerCase().includes(q)));
+  }, [audit.data, filter]);
+
+  const cols: Column<AuditRow>[] = [
+    { key: "at", header: tr("set.audit.when"), render: ({ a }) => fmt.dateTime(a.at) },
+    { key: "actor", header: tr("set.audit.actor"), render: ({ a, actor }) => actor ?? (a.actorRole ? a.actorRole : tr("set.audit.system")) },
+    { key: "action", header: tr("set.audit.action"), render: ({ a }) => <span className="mono">{a.action}</span> },
+    { key: "entity", header: tr("set.audit.entity"), render: ({ a }) => (a.entity ? <span className="small">{a.entity}{a.entityId ? <span className="muted"> · {a.entityId.slice(0, 8)}</span> : null}</span> : "—") },
+    { key: "meta", header: tr("set.audit.details"), wrap: true, render: ({ a }) => <span className="mono small muted">{details(a.meta)}</span> },
+  ];
+
+  return (
+    <Card
+      title={tr("set.audit.title")}
+      actions={<TextInput className="search" style={{ width: 280, height: 40 }} placeholder={tr("set.audit.filter")} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr("set.audit.filter")} />}
+    >
+      <ErrorText error={audit.error} onRetry={() => void audit.reload()} />
+      <Table columns={cols} rows={rows} loading={audit.loading} rowKey={({ a }) => a.id} maxHeight={640} />
+    </Card>
+  );
+}

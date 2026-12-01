@@ -42,7 +42,24 @@
             "es"
           ]
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Petals uses your location to fill in your address and show services near you. We never track you in the background."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Petals uses your photos so you can attach pictures when you report a problem.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-notifications"
     ]
   }
 }

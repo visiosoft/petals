@@ -1,28 +1,46 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { pino } from "pino";
 import { loadConfig } from "../src/config";
 import type { AppContext } from "../src/context";
 import { createDb } from "../src/db/client";
+import { RecordingBus } from "../src/lib/bus";
+import { ConsolePushSender } from "../src/lib/push";
+import { LocalStorage } from "../src/lib/storage";
+import { DevPaymentProvider } from "../src/payments/provider";
 import { ConsoleSmsProvider, type SmsProvider } from "../src/sms";
 import { createApp } from "../src/app";
+import { registerAllJobs } from "../src/jobs";
 
-export async function createTestApp(opts: { sms?: SmsProvider } = {}) {
-  const config = loadConfig({ NODE_ENV: "test", CORS_ORIGINS: "http://localhost:5173" });
+export async function createTestApp(opts: { sms?: SmsProvider; env?: Record<string, string> } = {}) {
+  const config = loadConfig({ NODE_ENV: "test", CORS_ORIGINS: "http://localhost:5173", ...opts.env });
   const handle = await createDb({ pgliteDir: "memory://" });
   await handle.migrate();
   const clock = { now: new Date("2026-12-01T08:00:00Z") };
   const sms = opts.sms ?? new ConsoleSmsProvider();
+  const bus = new RecordingBus();
+  const push = new ConsolePushSender();
   const ctx: AppContext = {
     config,
     db: handle.db,
     dbKind: handle.kind,
     sms,
+    push,
+    payments: new DevPaymentProvider(config.publicUrl),
+    storage: new LocalStorage(mkdtempSync(path.join(tmpdir(), "petals-test-")), config.publicUrl, config.jwtAccessSecret),
+    bus,
     logger: pino({ level: "silent" }),
     now: () => clock.now,
   };
+  registerAllJobs();
   const advance = (seconds: number) => {
     clock.now = new Date(clock.now.getTime() + seconds * 1000);
   };
-  return { ctx, app: createApp(ctx), handle, clock, advance };
+  const setNow = (iso: string) => {
+    clock.now = new Date(iso);
+  };
+  return { ctx, app: createApp(ctx), handle, clock, advance, setNow, bus, push };
 }
 
 /** Last code "sent" by the console SMS provider. */

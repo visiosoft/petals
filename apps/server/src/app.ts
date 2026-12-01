@@ -8,38 +8,53 @@ import { pingDb } from "./db/client";
 import { errorHandler, notFound } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
 import { userRoutes } from "./modules/users/routes";
+import { publicRoutes, webhookRoutes } from "./routes/public.routes";
+import { customerRoutes, notificationRoutes } from "./routes/customer.routes";
+import { partnerRoutes } from "./routes/partner.routes";
+import { adminRoutes } from "./routes/admin.routes";
 
 export function createApp(ctx: AppContext) {
   const app = express();
 
   app.set("trust proxy", 1); // real client IP behind the load balancer
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
   app.use(
     cors({
       origin: (origin, cb) => cb(null, !origin || ctx.config.corsOrigins.includes(origin)),
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: "100kb" }));
+  // Stripe webhooks need the raw body, so they come before the JSON parser.
+  app.use(webhookRoutes(ctx));
+  app.use(express.json({ limit: "200kb" }));
+  app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
   if (ctx.config.env !== "test") {
     app.use(
       pinoHttp({
         logger: ctx.logger,
-        autoLogging: { ignore: (req) => req.url === "/health" },
-        redact: ["req.headers.authorization", "req.headers.cookie", 'res.headers["set-cookie"]'],
+        autoLogging: { ignore: (req) => req.url === "/health" || req.url === "/v1/partner/location" },
+        serializers: {
+          req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }),
+          res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+        },
       }),
     );
   }
 
   app.get("/health", async (_req, res) => {
     const dbOk = await pingDb(ctx.db);
-    res.status(dbOk ? 200 : 503).json({ ok: dbOk, db: ctx.dbKind, sms: ctx.sms.name });
+    res.status(dbOk ? 200 : 503).json({ ok: dbOk, db: ctx.dbKind, sms: ctx.sms.name, payments: ctx.payments.name });
   });
 
   app.use(authRoutes(ctx));
   app.use(userRoutes(ctx));
+  app.use(publicRoutes(ctx));
+  app.use(customerRoutes(ctx));
+  app.use(notificationRoutes(ctx));
+  app.use(partnerRoutes(ctx));
+  app.use(adminRoutes(ctx));
 
   app.use(notFound);
   app.use(errorHandler(ctx.logger));

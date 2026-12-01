@@ -8,9 +8,24 @@ import { LoginPage } from "./pages/Login";
 import { TwoFactorPage } from "./pages/TwoFactor";
 import { Shell } from "./pages/Shell";
 import { OverviewPage } from "./pages/Overview";
-import { ComingSoonPage } from "./pages/ComingSoon";
-import { NAV } from "./nav";
+import { LiveOpsPage } from "./pages/LiveOps";
+import { DispatchPage } from "./pages/Dispatch";
+import { BookingsPage } from "./pages/bookings/BookingsList";
+import { BookingDetailPage } from "./pages/bookings/BookingDetail";
+import { PhoneBookingPage } from "./pages/bookings/PhoneBooking";
+import { PartnersPage } from "./pages/partners/PartnersList";
+import { PartnerDetailPage } from "./pages/partners/PartnerDetail";
+import { PartnerReviewPage } from "./pages/partners/PartnerReview";
+import { CustomersPage } from "./pages/customers/Customers";
+import { BusinessDetailPage } from "./pages/customers/BusinessDetail";
+import { PricingPage } from "./pages/Pricing";
+import { PromotionsPage } from "./pages/Promotions";
+import { SettingsPage } from "./pages/Settings";
+import { FinancePage } from "./pages/Finance";
+import { SupportPage } from "./pages/Support";
+import { ReportsPage } from "./pages/Reports";
 import "./styles.css";
+import "./admin.css";
 
 // Design tokens → CSS variables (var(--color-primary-700) etc.)
 const tokenStyle = document.createElement("style");
@@ -41,9 +56,23 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/login/2fa" element={<PublicOnly><TwoFactorPage /></PublicOnly>} />
             <Route element={<Protected><Shell /></Protected>}>
               <Route index element={<OverviewPage />} />
-              {NAV.filter((n) => n.path !== "/").map((n) => (
-                <Route key={n.path} path={n.path} element={<ComingSoonPage item={n} />} />
-              ))}
+              <Route path="live" element={<LiveOpsPage />} />
+              <Route path="dispatch" element={<DispatchPage />} />
+              <Route path="bookings" element={<BookingsPage />} />
+              <Route path="bookings/new" element={<PhoneBookingPage />} />
+              <Route path="bookings/:id" element={<BookingDetailPage />} />
+              <Route path="partners" element={<PartnersPage />} />
+              <Route path="partners/:id" element={<PartnerDetailPage />} />
+              <Route path="partners/:id/review" element={<PartnerReviewPage />} />
+              <Route path="customers" element={<CustomersPage />} />
+              <Route path="customers/business/:id" element={<BusinessDetailPage />} />
+              <Route path="pricing" element={<PricingPage />} />
+              <Route path="promotions" element={<PromotionsPage />} />
+              <Route path="finance" element={<FinancePage />} />
+              <Route path="support" element={<SupportPage />} />
+              <Route path="support/:id" element={<SupportPage />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

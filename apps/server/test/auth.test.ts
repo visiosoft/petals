@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createTestApp, lastCode } from "./helpers";
-import { createAdmin } from "../src/modules/auth/admin.service";
+import { createAdmin, resetAdmin } from "../src/modules/auth/admin.service";
 import { totp } from "../src/lib/totp";
 import { QuoSmsProvider, type SmsProvider } from "../src/sms";
 
@@ -35,7 +35,7 @@ async function signIn(role: "customer" | "partner" = "customer"): Promise<Sessio
 describe("health", () => {
   it("reports db and sms", async () => {
     const res = await request(t.app).get("/health").expect(200);
-    expect(res.body).toEqual({ ok: true, db: "pglite", sms: "console" });
+    expect(res.body).toEqual({ ok: true, db: "pglite", sms: "console", payments: "dev" });
   });
 });
 
@@ -230,6 +230,26 @@ describe("admin sign-in with 2FA", () => {
     expect(locked.body.error.code).toBe("account_locked");
     t.advance(15 * 60 + 1);
     await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: PASSWORD }).expect(200);
+  });
+
+  it("admin reset clears a lock, sets the password, and can require a new authenticator", async () => {
+    const step1 = await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: PASSWORD }).expect(200);
+    await request(t.app)
+      .post("/v1/admin/auth/2fa")
+      .send({ challengeToken: step1.body.challengeToken, code: totp(step1.body.secret, t.clock.now.getTime()) })
+      .expect(200);
+    for (let i = 0; i < 5; i++) await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: "wrong" });
+    await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: PASSWORD }).expect(429);
+
+    await resetAdmin(t.ctx, { email: EMAIL, password: "a-brand-new-password", reset2fa: false });
+    await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: PASSWORD }).expect(401);
+    const ok = await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: "a-brand-new-password" }).expect(200);
+    expect(ok.body.step).toBe("2fa"); // authenticator kept
+
+    await resetAdmin(t.ctx, { email: EMAIL, password: "a-brand-new-password", reset2fa: true });
+    const fresh = await request(t.app).post("/v1/admin/auth/login").send({ email: EMAIL, password: "a-brand-new-password" }).expect(200);
+    expect(fresh.body.step).toBe("2fa_setup");
+    expect(fresh.body.secret).not.toBe(step1.body.secret);
   });
 
   it("the challenge token expires after 5 minutes", async () => {

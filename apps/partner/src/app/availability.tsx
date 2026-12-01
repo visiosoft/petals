@@ -1,0 +1,159 @@
+import { useState } from "react";
+import { Pressable, Switch, View } from "react-native";
+import { router } from "expo-router";
+import { Button, Card, Chip, ErrorBanner, Field, Row, Screen, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
+import { useT } from "../lib/i18n";
+import { usePartner } from "../lib/partner";
+import { useApi } from "../hooks/useApi";
+import { dateAtNoon, dubaiDate, maskDmy, parseDmy } from "../lib/dates";
+import type { Availability, TimeOff } from "../lib/types";
+import { Banner, OutlineButton, Stepper, TopBar, confirm } from "../components/common";
+
+const DAY_KEYS = ["day.sun", "day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat"] as const;
+const ORDER = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as in the design
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const toHhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Working days and hours, limits, auto-accept, and time off. */
+export default function AvailabilityScreen() {
+  const tx = useT();
+  const { t } = tx;
+  const { api } = useAuth();
+  const theme = useTheme();
+  const { me, setMe } = usePartner();
+  const [a, setA] = useState<Availability | null>(me?.availability ?? null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timeOff = useApi<TimeOff[]>("/v1/partner/time-off");
+  const [offFrom, setOffFrom] = useState("");
+  const [offTo, setOffTo] = useState("");
+  const [offNote, setOffNote] = useState("");
+  const [offBusy, setOffBusy] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+
+  if (!me || !a) return null;
+  const set = (patch: Partial<Availability>) => {
+    setSaved(false);
+    setA({ ...a, ...patch });
+  };
+
+  const save = async () => {
+    setError(null);
+    if (toMin(a.from) >= toMin(a.to)) return setError(t("err.invalid_hours"));
+    setSaving(true);
+    try {
+      const next = await api.put<Availability>("/v1/partner/availability", a);
+      setMe({ ...me, availability: next });
+      setSaved(true);
+    } catch (e) {
+      setError(tx.err(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addOff = async () => {
+    setOffError(null);
+    const fromDate = parseDmy(offFrom);
+    const toDate = parseDmy(offTo || offFrom);
+    if (!fromDate || !toDate) return setOffError(t("docs.expiryInvalid"));
+    if (toDate < fromDate) return setOffError(t("err.invalid_dates"));
+    if (toDate < dubaiDate()) return setOffError(t("timeoff.past"));
+    setOffBusy(true);
+    try {
+      await api.post("/v1/partner/time-off", { fromDate, toDate, ...(offNote.trim() && { note: offNote.trim() }) });
+      setOffFrom("");
+      setOffTo("");
+      setOffNote("");
+      await timeOff.reload();
+    } catch (e) {
+      setOffError(tx.err(e));
+    } finally {
+      setOffBusy(false);
+    }
+  };
+
+  const removeOff = async (o: TimeOff) => {
+    if (!(await confirm(t("timeoff.removeTitle"), t("timeoff.removeBody"), t("timeoff.remove"), t("common.cancel"), true))) return;
+    try {
+      await api.del(`/v1/partner/time-off/${o.id}`);
+      await timeOff.reload();
+    } catch (e) {
+      setOffError(tx.err(e));
+    }
+  };
+
+  const fmtDate = (iso: string) => tx.dt(dateAtNoon(iso), { time: false });
+
+  return (
+    <Screen>
+      <TopBar title={t("avail.title")} onBack={() => router.back()} sos={false} />
+      <SectionTitle>{t("avail.days")}</SectionTitle>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {ORDER.map((d) => (
+          <Chip key={d} label={t(DAY_KEYS[d]!)} selected={a.days.includes(d)} onPress={() => set({ days: a.days.includes(d) ? a.days.filter((x) => x !== d) : [...a.days, d].sort() })} />
+        ))}
+      </View>
+      <SectionTitle>{t("avail.hours")}</SectionTitle>
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <T style={{ flex: 1 }}>{t("avail.from")}</T>
+          <Stepper value={toMin(a.from)} onChange={(v) => set({ from: toHhmm(v) })} min={0} max={23 * 60} step={30} format={toHhmm} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <T style={{ flex: 1 }}>{t("avail.to")}</T>
+          <Stepper value={toMin(a.to)} onChange={(v) => set({ to: toHhmm(v) })} min={30} max={23 * 60 + 30} step={30} format={toHhmm} />
+        </View>
+      </Card>
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <T style={{ flex: 1 }}>{t("avail.maxJobs")}</T>
+          <Stepper value={a.maxJobsPerDay} onChange={(v) => set({ maxJobsPerDay: v })} min={1} max={8} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <T style={{ flex: 1 }}>{t("avail.maxKm")}</T>
+          <Stepper value={a.maxKm} onChange={(v) => set({ maxKm: v })} min={1} max={50} format={(v) => `${v} km`} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <T style={{ flex: 1 }}>{t("avail.break")}</T>
+          <Stepper value={a.breakMin} onChange={(v) => set({ breakMin: v })} min={0} max={120} step={15} format={(v) => t("fmt.min", { n: v })} />
+        </View>
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: a.autoAccept }} onPress={() => set({ autoAccept: !a.autoAccept })} style={{ flexDirection: "row", alignItems: "center", minHeight: 48 }}>
+          <View style={{ flex: 1 }}>
+            <T>{t("avail.autoAccept")}</T>
+            <T variant="caption" muted>{t("avail.autoAcceptHint")}</T>
+          </View>
+          <Switch value={a.autoAccept} onValueChange={(v) => set({ autoAccept: v })} trackColor={{ true: theme.primary }} />
+        </Pressable>
+      </Card>
+      <ErrorBanner message={error} />
+      {saved ? <Banner tone="success" text={t("common.saved")} /> : null}
+      <Button label={t("common.save")} onPress={() => void save()} loading={saving} />
+
+      <SectionTitle>{t("timeoff.title")}</SectionTitle>
+      {timeOff.data?.length ? (
+        <Card>
+          {timeOff.data.map((o) => (
+            <Row
+              key={o.id}
+              title={o.note || t("timeoff.dayOff")}
+              subtitle={o.fromDate === o.toDate ? fmtDate(o.fromDate) : `${fmtDate(o.fromDate)} – ${fmtDate(o.toDate)} · ${t("timeoff.noOffers")}`}
+              right={<OutlineButton label={t("timeoff.remove")} onPress={() => void removeOff(o)} />}
+            />
+          ))}
+        </Card>
+      ) : (
+        <T muted>{timeOff.loading ? t("common.loading") : t("timeoff.none")}</T>
+      )}
+      <Card>
+        <T variant="h4">{t("timeoff.add")}</T>
+        <Field label={t("timeoff.from")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offFrom} onChangeText={(v) => setOffFrom(maskDmy(v))} maxLength={10} />
+        <Field label={t("timeoff.to")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offTo} onChangeText={(v) => setOffTo(maskDmy(v))} maxLength={10} />
+        <Field label={t("timeoff.note")} placeholder={t("timeoff.notePlaceholder")} value={offNote} onChangeText={setOffNote} maxLength={200} />
+        <ErrorBanner message={offError} />
+        <OutlineButton label={t("timeoff.addButton")} onPress={() => void addOff()} loading={offBusy} disabled={!offFrom} />
+      </Card>
+    </Screen>
+  );
+}
