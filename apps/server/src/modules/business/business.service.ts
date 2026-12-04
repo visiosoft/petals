@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { normalizePhone } from "@petals/shared";
 import type { AppContext } from "../../context";
 import {
@@ -9,6 +9,7 @@ import {
   businessMembers,
   businessSites,
   contracts,
+  extraCharges,
   invoices,
   payments,
   services,
@@ -248,7 +249,11 @@ export async function adminBusinessList(ctx: AppContext) {
 
 // ── Invoices ─────────────────────────────────────────────────────────────────
 
-/** Bills finished invoice-paid visits from one month. Runs on the 1st; Finance can run it by hand. */
+/**
+ * Bills finished invoice-paid visits from one month, with the extra charges approved on them.
+ * An extra approved after its visit was invoiced goes on the next invoice generated.
+ * Runs on the 1st; Finance can run it by hand.
+ */
 export async function generateInvoices(ctx: AppContext, month: string, businessId?: string) {
   const { from, to } = monthRange(month);
   const rows = await ctx.db
@@ -266,13 +271,34 @@ export async function generateInvoices(ctx: AppContext, month: string, businessI
         ...(businessId ? [eq(bookings.businessId, businessId)] : []),
       ),
     );
-  const byBusiness = new Map<string, typeof rows>();
-  for (const r of rows) {
-    const k = r.b.businessId!;
-    byBusiness.set(k, [...(byBusiness.get(k) ?? []), r]);
-  }
+  // Unbilled extras of visits up to this month: on a visit billed now or earlier, or one no longer billed by invoice.
+  const extraRows = await ctx.db
+    .select({ e: extraCharges, b: bookings, siteName: businessSites.name })
+    .from(extraCharges)
+    .innerJoin(bookings, eq(bookings.id, extraCharges.bookingId))
+    .leftJoin(businessSites, eq(businessSites.id, bookings.siteId))
+    .where(
+      and(
+        eq(extraCharges.onAccount, true),
+        eq(extraCharges.status, "paid"),
+        isNull(extraCharges.invoiceId),
+        lt(bookings.startAt, to),
+        or(isNotNull(bookings.invoiceId), and(inArray(bookings.status, ["completed", "closed"]), or(gte(bookings.startAt, from), ne(bookings.paymentMethod, "invoice")))),
+        sql`${bookings.businessId} is not null`,
+        ...(businessId ? [eq(bookings.businessId, businessId)] : []),
+      ),
+    )
+    .orderBy(asc(bookings.startAt), asc(extraCharges.createdAt));
+  const byBusiness = new Map<string, { visits: typeof rows; extras: typeof extraRows }>();
+  const group = (id: string) => {
+    const g = byBusiness.get(id) ?? { visits: [], extras: [] };
+    byBusiness.set(id, g);
+    return g;
+  };
+  for (const r of rows) group(r.b.businessId!).visits.push(r);
+  for (const r of extraRows) group(r.b.businessId!).extras.push(r);
   const created = [];
-  for (const [bizId, list] of byBusiness) {
+  for (const [bizId, { visits: list, extras }] of byBusiness) {
     const biz = await ctx.db.query.businessAccounts.findFirst({ where: eq(businessAccounts.id, bizId) });
     const bySite = new Map<string, { label: string; bookingIds: string[]; amountFils: number }>();
     for (const { b, siteName } of list) {
@@ -282,9 +308,12 @@ export async function generateInvoices(ctx: AppContext, month: string, businessI
       line.amountFils += b.subtotalFils;
       bySite.set(key, line);
     }
-    const lines = [...bySite.values()].map((l) => ({ ...l, label: `${l.label} · ${l.bookingIds.length} visit${l.bookingIds.length === 1 ? "" : "s"}` }));
+    const lines = [
+      ...[...bySite.values()].map((l) => ({ ...l, label: `${l.label} · ${l.bookingIds.length} visit${l.bookingIds.length === 1 ? "" : "s"}` })),
+      ...extras.map(({ e, b, siteName }) => ({ label: `${siteName ?? "Other visits"} · Extra: ${e.description} (${b.ref})`, extraChargeIds: [e.id], amountFils: e.amountFils })),
+    ];
     const subtotal = lines.reduce((s, l) => s + l.amountFils, 0);
-    const vat = list.reduce((s, r) => s + r.b.vatFils, 0);
+    const vat = list.reduce((s, r) => s + r.b.vatFils, 0) + extras.reduce((s, r) => s + r.e.vatFils, 0);
     const [inv] = await ctx.db
       .insert(invoices)
       .values({
@@ -299,7 +328,8 @@ export async function generateInvoices(ctx: AppContext, month: string, businessI
         dueOn: addDays(dubaiParts(ctx.now()).date, biz?.paymentTermsDays ?? 15),
       })
       .returning();
-    await ctx.db.update(bookings).set({ invoiceId: inv!.id }).where(inArray(bookings.id, list.map((r) => r.b.id)));
+    if (list.length) await ctx.db.update(bookings).set({ invoiceId: inv!.id }).where(inArray(bookings.id, list.map((r) => r.b.id)));
+    if (extras.length) await ctx.db.update(extraCharges).set({ invoiceId: inv!.id }).where(inArray(extraCharges.id, extras.map((r) => r.e.id)));
     created.push(inv!);
   }
   return created;
@@ -333,20 +363,42 @@ export async function payInvoiceByCard(ctx: AppContext, userId: string, invoiceI
   const m = await membership(ctx, inv.businessId, userId);
   if (m.role === "site_manager") throw new AppError(403, "forbidden", "Only owners and billing can pay invoices");
   if (inv.status === "paid") throw new AppError(409, "already_paid", "Already paid");
-  const anyBooking = await ctx.db.query.bookings.findFirst({ where: eq(bookings.invoiceId, inv.id) });
+  let anyBooking = await ctx.db.query.bookings.findFirst({ where: eq(bookings.invoiceId, inv.id) });
+  if (!anyBooking) {
+    // An invoice can hold only extras of visits billed earlier.
+    const extra = await ctx.db.query.extraCharges.findFirst({ where: eq(extraCharges.invoiceId, inv.id) });
+    if (extra) anyBooking = await ctx.db.query.bookings.findFirst({ where: eq(bookings.id, extra.bookingId) });
+  }
   if (!anyBooking) throw new AppError(409, "empty_invoice", "Nothing to pay");
   const p = await startCheckout(ctx, { kind: "booking", booking: { ...anyBooking, ref: inv.ref } }, { amountFils: inv.totalFils, expiresAt: new Date(ctx.now().getTime() + 3600_000), returnTo });
   await ctx.db.update(payments).set({ invoiceId: inv.id, bookingId: null }).where(eq(payments.id, p.id));
   return p;
 }
 
-/** Is there room under the credit limit for another invoiced booking? 0 = no limit. */
-export async function withinCredit(ctx: AppContext, businessId: string, extraFils: number) {
+/**
+ * Is there room under the credit limit for another invoiced booking? 0 = no limit.
+ * Owed: unpaid invoice bookings, plus extra charges on account that aren't billed yet or are on an unpaid invoice.
+ */
+export async function withinCredit(ctx: AppContext, businessId: string, newFils: number) {
   const biz = await ctx.db.query.businessAccounts.findFirst({ where: eq(businessAccounts.id, businessId) });
   if (!biz || !biz.creditLimitFils) return true;
   const [owed] = await ctx.db
     .select({ total: sql<string>`coalesce(sum(${bookings.totalFils}), 0)` })
     .from(bookings)
     .where(and(eq(bookings.businessId, businessId), eq(bookings.paymentMethod, "invoice"), eq(bookings.paymentStatus, "unpaid"), sql`${bookings.status} <> 'cancelled'`));
-  return Number(owed?.total ?? 0) + extraFils <= biz.creditLimitFils;
+  const [extras] = await ctx.db
+    .select({ total: sql<string>`coalesce(sum(${extraCharges.amountFils} + ${extraCharges.vatFils}), 0)` })
+    .from(extraCharges)
+    .innerJoin(bookings, eq(bookings.id, extraCharges.bookingId))
+    .leftJoin(invoices, eq(invoices.id, extraCharges.invoiceId))
+    .where(
+      and(
+        eq(bookings.businessId, businessId),
+        eq(extraCharges.onAccount, true),
+        eq(extraCharges.status, "paid"),
+        // An unbilled extra of a cancelled visit is never invoiced, so it isn't owed.
+        or(eq(invoices.status, "issued"), and(isNull(extraCharges.invoiceId), sql`${bookings.status} <> 'cancelled'`)),
+      ),
+    );
+  return Number(owed?.total ?? 0) + Number(extras?.total ?? 0) + newFils <= biz.creditLimitFils;
 }

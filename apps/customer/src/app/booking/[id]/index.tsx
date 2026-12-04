@@ -75,6 +75,9 @@ export default function BookingScreen() {
   const pendingExtras = b.status === "cancelled" ? [] : b.extraCharges.filter((e) => e.status === "pending" || (e.status === "approved" && b.paymentMethod !== "invoice"));
   const paidExtras = b.extraCharges.filter((e) => e.status === "paid");
   const paidExtrasFils = paidExtras.reduce((s, e) => s + e.amountFils + e.vatFils, 0);
+  // Money paid for extras doesn't count towards the booking price.
+  const priceDueFils = b.totalFils - b.paidFils + paidExtras.reduce((s, e) => s + (e.onAccount ? 0 : e.amountFils + e.vatFils), 0);
+  const partPaid = b.paymentStatus === "unpaid" && b.paidFils > 0 && b.status !== "cancelled";
   const doneTasks = b.checklist.filter((c) => c.done).length;
   const startedAt = [...b.timeline].reverse().find((e) => e.to === "in_progress")?.at ?? partner?.checkedInAt ?? null;
   const loc = live ? { latitude: live.lat, longitude: live.lng } : partner?.location ? { latitude: partner.location.lat, longitude: partner.location.lng } : null;
@@ -295,7 +298,14 @@ export default function BookingScreen() {
             </>
           ) : null}
           <Divider />
-          <KV label={t(`pay.method.${b.paymentMethod}`)} value={b.paymentStatus === "unpaid" ? t("detail.notPaid") : t("detail.paidAmount", { amount: tr.money(b.paidFils) })} />
+          {partPaid ? (
+            <>
+              <KV label={t("detail.paidSoFar")} value={tr.money(b.paidFils)} />
+              <KV label={t(b.paymentMethod === "cash" ? "detail.dueCash" : "detail.stillDue")} value={tr.money(priceDueFils)} strong />
+            </>
+          ) : (
+            <KV label={t(`pay.method.${b.paymentMethod}`)} value={b.paymentStatus === "unpaid" ? t("detail.notPaid") : t("detail.paidAmount", { amount: tr.money(b.paidFils) })} />
+          )}
           {b.refundedFils ? <KV label={t("detail.refund")} value={tr.money(b.refundedFils)} /> : null}
         </Card>
       </Section>

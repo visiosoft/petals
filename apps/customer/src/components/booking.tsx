@@ -78,15 +78,23 @@ export function DateStrip({ days, value, onChange }: { days: string[]; value: st
   );
 }
 
-/** Start-time grid with hints (−10%) and unavailable slots disabled. */
-export function SlotGrid({ slots, value, onChange }: { slots: Slot[]; value: string | null; onChange: (s: Slot) => void }) {
-  const { t } = useT();
+/**
+ * Start-time grid with price badges (green costs less, amber costs more) and unavailable slots disabled.
+ * With `cleaningFils` (the cleaning price incl. VAT) a badge shows the amount instead of the percentage.
+ * `prices={false}` hides the badges where the time doesn't change the price.
+ */
+export function SlotGrid({ slots, value, onChange, cleaningFils, prices = true }: { slots: Slot[]; value: string | null; onChange: (s: Slot) => void; cleaningFils?: number | null; prices?: boolean }) {
+  const { t, money } = useT();
   const theme = useTheme();
   return (
     <View style={styles.slots}>
       {slots.map((s) => {
         const on = value === s.startAt;
-        const hint = !s.available ? t("slot.full") : s.hint;
+        const rule = s.available && prices ? s.hint : null;
+        const saves = !!rule && !rule.startsWith("+");
+        const pct = rule ? Number(rule.replace(/[^0-9.]/g, "")) / 100 : 0;
+        const hint = !s.available ? t("slot.full") : rule && cleaningFils ? `${saves ? "−" : "+"}${money(Math.round(cleaningFils * pct))}` : rule;
+        const tone = !rule ? [theme.raised, theme.textMuted] : saves ? [colors.successBg, "#166534"] : [colors.warningBg, "#92400E"];
         return (
           <View key={s.startAt} style={styles.slotCell}>
             <Pressable
@@ -98,8 +106,8 @@ export function SlotGrid({ slots, value, onChange }: { slots: Slot[]; value: str
             >
               <T variant="bodyM" style={{ fontWeight: "700", color: on ? theme.onPrimary : theme.text }}>{s.time}</T>
               {hint ? (
-                <View style={[styles.hint, { backgroundColor: on ? "rgba(255,255,255,0.22)" : s.available ? theme.accentSoft : theme.raised }]}>
-                  <T variant="caption" style={{ color: on ? theme.onPrimary : s.available ? theme.accent : theme.textMuted, fontWeight: "700" }}>{hint}</T>
+                <View style={[styles.hint, { backgroundColor: on ? "rgba(255,255,255,0.22)" : tone[0] }]}>
+                  <T variant="caption" numberOfLines={1} style={{ color: on ? theme.onPrimary : tone[1], fontWeight: "700" }}>{hint}</T>
                 </View>
               ) : null}
             </Pressable>

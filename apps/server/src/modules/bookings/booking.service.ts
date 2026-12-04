@@ -443,7 +443,7 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     partners,
     checklist: checklist.map((c) => ({ id: c.id, room: c.room, task: c.task, isAddon: c.isAddon, done: !!c.doneAt, skippedReason: c.skippedReason })),
     photos: photos.map((p) => ({ id: p.id, kind: p.kind, room: p.room, url: ctx.storage.url(p.fileKey), createdAt: p.createdAt })),
-    extraCharges: extras.map((e) => ({ id: e.id, description: e.description, amountFils: e.amountFils, vatFils: e.vatFils, note: e.note, status: e.status, photoUrl: e.photoKey ? ctx.storage.url(e.photoKey) : null, createdAt: e.createdAt })),
+    extraCharges: extras.map((e) => ({ id: e.id, description: e.description, amountFils: e.amountFils, vatFils: e.vatFils, note: e.note, status: e.status, onAccount: e.onAccount, photoUrl: e.photoKey ? ctx.storage.url(e.photoKey) : null, createdAt: e.createdAt })),
     timeline: events
       .filter((e) => viewer.role === "admin" || ["created", "status_changed", "paid", "rescheduled", "late", "refund", "extra_charge_paid"].includes(e.type))
       .map((e) => ({ type: e.type, from: e.fromStatus, to: e.toStatus, message: e.message, at: e.at, ...(viewer.role === "admin" && { actorRole: e.actorRole, actorId: e.actorId, meta: e.meta }) })),

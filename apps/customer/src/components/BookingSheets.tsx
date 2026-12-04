@@ -57,7 +57,7 @@ export function RescheduleSheet({ b, visible, onClose, onDone }: { b: BookingDet
       {avail.data ? <DateStrip days={avail.data.days} value={date} onChange={(d) => (setDate(d), setStartAt(null))} /> : null}
       {avail.data && avail.data.date === date ? (
         avail.data.slots.some((s) => s.available) ? (
-          <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} />
+          <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} prices={false} />
         ) : (
           <Banner tone="warning" title={t("book.fullyBooked")} body={t("book.fullyBookedBody")} />
         )

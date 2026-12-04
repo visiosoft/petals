@@ -55,11 +55,13 @@ export async function startCheckout(ctx: AppContext, purpose: Purpose, opts: { s
 /**
  * How much of `paidFils` went to the booking price itself. `paidFils` also holds money paid
  * for extra charges, which must not count towards the price (cash bookings can have both).
- * Business bookings bill extras without adding them to `paidFils`.
+ * Extras charged to a business account are billed by invoice and never added to `paidFils`.
  */
 async function paidTowardsPrice(ctx: AppContext, b: Booking) {
-  if (b.businessId) return b.paidFils;
-  const extras = await ctx.db.select().from(extraCharges).where(and(eq(extraCharges.bookingId, b.id), eq(extraCharges.status, "paid")));
+  const extras = await ctx.db
+    .select()
+    .from(extraCharges)
+    .where(and(eq(extraCharges.bookingId, b.id), eq(extraCharges.status, "paid"), eq(extraCharges.onAccount, false)));
   return b.paidFils - extras.reduce((s, e) => s + e.amountFils + e.vatFils, 0);
 }
 

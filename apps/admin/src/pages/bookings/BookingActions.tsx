@@ -343,9 +343,9 @@ function RefundDialog({ booking, onClose, onDone }: Props) {
   );
 }
 
-/** What is still owed on the booking price. Money paid for extra charges doesn't count; business bookings bill extras separately. */
+/** What is still owed on the booking price. Money paid for extra charges doesn't count; extras on a business account are invoiced separately. */
 export function priceDueFils(b: BookingDetail) {
-  const paidExtras = b.businessId ? 0 : b.extraCharges.filter((e) => e.status === "paid").reduce((sum, e) => sum + e.amountFils + e.vatFils, 0);
+  const paidExtras = b.extraCharges.filter((e) => e.status === "paid" && !e.onAccount).reduce((sum, e) => sum + e.amountFils + e.vatFils, 0);
   return b.totalFils - b.paidFils + paidExtras;
 }
 

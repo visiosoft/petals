@@ -156,6 +156,7 @@ select.input { padding-right: 8px; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table td.wrap { white-space: normal; }
 .table.compact td { padding: 8px 12px; }
+.card.tight .table th, .card.tight .table td { padding-inline: 8px; }
 .table tr.clickable { cursor: pointer; }
 .table tbody tr:hover td { background: #f6faf9; }
 .table tr.clickable:focus-visible { outline: none; }

@@ -168,7 +168,20 @@ export function BookingsPage() {
   const columns = useMemo<Column<BookingListRow>[]>(
     () => [
       { key: "ref", header: tr("bk.col.booking"), render: (r) => <Link to={`/bookings/${r.id}`} className="strong" onClick={(e) => e.stopPropagation()}>#{r.ref}</Link> },
-      { key: "when", header: tr("bk.col.when"), render: (r) => fmt.dateTime(r.startAt) },
+      {
+        key: "when",
+        header: tr("bk.col.when"),
+        render: (r) => {
+          // Date over time keeps the whole table visible on a laptop screen.
+          const [day, time] = fmt.dateTime(r.startAt).split(" · ");
+          return (
+            <div>
+              <div>{day}</div>
+              <div className="hint">{time}</div>
+            </div>
+          );
+        },
+      },
       {
         key: "customer",
         header: tr("c.customer"),
@@ -185,9 +198,13 @@ export function BookingsPage() {
       {
         key: "service",
         header: tr("c.service"),
-        render: (r) => `${serviceEn(r.serviceEn)} · ${r.units ? tr("c.units", { n: r.units }) : tr("c.hours", { n: r.durationMin / 60 })}`,
+        render: (r) => (
+          <div>
+            <div>{`${serviceEn(r.serviceEn)} · ${r.units ? tr("c.units", { n: r.units }) : tr("c.hours", { n: r.durationMin / 60 })}`}</div>
+            <div className="hint">{r.area || "—"}</div>
+          </div>
+        ),
       },
-      { key: "area", header: tr("c.area"), render: (r) => r.area || "—" },
       {
         key: "partner",
         header: tr("c.partner"),
@@ -195,16 +212,17 @@ export function BookingsPage() {
       },
       { key: "status", header: tr("c.status"), render: (r) => <StatusBadge status={r.status} /> },
       {
-        key: "payment",
-        header: tr("bk.col.payment"),
+        key: "total",
+        header: tr("c.total"),
+        align: "right",
         render: (r) => (
-          <div className="row gap8">
-            <span>{tr(`pay.${r.paymentMethod}`)}</span>
+          <div className="stack" style={{ alignItems: "flex-end", gap: 2 }}>
+            <Money fils={r.totalFils} />
+            <span className="hint">{tr(`pay.${r.paymentMethod}`)}</span>
             {r.paymentStatus !== "paid" && <Badge tone={r.paymentStatus === "unpaid" ? "warn" : "info"}>{tr(`payStatus.${r.paymentStatus}`)}</Badge>}
           </div>
         ),
       },
-      { key: "total", header: tr("c.total"), align: "right", render: (r) => <Money fils={r.totalFils} /> },
     ],
     [tr, fmt, serviceEn],
   );
@@ -270,7 +288,7 @@ export function BookingsPage() {
       <ErrorText error={exportError} />
 
       {view === "list" ? (
-        <div className="card flush">
+        <div className="card flush tight">
           <Table columns={columns} rows={data?.rows} loading={loading} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/bookings/${r.id}`)} maxHeight="calc(100vh - 300px)" />
         </div>
       ) : loading && !data ? (

@@ -272,7 +272,7 @@ export interface BookingDetail {
   partners: BookingPartner[];
   checklist: { id: string; room: string; task: string; isAddon: boolean; done: boolean; skippedReason: string | null }[];
   photos: { id: string; kind: string; room: string | null; url: string; createdAt: Iso }[];
-  extraCharges: { id: string; description: string; amountFils: number; vatFils: number; note: string | null; status: string; photoUrl: string | null; createdAt: Iso }[];
+  extraCharges: { id: string; description: string; amountFils: number; vatFils: number; note: string | null; status: string; onAccount: boolean; photoUrl: string | null; createdAt: Iso }[];
   timeline: BookingEvent[];
   lateMinutes: number | null;
   completedAt: Iso | null;
@@ -453,7 +453,7 @@ export interface Invoice {
   customerId: string | null;
   periodStart: string;
   periodEnd: string;
-  lines: { label: string; bookingIds?: string[]; amountFils: number }[];
+  lines: { label: string; bookingIds?: string[]; extraChargeIds?: string[]; amountFils: number }[];
   subtotalFils: number;
   vatFils: number;
   totalFils: number;

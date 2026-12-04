@@ -5,7 +5,7 @@ import { Card, ErrorBanner, Loading, Screen, T, useAuth } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { tryPoint } from "../lib/device";
 import type { SosEvent } from "../lib/types";
-import { OutlineButton, SOS_RED, confirm } from "../components/common";
+import { OutlineButton, SOS_RED } from "../components/common";
 
 /** SOS: confirm → alert ops with location → "Help is on the way" with cancel and Call 999. */
 export default function Sos() {
@@ -16,6 +16,8 @@ export default function Sos() {
   const [active, setActive] = useState<SosEvent | null>(null);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Asked on this screen: system pop-ups don't appear in the browser version.
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,14 +34,13 @@ export default function Sos() {
   const call999 = () => void Linking.openURL("tel:999").catch(() => setError(t("sos.callFailed")));
 
   const raise = async () => {
-    const ok = await confirm(t("sos.confirmTitle"), t("sos.confirmBody"), t("sos.confirmYes"), t("common.cancel"), true);
-    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
       const at = await tryPoint();
       const s = await api.post<SosEvent>("/v1/partner/sos", { bookingId: bookingId || null, ...(at && { lat: at.lat, lng: at.lng }) });
       setActive(s);
+      setConfirming(false);
     } catch (e) {
       setError(tx.err(e));
     } finally {
@@ -97,6 +98,30 @@ export default function Sos() {
     );
   }
 
+  if (confirming) {
+    return (
+      <Screen
+        footer={
+          <>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void raise()} style={{ minHeight: 56, borderRadius: 999, backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center", opacity: busy ? 0.6 : 1 }}>
+              <T variant="button" style={{ color: "#FFFFFF", fontWeight: "800" }}>{busy ? t("sos.sending") : t("sos.confirmYes")}</T>
+            </Pressable>
+            <OutlineButton label={t("common.cancel")} onPress={() => setConfirming(false)} disabled={busy} />
+          </>
+        }
+      >
+        <View style={{ alignItems: "center", gap: 12, marginTop: 80 }}>
+          <T variant="h1" style={{ textAlign: "center" }}>{t("sos.confirmTitle")}</T>
+          <T muted style={{ textAlign: "center" }}>{t("sos.confirmBody")}</T>
+          <Pressable accessibilityRole="button" onPress={call999} style={{ minHeight: 48, justifyContent: "center" }}>
+            <T variant="button" style={{ color: SOS_RED }}>{t("sos.call999")}</T>
+          </Pressable>
+          <ErrorBanner message={error} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen footer={<OutlineButton label={t("common.cancel")} onPress={close} />}>
       <View style={{ alignItems: "center", gap: 16, marginTop: 40 }}>
@@ -106,7 +131,7 @@ export default function Sos() {
           accessibilityRole="button"
           accessibilityLabel={t("sos.send")}
           disabled={busy}
-          onPress={() => void raise()}
+          onPress={() => setConfirming(true)}
           style={({ pressed }) => ({ width: 200, height: 200, borderRadius: 100, backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center", borderWidth: 14, borderColor: "rgba(220,38,38,0.25)", opacity: busy ? 0.6 : pressed ? 0.85 : 1, marginVertical: 16 })}
         >
           <T variant="display" style={{ color: "#FFFFFF" }}>SOS</T>

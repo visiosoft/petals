@@ -124,6 +124,8 @@ export interface CancelQuote {
 
 export interface ExtraCharge {
   id: string;
+  /** Billed to the business account on a monthly invoice, so not part of `paidFils`. */
+  onAccount: boolean;
   description: string;
   amountFils: number;
   vatFils: number;

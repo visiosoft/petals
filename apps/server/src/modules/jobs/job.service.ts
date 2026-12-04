@@ -23,6 +23,7 @@ import { getSetting } from "../settings/settings.service";
 import { unassignPartner } from "../dispatch/dispatch.service";
 import { startCheckout } from "../money/payment.service";
 import { balance, post } from "../money/ledger.service";
+import { settleLateExtra } from "../money/settlement";
 
 async function myAssignment(ctx: AppContext, bookingId: string, partnerId: string) {
   const a = await ctx.db.query.jobAssignments.findFirst({
@@ -203,6 +204,14 @@ export async function decideExtraCharge(ctx: AppContext, customerId: string, boo
   }
   if (!approve) return { status: "declined" as const };
 
+  // Business accounts pay by monthly invoice: the charge goes on the account, not on anyone's wallet or card.
+  if (b.paymentMethod === "invoice" && b.businessId) {
+    await ctx.db.update(extraCharges).set({ status: "paid", onAccount: true }).where(eq(extraCharges.id, ec.id));
+    await settleLateExtra(ctx, bookingId, ec.partnerShareFils);
+    for (const p of partners) ctx.bus.emit(`user:${p.id}`, "extra_charge.updated", { bookingId, extraChargeId: ec.id, status: "paid" });
+    return { status: "paid" as const };
+  }
+
   const total = ec.amountFils + ec.vatFils;
   // Pay from the wallet when it covers it; otherwise a checkout page.
   if ((await balance(ctx, "customer_wallet", customerId)) >= total) {
@@ -210,10 +219,6 @@ export async function decideExtraCharge(ctx: AppContext, customerId: string, boo
     await ctx.db.update(extraCharges).set({ status: "paid" }).where(eq(extraCharges.id, ec.id));
     await ctx.db.update(bookings).set({ paidFils: sql`${bookings.paidFils} + ${total}` }).where(eq(bookings.id, bookingId));
     for (const p of partners) ctx.bus.emit(`user:${p.id}`, "extra_charge.updated", { bookingId, extraChargeId: ec.id, status: "paid" });
-    return { status: "paid" as const };
-  }
-  if (b.paymentMethod === "invoice") {
-    await ctx.db.update(extraCharges).set({ status: "paid" }).where(eq(extraCharges.id, ec.id));
     return { status: "paid" as const };
   }
   const p = await startCheckout(ctx, { kind: "extra", booking: b, extraChargeId: ec.id }, { amountFils: total, expiresAt: addMinutes(ctx.now(), 60), returnTo });

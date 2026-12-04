@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { and, eq } from "drizzle-orm";
-import { bookings, jobOffers, ledgerEntries, partnerProfiles } from "../src/db/schema";
+import { bookings, businessAccounts, extraCharges, jobOffers, ledgerEntries, partnerProfiles } from "../src/db/schema";
 import { runDueJobs } from "../src/lib/queue";
 import { balance } from "../src/modules/money/ledger.service";
+import { withinCredit } from "../src/modules/business/business.service";
 import { paymentFailed } from "../src/modules/money/payment.service";
 import { transition } from "../src/modules/bookings/booking.state";
 import { addMinutes, fromDubai } from "../src/lib/time";
@@ -480,6 +481,25 @@ describe("Phase 4 · money and care", () => {
     expect(b).toMatchObject({ paymentStatus: "paid", paidFils: price + 126_00 });
   });
 
+  it("admin customer list shows each customer's own bookings, spend and area", async () => {
+    await approvedPartner(t, { autoAccept: true });
+    const c = await signIn(t, "customer");
+    const addressId = await addAddress(t, c.auth);
+    const admin = await adminSession(t, "super_admin");
+    const created = await request(t.app)
+      .post("/v1/admin/bookings")
+      .set(admin.auth)
+      .send({ customer: { phone: c.phone }, addressId, serviceId: await serviceId(t.ctx, "ac-cleaning"), startAt: THU("14:00").toISOString(), units: 1, payment: "cash" })
+      .expect(201);
+    const id = (created.body.booking?.id ?? created.body.id) as string;
+    await request(t.app).post(`/v1/admin/bookings/${id}/mark-paid`).set(admin.auth).send({ method: "cash" }).expect(200);
+    const booking = await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) });
+    const list = await request(t.app).get(`/v1/admin/customers?q=${encodeURIComponent(c.phone)}`).set(admin.auth).expect(200);
+    expect(list.body.rows[0]).toMatchObject({ bookings: 1, lifetimeSpendFils: booking!.paidFils });
+    expect(list.body.rows[0].area).toBeTruthy();
+    expect(list.body.rows[0].lastBookingAt).toBeTruthy();
+  });
+
   it("referral: friend's first booking is discounted; referrer is credited when it's done", async () => {
     const a = await signIn(t, "customer");
     const code = (await request(t.app).get("/v1/me/referral").set(a.auth).expect(200)).body.code;
@@ -572,6 +592,78 @@ describe("Phase 5 · subscriptions and business accounts", () => {
     await request(t.app).post(`/v1/admin/invoices/${invoices.body[0].id}/mark-paid`).set(sup.auth).send({ reference: "TT-778812" }).expect(200);
     const paid = await t.ctx.db.select().from(bookings).where(and(eq(bookings.invoiceId, invoices.body[0].id)));
     expect(paid.every((b) => b.paymentStatus === "paid")).toBe(true);
+  });
+
+  it("business: approved extra charges are invoiced exactly once, also when approved after the visit was invoiced", async () => {
+    const p = await approvedPartner(t, { autoAccept: true });
+    const sup = await adminSession(t, "super_admin");
+    const biz = await request(t.app).post("/v1/admin/businesses").set(sup.auth).send({ name: "Marina Offices LLC", owner: { phone: "0559081124", name: "Sara Haddad" } }).expect(201);
+    const owner = await signIn(t, "customer", "+971559081124");
+    // Wallet credit stays untouched: business extras go on the invoice.
+    await request(t.app).post(`/v1/admin/customers/${owner.id}/wallet-credit`).set(sup.auth).send({ amountFils: 500_00, reason: "test" }).expect(201);
+    const id = await bookPaid(owner, { slug: "ac-cleaning", body: { units: 3, durationMin: undefined, bringSupplies: false, businessId: biz.body.id, payment: "invoice" } });
+    const booked = (await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) }))!;
+    t.setNow(addMinutes(THU("10:00"), -24 * 60).toISOString());
+    await runJobs();
+    for (const to of ["on_the_way", "arrived"] as const) await transition(t.ctx, id, to, { id: p.id, role: "partner" });
+    const job = await request(t.app).get(`/v1/partner/jobs/${id}`).set(p.auth).expect(200);
+    const gas = job.body.priceList.find((a: { nameEn: string }) => a.nameEn.startsWith("Gas"));
+    const requestExtra = async () => {
+      const photo = await uploadPhoto(t, p.auth, "extra_charge");
+      const res = await request(t.app).post(`/v1/partner/jobs/${id}/extra-charges`).set(p.auth).send({ addonId: gas.id, photoKey: photo }).expect(201);
+      return res.body.result.id as string;
+    };
+    const approve = (chargeId: string) => request(t.app).post(`/v1/bookings/${id}/extra-charges/${chargeId}`).set(owner.auth).send({ approve: true }).expect(200);
+    const early = await requestExtra();
+    const late = await requestExtra();
+    expect((await approve(early)).body.status).toBe("paid");
+    for (const to of ["in_progress", "completed"] as const) await transition(t.ctx, id, to, { id: p.id, role: "partner" });
+    await transition(t.ctx, id, "closed", { id: owner.id, role: "customer" });
+
+    const generate = async () => (await request(t.app).post("/v1/admin/invoices/generate").set(sup.auth).send({ month: "2026-12" }).expect(200)).body;
+    const summary = async () => (await request(t.app).get("/v1/admin/finance/summary?month=2026-12").set(sup.auth).expect(200)).body;
+    const balances = async () => (await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) }))!;
+    const limit = 10_000_00;
+    await t.ctx.db.update(businessAccounts).set({ creditLimitFils: limit }).where(eq(businessAccounts.id, biz.body.id));
+    const expectOwed = async (owed: number) => {
+      expect(await withinCredit(t.ctx, biz.body.id, limit - owed)).toBe(true);
+      expect(await withinCredit(t.ctx, biz.body.id, limit - owed + 1)).toBe(false);
+    };
+
+    await expectOwed(booked.totalFils + 126_00); // visit and extra, not billed yet
+    const [first] = await generate();
+    await expectOwed(booked.totalFils + 126_00); // the same two, now on an unpaid invoice
+    expect(first).toMatchObject({ subtotalFils: booked.subtotalFils + 120_00, vatFils: booked.vatFils + 6_00, totalFils: booked.totalFils + 126_00 });
+    expect(first.lines).toHaveLength(2);
+    expect(first.lines[1]).toMatchObject({ extraChargeIds: [early], amountFils: 120_00 });
+    expect(await generate()).toEqual([]);
+
+    // Approved after the visit was invoiced and closed: partner gets the share now, the business is billed next time.
+    const partnerBefore = await balance(t.ctx, "partner_earnings", p.id);
+    await approve(late);
+    expect(await balance(t.ctx, "partner_earnings", p.id)).toBe(partnerBefore + 72_00);
+    const finance = await summary();
+    expect(finance.grossFils).toBe(booked.totalFils + 252_00);
+
+    await request(t.app).post(`/v1/admin/invoices/${first.id}/mark-paid`).set(sup.auth).send({ reference: "TT-1" }).expect(200);
+    expect(await balances()).toMatchObject({ paymentStatus: "paid", paidFils: booked.totalFils });
+    await expectOwed(126_00); // the late extra, waiting for the next invoice
+
+    const [second] = await generate();
+    await expectOwed(126_00);
+    expect(second).toMatchObject({ subtotalFils: 120_00, vatFils: 6_00, totalFils: 126_00 });
+    expect(second.lines).toMatchObject([{ extraChargeIds: [late], amountFils: 120_00 }]);
+    expect(await generate()).toEqual([]);
+
+    // An invoice holding only an extra can be paid by card, and leaves the visit's balance alone.
+    const checkout = await request(t.app).post(`/v1/business/invoices/${second.id}/pay`).set(owner.auth).send({}).expect(200);
+    await payDev(t, checkout.body.checkoutUrl);
+    await expectOwed(0);
+    expect(await balances()).toMatchObject({ paymentStatus: "paid", paidFils: booked.totalFils, invoiceId: first.id });
+    expect(await balance(t.ctx, "customer_wallet", owner.id)).toBe(500_00);
+    expect(await summary()).toMatchObject({ grossFils: finance.grossFils, vatFils: finance.vatFils, netCommissionFils: finance.netCommissionFils });
+    const charges = await t.ctx.db.select().from(extraCharges).where(eq(extraCharges.bookingId, id));
+    expect(new Set(charges.map((c) => c.invoiceId))).toEqual(new Set([first.id, second.id]));
   });
 
   it("ledger never double-pays a closed booking", async () => {

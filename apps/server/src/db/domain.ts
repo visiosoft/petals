@@ -536,6 +536,10 @@ export const extraCharges = pgTable("extra_charges", {
   requestedBy: uuid().notNull(),
   status: text().notNull().default("pending"), // pending | approved | declined | paid
   decidedAt: ts(),
+  /** Charged to the business account: billed on a monthly invoice, never added to the booking's paidFils. */
+  onAccount: boolean().notNull().default(false),
+  /** The invoice that billed this on-account charge. Empty until it has been billed. */
+  invoiceId: uuid(),
   ...created,
 });
 
@@ -672,7 +676,7 @@ export const invoices = pgTable("invoices", {
   customerId: uuid(),
   periodStart: date().notNull(),
   periodEnd: date().notNull(),
-  /** [{ label, bookingIds?, amountFils }] */
+  /** [{ label, bookingIds?, extraChargeIds?, amountFils }] */
   lines: jsonb().notNull(),
   subtotalFils: integer().notNull(),
   vatFils: integer().notNull(),

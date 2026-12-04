@@ -201,14 +201,16 @@ export async function myBusinesses(ctx: AppContext, userId: string) {
 
 export async function adminCustomerList(ctx: AppContext, search?: string, limit = 100, offset = 0) {
   const q = search?.trim();
+  // Drizzle writes `${users.id}` in a selected field as a bare "id", which a subquery reads as its own id.
+  const userId = sql`${users}.${sql.identifier("id")}`;
   const rows = await ctx.db
     .select({
       u: users,
-      bookings: sql<string>`(select count(*) from bookings b where b.customer_id = ${users.id} and b.status <> 'cancelled')`,
-      spend: sql<string>`(select coalesce(sum(b.paid_fils - b.refunded_fils), 0) from bookings b where b.customer_id = ${users.id})`,
-      lastBooking: sql<Date | null>`(select max(b.start_at) from bookings b where b.customer_id = ${users.id})`,
-      plan: sql<string | null>`(select s.frequency from subscriptions s where s.customer_id = ${users.id} and s.status = 'active' limit 1)`,
-      area: sql<string | null>`(select a.area from addresses a where a.user_id = ${users.id} and a.deleted_at is null order by a.is_default desc limit 1)`,
+      bookings: sql<string>`(select count(*) from bookings b where b.customer_id = ${userId} and b.status <> 'cancelled')`,
+      spend: sql<string>`(select coalesce(sum(b.paid_fils - b.refunded_fils), 0) from bookings b where b.customer_id = ${userId})`,
+      lastBooking: sql<Date | null>`(select max(b.start_at) from bookings b where b.customer_id = ${userId})`,
+      plan: sql<string | null>`(select s.frequency from subscriptions s where s.customer_id = ${userId} and s.status = 'active' limit 1)`,
+      area: sql<string | null>`(select a.area from addresses a where a.user_id = ${userId} and a.deleted_at is null order by a.is_default desc limit 1)`,
     })
     .from(users)
     .where(and(eq(users.role, "customer"), ...(q ? [sql`(${users.name} ilike ${"%" + q + "%"} or ${users.phone} ilike ${"%" + q.replace(/\s/g, "") + "%"} or ${users.email} ilike ${"%" + q + "%"})`] : [])))

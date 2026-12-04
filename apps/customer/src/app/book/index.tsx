@@ -200,6 +200,8 @@ export default function BookFlow() {
   }
 
   const stepTitles = [t("book.step.property"), perUnit ? t("book.step.units") : t("book.step.size"), t("book.step.extras"), t("book.step.when"), t("book.step.often"), t("book.step.address"), t("book.step.review")];
+  // Cleaning price incl. VAT, for the amounts on time badges. Other percentage discounts would change them, so then the percentage shows.
+  const slotBaseFils = quote && quote.subtotalFils > 0 && frequency === "once" && !promo ? Math.round((quote.lines[0]?.amountFils ?? 0) * (1 + quote.vatFils / quote.subtotalFils)) : null;
   const walletShort = quote && wallet.data ? quote.totalFils - wallet.data.balanceFils : 0;
   const canNext =
     step === 4 ? !!startAt : step === 6 ? !!addressId : step === 7 ? !!quote && !!startAt && !!addressId && !(payment === "wallet" && walletShort > 0) : true;
@@ -351,7 +353,7 @@ export default function BookFlow() {
           <Section title={t("book.startTime")}>
             {avail.data && avail.data.date === date ? (
               avail.data.slots.some((s) => s.available) ? (
-                <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} />
+                <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} cleaningFils={slotBaseFils} />
               ) : (
                 <View style={{ gap: 8, alignItems: "center" }}>
                 <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 150, height: 150 }} />
