@@ -17,7 +17,7 @@ import {
 } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { nextContractRef, nextInvoiceRef } from "../../lib/refs";
-import { addDays, dowOf, dubaiParts, fromDubai } from "../../lib/time";
+import { addDays, dowOf, localParts, fromLocal } from "../../lib/time";
 import { audit } from "../auth/admin.service";
 import { createBooking, findOrCreateCustomer } from "../bookings/booking.service";
 import { saveAddress, type AddressInput } from "../customers/customer.service";
@@ -93,7 +93,7 @@ export async function generateContractVisits(ctx: AppContext, contractId?: strin
     .select()
     .from(contracts)
     .where(and(eq(contracts.status, "active"), ...(contractId ? [eq(contracts.id, contractId)] : [])));
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   const horizon = addDays(today, 14);
   let created = 0;
   for (const c of list) {
@@ -106,7 +106,7 @@ export async function generateContractVisits(ctx: AppContext, contractId?: strin
     let last = c.generatedUntil;
     while (day <= horizon && day <= c.endsOn) {
       if (day >= c.startsOn && sched.days.includes(dowOf(day))) {
-        const startAt = fromDubai(day, sched.startTime);
+        const startAt = fromLocal(day, sched.startTime);
         if (startAt > ctx.now()) {
           await createBooking(ctx, {
             customerId: owner.userId,
@@ -164,7 +164,7 @@ export async function removeMember(ctx: AppContext, businessId: string, userId: 
 export async function businessOverview(ctx: AppContext, businessId: string, viewer?: { userId: string; role: string; siteIds: string[] }) {
   const biz = await ctx.db.query.businessAccounts.findFirst({ where: eq(businessAccounts.id, businessId) });
   if (!biz) throw new AppError(404, "not_found", "Business not found");
-  const { from, to } = monthRange(dubaiParts(ctx.now()).date.slice(0, 7));
+  const { from, to } = monthRange(localParts(ctx.now()).date.slice(0, 7));
   let sites = await ctx.db
     .select({ s: businessSites, a: addresses })
     .from(businessSites)
@@ -320,12 +320,12 @@ export async function generateInvoices(ctx: AppContext, month: string, businessI
         ref: await nextInvoiceRef(ctx.db, month, true),
         businessId: bizId,
         periodStart: `${month}-01`,
-        periodEnd: dubaiParts(new Date(to.getTime() - 1)).date,
+        periodEnd: localParts(new Date(to.getTime() - 1)).date,
         lines,
         subtotalFils: subtotal,
         vatFils: vat,
         totalFils: subtotal + vat,
-        dueOn: addDays(dubaiParts(ctx.now()).date, biz?.paymentTermsDays ?? 15),
+        dueOn: addDays(localParts(ctx.now()).date, biz?.paymentTermsDays ?? 15),
       })
       .returning();
     if (list.length) await ctx.db.update(bookings).set({ invoiceId: inv!.id }).where(inArray(bookings.id, list.map((r) => r.b.id)));

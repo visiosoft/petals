@@ -3,7 +3,7 @@ import { percentOf, VAT_RATE_BPS, type Fils } from "./money";
 /**
  * Price formula (handoff §6, still to be confirmed by the business):
  *   rate × cleaners × hours + supplies × hours + add-ons − discounts,
- *   then VAT 5% on the discounted total.
+ *   then tax (VAT_RATE_BPS, currently none) on the discounted total.
  * Discounts (subscription, off-peak, promo %) apply to the cleaning rate only.
  * The same function runs on the phone (preview), in admin (phone booking)
  * and on the server (the amount actually charged).

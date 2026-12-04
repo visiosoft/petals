@@ -10,7 +10,7 @@ import { MapView, type MapPoint } from "../../components/MapView";
 import { useNames } from "../../components/pickers";
 import { useApi, usePermission } from "../../hooks";
 import { useRealtime } from "../../realtime";
-import { useFmt } from "../../format";
+import { metersToFeet, useFmt } from "../../format";
 import { useLocale } from "../../locale";
 import { useT, type StringKey } from "../../strings";
 import { BookingActionDialog, UnassignDialog, priceDueFils, type ActionKind } from "./BookingActions";
@@ -82,7 +82,7 @@ export function BookingDetailPage() {
   const serviceName = b.service ? (locale === "es" ? b.service.nameEs : b.service.nameEn) : "—";
   const canEdit = can("bookings.edit");
   const canAssign = can("dispatch.assign");
-  const customerName = b.customer?.name ?? b.customer?.phone ?? "—";
+  const customerName = b.customer?.name ?? fmt.phone(b.customer?.phone);
 
   const show = {
     assign: canAssign && ["confirmed", "rescheduled", "partner_assigned"].includes(s) && openSlots > 0,
@@ -235,7 +235,7 @@ export function BookingDetailPage() {
                   </div>
                   <div>
                     <dt>{tr("c.phone")}</dt>
-                    <dd>{b.customer.phone ? <a href={`tel:${b.customer.phone}`}>{b.customer.phone}</a> : "—"}</dd>
+                    <dd>{b.customer.phone ? <a href={`tel:${b.customer.phone}`}>{fmt.phone(b.customer.phone)}</a> : "—"}</dd>
                   </div>
                   <div>
                     <dt>{tr("c.email")}</dt>
@@ -391,7 +391,7 @@ export function BookingDetailPage() {
                             )}
                           </div>
                           <div className="hint">
-                            {p.phone ?? ""} {p.payoutFils != null && <>· {tr("bk.payout")} {fmt.money(p.payoutFils)}</>}
+                            {p.phone ? fmt.phone(p.phone) : ""} {p.payoutFils != null && <>· {tr("bk.payout")} {fmt.money(p.payoutFils)}</>}
                           </div>
                           <div className="row wrap gap8 small" style={{ marginTop: 8 }}>
                             <span>
@@ -403,7 +403,7 @@ export function BookingDetailPage() {
                             {p.checkInDistanceM != null && (
                               <span className={`chip-info${p.checkInFlagged ? " flag" : ""}`}>
                                 <Icon name="map-pin" size={12} />
-                                {tr("bd.checkInChip", { m: p.checkInDistanceM })}
+                                {tr("bd.checkInChip", { ft: metersToFeet(p.checkInDistanceM) })}
                               </span>
                             )}
                             {p.checkInFlagged && <Badge tone="bad">{tr("bk.p.flagged")}</Badge>}
@@ -453,12 +453,14 @@ export function BookingDetailPage() {
                         <Money fils={b.subtotalFils} />
                       </td>
                     </tr>
-                    <tr>
-                      <td>{tr("bk.vat")}</td>
-                      <td>
-                        <Money fils={b.vatFils} />
-                      </td>
-                    </tr>
+                    {b.vatFils !== 0 && (
+                      <tr>
+                        <td>{tr("bk.tax")}</td>
+                        <td>
+                          <Money fils={b.vatFils} />
+                        </td>
+                      </tr>
+                    )}
                     <tr className="sum">
                       <td>{tr("c.total")}</td>
                       <td>

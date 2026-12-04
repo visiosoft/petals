@@ -43,7 +43,7 @@ export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCod
       </View>
       <Field
         label={t("auth.phone.label")}
-        prefix="+971"
+        prefix="+1"
         placeholder={t("auth.phone.placeholder")}
         keyboardType="phone-pad"
         textContentType="telephoneNumber"

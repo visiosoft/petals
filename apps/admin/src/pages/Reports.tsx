@@ -156,8 +156,8 @@ function RevenueChart({ data }: { data: Reports["revenueByMonth"] }) {
   const barW = Math.min(56, slot * 0.6);
   const y = (v: number) => top + plotH - (v / niceMax) * plotH;
   const short = (fils: number) => {
-    const aed = fils / 100;
-    return aed >= 1_000_000 ? `${(aed / 1_000_000).toFixed(2)}M` : aed >= 1000 ? `${(aed / 1000).toFixed(1)}k` : aed.toFixed(0);
+    const dollars = fils / 100;
+    return dollars >= 1_000_000 ? `$${(dollars / 1_000_000).toFixed(2)}M` : dollars >= 1000 ? `$${(dollars / 1000).toFixed(1)}k` : `$${dollars.toFixed(0)}`;
   };
   if (!data.length) return <Empty title={tr("rep.noData")} />;
   return (

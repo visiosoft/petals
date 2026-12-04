@@ -190,7 +190,7 @@ export function BookingsPage() {
             <Avatar name={r.customer} size={32} />
             <div>
               <div className="strong">{r.customer ?? "—"}</div>
-              {r.phone && <div className="hint">{r.phone}</div>}
+              {r.phone && <div className="hint">{fmt.phone(r.phone)}</div>}
             </div>
           </div>
         ),
@@ -231,8 +231,8 @@ export function BookingsPage() {
     ...(activeTab == null && status ? [{ key: "status", label: statusLabel, clear: () => update({ status: "" }) }] : []),
     ...csv(zone).map((id) => ({ key: `z${id}`, label: zoneName(id), clear: () => update({ zoneIds: csv(zone).filter((x) => x !== id).join(",") }) })),
     ...csv(service).map((id) => ({ key: `s${id}`, label: serviceName(id), clear: () => update({ serviceIds: csv(service).filter((x) => x !== id).join(",") }) })),
-    ...(from ? [{ key: "from", label: `${tr("c.from")} ${from}`, clear: () => update({ from: "" }) }] : []),
-    ...(to ? [{ key: "to", label: `${tr("c.to")} ${to}`, clear: () => update({ to: "" }) }] : []),
+    ...(from ? [{ key: "from", label: `${tr("c.from")} ${fmt.plainDate(from)}`, clear: () => update({ from: "" }) }] : []),
+    ...(to ? [{ key: "to", label: `${tr("c.to")} ${fmt.plainDate(to)}`, clear: () => update({ to: "" }) }] : []),
   ];
 
   return (

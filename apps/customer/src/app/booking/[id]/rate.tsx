@@ -104,7 +104,7 @@ export default function Rate() {
             <Chip key={f} label={f ? tr.money(f) : t("rate.noTip")} selected={!custom && tip === f} onPress={() => (setTip(f), setCustom(""))} />
           ))}
         </ChipRow>
-        <Field label={t("rate.customTip")} value={custom} onChangeText={(v) => setCustom(v.replace(/[^\d.,]/g, ""))} keyboardType="decimal-pad" prefix="AED" />
+        <Field label={t("rate.customTip")} value={custom} onChangeText={(v) => setCustom(v.replace(/[^\d.,]/g, ""))} keyboardType="decimal-pad" prefix="$" />
       </View>
       <TextArea label={t("rate.review")} value={comment} onChangeText={setComment} maxLength={1000} />
     </Page>

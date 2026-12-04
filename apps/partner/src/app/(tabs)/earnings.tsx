@@ -5,7 +5,8 @@ import { Icon, Segmented, T, useTheme, type IconName } from "@petals/mobile";
 import { useT } from "../../lib/i18n";
 import { usePartner } from "../../lib/partner";
 import { useApi } from "../../hooks/useApi";
-import { addDays, dateAtNoon, dubaiDate } from "../../lib/dates";
+import { TIME_ZONE } from "@petals/shared";
+import { addDays, dateAtNoon, localDate } from "../../lib/dates";
 import type { Earnings as EarningsData, Payout, RatingItem } from "../../lib/types";
 import { EmptyState } from "../../components/EmptyState";
 import { Bars, Loader, SosButton } from "../../components/common";
@@ -37,16 +38,16 @@ export default function Earnings() {
 
   const bars = (() => {
     if (!e || period === "today") return [];
-    const start = dubaiDate(e.from);
-    const end = dubaiDate();
+    const start = localDate(e.from);
+    const end = localDate();
     const out: { label: string; value: number; date: string }[] = [];
     for (let d = start, i = 0; d <= end && i < 31; d = addDays(d, 1), i++) {
-      const label = period === "week" ? new Intl.DateTimeFormat(tx.locale === "es" ? "es-ES" : "en-GB", { weekday: "narrow", timeZone: "Asia/Dubai" }).format(dateAtNoon(d)) : String(Number(d.slice(8)));
+      const label = period === "week" ? new Intl.DateTimeFormat(tx.locale === "es" ? "es-US" : "en-US", { weekday: "narrow", timeZone: TIME_ZONE }).format(dateAtNoon(d)) : String(Number(d.slice(8)));
       out.push({ label, value: Math.max(0, e.byDay[d] ?? 0), date: d });
     }
     return out;
   })();
-  const todayIdx = bars.findIndex((b) => b.date === dubaiDate());
+  const todayIdx = bars.findIndex((b) => b.date === localDate());
 
   const reloadAll = () => {
     void earnings.reload();

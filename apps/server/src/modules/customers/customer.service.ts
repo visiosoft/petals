@@ -54,7 +54,7 @@ export async function saveAddress(ctx: AppContext, owner: { userId?: string; bus
     label: input.label ?? "Home",
     line1: input.line1,
     area: input.area || zone?.nameEn || "",
-    city: input.city ?? "Dubai",
+    city: input.city ?? "Los Angeles",
     lat: input.lat,
     lng: input.lng,
     zoneId: zone?.id ?? null,
@@ -280,7 +280,7 @@ export async function addStaffNote(ctx: AppContext, adminId: string, entity: "cu
 }
 
 export async function adminWalletCredit(ctx: AppContext, admin: { id: string; adminRole: string }, customerId: string, amountFils: number, reason: string) {
-  if (amountFils <= 0 || amountFils > 1_000_00) throw new AppError(400, "invalid_amount", "Credit between AED 0.01 and AED 1,000");
+  if (amountFils <= 0 || amountFils > 500_00) throw new AppError(400, "invalid_amount", "Credit between $0.01 and $500");
   await creditWallet(ctx, customerId, amountFils, "wallet_credit", { note: reason, actorId: admin.id });
   await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "customer.wallet_credit", entity: "customer", entityId: customerId, meta: { amountFils, reason } });
 }

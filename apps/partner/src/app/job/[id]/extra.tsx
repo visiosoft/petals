@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Button, Card, Chip, Divider, Empty, ErrorBanner, Field, PriceLine, Screen, SectionTitle, T, useAuth } from "@petals/mobile";
+import { VAT_RATE_BPS, percentOf } from "@petals/shared";
 import { useT } from "../../../lib/i18n";
 import { useJob } from "../../../hooks/useJob";
 import { captureAndUpload } from "../../../lib/device";
@@ -25,7 +26,7 @@ export default function ExtraCharge() {
   const items = job?.priceList ?? [];
   const item = items.find((i) => i.id === addonId);
   const amount = item ? item.priceFils * qty : 0;
-  const vat = Math.round(amount * 0.05);
+  const tax = percentOf(amount, VAT_RATE_BPS);
 
   const takePhoto = async () => {
     setFormError(null);
@@ -75,9 +76,9 @@ export default function ExtraCharge() {
             {item ? (
               <Card>
                 <PriceLine label={t("extra.standardPrice")} fils={amount} />
-                <PriceLine label={t("extra.vat")} fils={vat} />
+                {tax > 0 ? <PriceLine label={t("extra.tax")} fils={tax} /> : null}
                 <Divider />
-                <PriceLine label={t("extra.customerPays")} fils={amount + vat} strong />
+                <PriceLine label={t("extra.customerPays")} fils={amount + tax} strong />
                 <PriceLine label={t("extra.yourShare")} fils={item.partnerShareFils * qty} />
                 <T variant="caption" muted>{t("extra.fixedPrices")}</T>
               </Card>

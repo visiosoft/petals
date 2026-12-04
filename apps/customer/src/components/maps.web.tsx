@@ -5,7 +5,7 @@ import { useT } from "../lib/i18n";
 
 /** Web stand-in (maps need a phone): same exports as maps.tsx, shown as plain coordinates. */
 export type LatLng = { latitude: number; longitude: number };
-export const DUBAI: LatLng = { latitude: 25.0805, longitude: 55.1403 };
+export const DEFAULT_CENTER: LatLng = { latitude: 34.05, longitude: -118.35 };
 
 export function TrackingMap({ home, partner, height = 120 }: { home: LatLng; partner?: LatLng | null; height?: number }) {
   const theme = useTheme();

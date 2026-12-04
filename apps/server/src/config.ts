@@ -26,7 +26,7 @@ const envSchema = z.object({
 
   JWT_ACCESS_SECRET: z.string().min(32).optional(),
   OTP_PEPPER: z.string().min(32).optional(),
-  /** 32 random bytes, base64. Encrypts TOTP secrets (and, later, IBANs and gate codes). */
+  /** 32 random bytes, base64. Encrypts TOTP secrets (and bank numbers; later, gate codes). */
   DATA_ENCRYPTION_KEY: z.string().optional(),
 
   /** Comma-separated list of browser origins allowed to call the API. */

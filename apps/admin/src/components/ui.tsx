@@ -62,7 +62,7 @@ export function StatusBadge({ status }: { status: JobStatus }) {
   );
 }
 
-/** AED amount from fils. `signed` shows a leading + for positive values. */
+/** Dollar amount from cents. `signed` shows a leading + for positive values. */
 export function Money({ fils, signed, strong }: { fils: number | null | undefined; signed?: boolean; strong?: boolean }) {
   const fmt = useFmt();
   if (fils == null) return <span className="muted">—</span>;

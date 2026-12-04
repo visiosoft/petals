@@ -3,7 +3,7 @@ import { calculatePrice, type PriceBreakdown } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { addons, bookings, promotionRedemptions, promotions, services, timeRules, zones, type Addon, type Service } from "../../db/schema";
 import { AppError } from "../../lib/errors";
-import { dubaiParts, timeToMinutes } from "../../lib/time";
+import { localParts, timeToMinutes } from "../../lib/time";
 import { getSetting } from "../settings/settings.service";
 
 export async function getCatalog(ctx: AppContext) {
@@ -67,7 +67,7 @@ export interface Quote {
 
 function ruleApplies(rule: typeof timeRules.$inferSelect, startAt: Date, serviceId: string) {
   if (rule.serviceId && rule.serviceId !== serviceId) return false;
-  const p = dubaiParts(startAt);
+  const p = localParts(startAt);
   if (rule.days.length && !rule.days.includes(p.dow)) return false;
   if (rule.seasonFrom && p.date < rule.seasonFrom) return false;
   if (rule.seasonTo && p.date > rule.seasonTo) return false;
@@ -141,7 +141,7 @@ export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> 
   const name = service.nameEn;
   const lines: Quote["lines"] = [
     {
-      label: perUnit ? `${name} (${units} × ${(service.rateFils / 100).toFixed(0)})` : `Cleaning (${cleaners} × ${hours} hrs × AED ${(service.rateFils / 100).toFixed(0)})`,
+      label: perUnit ? `${name} (${units} × ${(service.rateFils / 100).toFixed(0)})` : `Cleaning (${cleaners} × ${hours} hrs × $${(service.rateFils / 100).toFixed(0)})`,
       amountFils: breakdown.cleaning,
       kind: "item",
     },

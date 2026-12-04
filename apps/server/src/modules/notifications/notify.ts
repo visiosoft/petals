@@ -2,20 +2,20 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import { notifications, pushTokens, users } from "../../db/schema";
 import { enqueue } from "../../lib/queue";
-import { formatAed } from "@petals/shared";
+import { formatUsd } from "@petals/shared";
 
-/** Dates are shown in Dubai time; `{ aed: fils }` is shown as money — both in the person's language. */
-export type Vars = Record<string, string | number | Date | { aed: number } | null | undefined>;
+/** Dates are shown in California time; `{ usd: cents }` is shown as money — both in the person's language. */
+export type Vars = Record<string, string | number | Date | { usd: number } | null | undefined>;
 
 export function formatWhen(d: Date, locale: "en" | "es" = "en"): string {
-  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", {
-    timeZone: "Asia/Dubai",
+  return new Intl.DateTimeFormat(locale === "es" ? "es-US" : "en-US", {
+    timeZone: "America/Los_Angeles",
     weekday: "short",
     day: "numeric",
     month: "short",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-    hour12: false,
+    hour12: true,
   }).format(d);
 }
 type Template = { en: [string, string]; es: [string, string] };
@@ -125,11 +125,11 @@ const TEMPLATES = {
   },
   document_expiring: {
     en: ["{document} expires in {days} days", "Upload the new one so you keep getting jobs."],
-    es: ["Tu {document} caduca en {days} días", "Sube el nuevo para seguir recibiendo trabajos."],
+    es: ["Tu {document} vence en {days} días", "Sube el documento nuevo para seguir recibiendo trabajos."],
   },
   document_expired: {
     en: ["{document} has expired", "Jobs are paused until you upload a valid one."],
-    es: ["Tu {document} ha caducado", "Los trabajos están en pausa hasta que subas uno válido."],
+    es: ["Tu {document} ha vencido", "Los trabajos están en pausa hasta que subas uno vigente."],
   },
   payout_sent: {
     en: ["Payout sent · {amount}", "Bank reference {reference}."],
@@ -153,7 +153,7 @@ function fill(text: string, vars: Vars, locale: "en" | "es") {
     .replace(/\{(\w+)\}/g, (_, k: string) => {
       const v = vars[k];
       if (v instanceof Date) return formatWhen(v, locale);
-      if (v && typeof v === "object") return formatAed(v.aed, locale);
+      if (v && typeof v === "object") return formatUsd(v.usd, locale);
       return v == null ? "" : String(v);
     })
     .replace(/\s+\./g, ".")

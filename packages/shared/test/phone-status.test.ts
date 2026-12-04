@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPhone, isUaeMobile, maskPhone, normalizePhone } from "../src/phone";
+import { formatPhone, isUsNumber, maskPhone, normalizePhone } from "../src/phone";
 import { canTransition, nextStatuses, JOB_STATUSES, STATUS_BADGE } from "../src/status";
 import { adminCan } from "../src/roles";
 import { t, pickLocale } from "@petals/i18n";
@@ -7,10 +7,10 @@ import { otpRequestSchema } from "../src/schemas/auth";
 
 describe("phone", () => {
   it.each([
-    ["050 123 4567", "+971501234567"],
-    ["501234567", "+971501234567"],
-    ["+971 50 123 4567", "+971501234567"],
-    ["00971501234567", "+971501234567"],
+    ["(310) 555-0123", "+13105550123"],
+    ["310.555.0123", "+13105550123"],
+    ["1 310 555 0123", "+13105550123"],
+    ["+1 (310) 555-0123", "+13105550123"],
     ["+44 7700 900123", "+447700900123"],
   ])("normalizes %s", (input, expected) => expect(normalizePhone(input)).toBe(expected));
 
@@ -19,18 +19,18 @@ describe("phone", () => {
     expect(normalizePhone("123")).toBeNull();
   });
 
-  it("knows UAE mobiles and formats / masks them", () => {
-    expect(isUaeMobile("+971501234567")).toBe(true);
-    expect(isUaeMobile("+97141234567")).toBe(false); // landline
-    expect(formatPhone("+971501234567")).toBe("+971 50 123 4567");
-    expect(maskPhone("+971501234567")).toBe("+97150•••4567");
+  it("knows US numbers and formats / masks them", () => {
+    expect(isUsNumber("+13105550123")).toBe(true);
+    expect(normalizePhone("050 123 4567")).toBeNull(); // not a US area code
+    expect(formatPhone("+13105550123")).toBe("+1 (310) 555-0123");
+    expect(maskPhone("+13105550123")).toBe("+1310•••0123");
   });
 
   it("schema normalizes phone", () => {
-    expect(otpRequestSchema.parse({ phone: "050 123 4567", role: "customer" })).toEqual({
-      phone: "+971501234567", role: "customer", locale: "en",
+    expect(otpRequestSchema.parse({ phone: "(310) 555-0123", role: "customer" })).toEqual({
+      phone: "+13105550123", role: "customer", locale: "en",
     });
-    expect(otpRequestSchema.safeParse({ phone: "0501234567", role: "customer", locale: "ar" }).success).toBe(false);
+    expect(otpRequestSchema.safeParse({ phone: "3105550123", role: "customer", locale: "ar" }).success).toBe(false);
     expect(otpRequestSchema.safeParse({ phone: "nope", role: "customer" }).success).toBe(false);
   });
 });
@@ -61,7 +61,7 @@ describe("i18n", () => {
   it("picks Spanish from device languages, English otherwise", () => {
     expect(pickLocale("es-MX")).toBe("es");
     expect(pickLocale("es")).toBe("es");
-    expect(pickLocale("ar-AE")).toBe("en");
+    expect(pickLocale("ar")).toBe("en");
     expect(pickLocale(null)).toBe("en");
   });
 

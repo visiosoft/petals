@@ -166,7 +166,7 @@ export function PartnerReviewPage() {
                 [tr("pt.col.zones"), p.profile.zoneIds.map((z) => zone(z)).join(", ") || null],
                 [tr("pt.f.transport"), p.profile.hasTransport ? tr("c.yes") : tr("c.no")],
                 [tr("pt.f.emergency"), p.profile.emergencyContact],
-                [tr("c.phone"), p.phone],
+                [tr("c.phone"), p.phone ? fmt.phone(p.phone) : null],
                 [tr("pt.f.bank"), p.bank ? `${p.bank.holderName} · ${p.bank.bankName ?? ""} •••• ${p.bank.last4}` : tr("pt.noBank")],
               ]}
             />

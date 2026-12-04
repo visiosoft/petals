@@ -8,7 +8,7 @@ import { Table, type Column } from "../components/Table";
 import { useNames } from "../components/pickers";
 import { Icon } from "../components/Icon";
 import { Badge, Card, ErrorText, Loading, Money, Notice, PageHeader } from "../components/ui";
-import { addDays, bpsToPct, dubaiIso, dubaiToday, filsToInput, pctToBps, toFils } from "../format";
+import { addDays, bpsToPct, filsToInput, kmToMilesInput, localIso, localToday, milesInputToKm, pctToBps, toFils, useFmt } from "../format";
 import { refreshCatalog, useAction, useApi, useCatalog, usePermission } from "../hooks";
 import { useLocale } from "../locale";
 import { useT, type StringKey, type Tr } from "../strings";
@@ -32,6 +32,7 @@ export function PricingPage() {
   const canEdit = can("pricing.edit");
   const { catalog, error } = useCatalog();
   const { name } = useNames();
+  const fmt = useFmt();
   const settings = useApi<SettingsMap>("/v1/admin/settings");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -123,7 +124,7 @@ export function PricingPage() {
               {settings.data ? (
                 <>
                   <p className="muted small">
-                    {tr("pr.slotsSummary", { step: settings.data.slots.stepMinutes, first: settings.data.slots.firstStart, last: settings.data.slots.lastStart })}
+                    {tr("pr.slotsSummary", { step: settings.data.slots.stepMinutes, first: fmt.clock(settings.data.slots.firstStart), last: fmt.clock(settings.data.slots.lastStart) })}
                   </p>
                   <SettingsForm
                     settingsKey="slots"
@@ -431,7 +432,7 @@ function AddonDialog({ service, addon, onClose }: { service: Service; addon: Add
         <Field label={tr("pr.extraMinutes")}>
           <TextInput inputMode="numeric" value={f.extraMinutes} onChange={(e) => set("extraMinutes", e.target.value)} />
         </Field>
-        <Field label={tr("pr.partnerShareAed")}>
+        <Field label={tr("pr.partnerShareAmount")}>
           <MoneyInput value={f.share} onChange={(v) => set("share", v)} />
         </Field>
         <Field label={tr("pr.sortOrder")}>
@@ -448,6 +449,7 @@ function AddonDialog({ service, addon, onClose }: { service: Service; addon: Add
 function RulesCard({ service, rules, canEdit }: { service: Service; rules: TimeRule[]; canEdit: boolean }) {
   const tr = useT();
   const fmt = useFmtPlain();
+  const { clock } = useFmt();
   const [editing, setEditing] = useState<TimeRule | "new" | null>(null);
   const [deleting, setDeleting] = useState<TimeRule | null>(null);
   const act = useAction();
@@ -461,7 +463,7 @@ function RulesCard({ service, rules, canEdit }: { service: Service; rules: TimeR
       wrap: true,
       render: (r) => (
         <span>
-          {r.days.length ? [...r.days].sort().map((d) => dayLabel(tr, d)).join(", ") : tr("pr.everyDay")} · {r.startTime}–{r.endTime}
+          {r.days.length ? [...r.days].sort().map((d) => dayLabel(tr, d)).join(", ") : tr("pr.everyDay")} · {clock(r.startTime)}–{clock(r.endTime)}
           {(r.seasonFrom || r.seasonTo) && (
             <span className="muted small">
               {" "}
@@ -528,7 +530,7 @@ function RulesCard({ service, rules, canEdit }: { service: Service; rules: TimeR
 function useFmtPlain() {
   const { locale } = useLocale();
   return (d: string | null) =>
-    d ? new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "…";
+    d ? new Intl.DateTimeFormat(locale === "es" ? "es-US" : "en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "…";
 }
 
 function RuleDialog({ service, rule, onClose }: { service: Service; rule: TimeRule | null; onClose: () => void }) {
@@ -617,7 +619,7 @@ function PreviewCard({ service }: { service: Service }) {
   const [supplies, setSupplies] = useState(false);
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [frequency, setFrequency] = useState<"once" | "weekly" | "biweekly" | "monthly">("once");
-  const [date, setDate] = useState(addDays(dubaiToday(), 1));
+  const [date, setDate] = useState(addDays(localToday(), 1));
   const [time, setTime] = useState("10:00");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -639,7 +641,7 @@ function PreviewCard({ service }: { service: Service }) {
           serviceId: service.id,
           ...(perUnit ? { units } : { cleaners, durationMin: Math.round(hours * 60), bringSupplies: supplies }),
           addonIds,
-          startAt: dubaiIso(date, time),
+          startAt: localIso(date, time),
           frequency,
         })
         .then((q) => {
@@ -714,10 +716,12 @@ function PreviewCard({ service }: { service: Service }) {
                 <span>{tr("pr.subtotal")}</span>
                 <Money fils={quote.subtotalFils} />
               </div>
-              <div className="line">
-                <span>{tr("pr.vat")}</span>
-                <Money fils={quote.vatFils} />
-              </div>
+              {quote.vatFils !== 0 && (
+                <div className="line">
+                  <span>{tr("pr.tax")}</span>
+                  <Money fils={quote.vatFils} />
+                </div>
+              )}
               <div className="line total">
                 <span>{tr("pr.customerPays")}</span>
                 <Money fils={quote.totalFils} />
@@ -739,7 +743,7 @@ function ZonesCard({ zones, canEdit }: { zones: Zone[]; canEdit: boolean }) {
     { key: "name", header: tr("c.zone"), render: (z) => <span className="strong">{name(z)}</span> },
     { key: "slug", header: tr("pr.slug"), render: (z) => <span className="mono">{z.slug}</span> },
     { key: "loc", header: `${tr("c.lat")}, ${tr("c.lng")}`, render: (z) => <span className="mono">{z.lat.toFixed(4)}, {z.lng.toFixed(4)}</span> },
-    { key: "radius", header: tr("pr.radius"), align: "right", render: (z) => z.radiusKm },
+    { key: "radius", header: tr("pr.radius"), align: "right", render: (z) => kmToMilesInput(z.radiusKm) },
     { key: "active", header: tr("c.status"), render: (z) => <Badge tone={z.active ? "ok" : "neutral"}>{z.active ? tr("pr.live") : tr("pr.hidden")}</Badge> },
     ...(canEdit ? [{ key: "edit", header: "", align: "right" as const, render: (z: Zone) => <button className="btn ghost xs" onClick={() => setEditing(z)}>{tr("c.edit")}</button> }] : []),
   ];
@@ -772,7 +776,7 @@ function ZoneDialog({ zone, onClose }: { zone: Zone | null; onClose: () => void 
     slug: zone?.slug ?? "",
     lat: zone ? String(zone.lat) : "",
     lng: zone ? String(zone.lng) : "",
-    radius: String(zone?.radiusKm ?? 3),
+    radius: zone ? kmToMilesInput(zone.radiusKm) : "3",
     active: zone?.active ?? true,
   });
   const set = (k: keyof typeof f, v: string | boolean) => setF((s) => ({ ...s, [k]: v }));
@@ -780,11 +784,11 @@ function ZoneDialog({ zone, onClose }: { zone: Zone | null; onClose: () => void 
   async function submit() {
     const lat = num(f.lat);
     const lng = num(f.lng);
-    const radiusKm = num(f.radius);
+    const radiusMi = num(f.radius);
     if (!f.nameEn.trim() || !f.nameEs.trim()) return act.setError(tr("pr.namesRequired"));
     if (!/^[a-z0-9-]+$/.test(f.slug)) return act.setError(tr("pr.slugHint"));
-    if (lat == null || lng == null || radiusKm == null || radiusKm <= 0) return act.setError(tr("pr.checkNumbers"));
-    const body = { slug: f.slug, nameEn: f.nameEn.trim(), nameEs: f.nameEs.trim(), lat, lng, radiusKm, active: f.active };
+    if (lat == null || lng == null || radiusMi == null || radiusMi <= 0) return act.setError(tr("pr.checkNumbers"));
+    const body = { slug: f.slug, nameEn: f.nameEn.trim(), nameEs: f.nameEs.trim(), lat, lng, radiusKm: milesInputToKm(f.radius, zone?.radiusKm), active: f.active };
     await act.run(
       () => (zone ? api.put(`/v1/admin/zones/${zone.id}`, body) : api.post("/v1/admin/zones", body)),
       async () => {

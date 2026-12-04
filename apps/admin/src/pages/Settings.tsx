@@ -52,10 +52,10 @@ export function SettingsPage() {
             onSaved={save("cancellation")}
             fields={[
               { name: "freeHoursBefore", label: tr("set.cancel.freeHours"), kind: "int" },
-              { name: "lateFeeFils", label: tr("set.cancel.lateFee"), kind: "aed" },
+              { name: "lateFeeFils", label: tr("set.cancel.lateFee"), kind: "money" },
               { name: "onTheWayPercentBps", label: tr("set.cancel.onTheWay"), kind: "pct" },
               { name: "partnerLateMinutes", label: tr("set.cancel.lateMinutes"), kind: "int" },
-              { name: "partnerLateCreditFils", label: tr("set.cancel.lateCredit"), kind: "aed" },
+              { name: "partnerLateCreditFils", label: tr("set.cancel.lateCredit"), kind: "money" },
             ]}
           />
         </Card>
@@ -72,7 +72,7 @@ export function SettingsPage() {
               fields={[
                 { name: "unpaidHoldMinutes", label: tr("set.booking.hold"), kind: "int", hint: tr("set.booking.holdHint") },
                 { name: "autoCloseHours", label: tr("set.booking.autoClose"), kind: "int" },
-                { name: "checkInRadiusM", label: tr("set.booking.radius"), kind: "int" },
+                { name: "checkInRadiusM", label: tr("set.booking.radius"), kind: "feet" },
                 { name: "minLeadHours", label: tr("set.booking.lead"), kind: "int" },
               ]}
             />
@@ -84,7 +84,7 @@ export function SettingsPage() {
               canEdit={isSuper}
               onSaved={save("partnerPay")}
               fields={[
-                { name: "lateDeductionFils", label: tr("set.pay.deduction"), kind: "aed" },
+                { name: "lateDeductionFils", label: tr("set.pay.deduction"), kind: "money" },
                 { name: "lateGraceMinutes", label: tr("set.pay.grace"), kind: "int" },
               ]}
             />
@@ -101,8 +101,8 @@ export function SettingsPage() {
             cols={3}
             onSaved={save("referral")}
             fields={[
-              { name: "friendDiscountFils", label: tr("set.ref.friend"), kind: "aed" },
-              { name: "referrerCreditFils", label: tr("set.ref.referrer"), kind: "aed" },
+              { name: "friendDiscountFils", label: tr("set.ref.friend"), kind: "money" },
+              { name: "referrerCreditFils", label: tr("set.ref.referrer"), kind: "money" },
               { name: "bonusAfter", label: tr("set.ref.bonus"), kind: "int" },
             ]}
           />
@@ -118,7 +118,7 @@ export function SettingsPage() {
             onSaved={save("company")}
             fields={[
               { name: "name", label: tr("set.co.name"), kind: "text" },
-              { name: "trn", label: tr("set.co.trn"), kind: "text" },
+              { name: "trn", label: tr("set.co.taxId"), kind: "text" },
               { name: "address", label: tr("set.co.address"), kind: "text" },
               { name: "supportPhone", label: tr("set.co.phone"), kind: "text" },
             ]}

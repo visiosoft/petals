@@ -1,6 +1,6 @@
 # Petals Cleaning
 
-Home and office cleaning marketplace for the UAE: a **Customer app** and a **Partner (cleaner) app** in React Native, an **Admin web** in React, and a **Node.js + Express API** on PostgreSQL. English and Spanish.
+Home and office cleaning marketplace for the US (Los Angeles and Orange County): a **Customer app** and a **Partner (cleaner) app** in React Native, an **Admin web** in React, and a **Node.js + Express API** on PostgreSQL. English and Spanish. Prices are in US dollars, times are California time, and no sales tax is charged.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design and build phases.
 
@@ -12,11 +12,11 @@ All five build phases are in place: server, admin web, customer app and partner 
 |---|---|
 | 0 · Foundation | Monorepo, shared packages, English + Spanish, phone + SMS-code sign-in, admin email + password + authenticator (2FA) |
 | 1 · Book it | Catalog and price list, live price quote (same formula everywhere), time-slot availability, addresses, booking flow, **pay in advance** by Stripe Checkout or wallet, unpaid bookings released after 15 min, admin **phone booking** with payment link / cash / invoice, admin **Mark as paid** |
-| 2 · Do it | Partner sign-up (7 steps, documents, IBAN check, training quiz) and approval queue, dispatch (ranked offers, 30 s timeout, broadcast, manual assign), job flow (start trip, check-in with GPS match, before/after photos, checklist, extra charges approved by the customer, complete), 24 h auto-close |
+| 2 · Do it | Partner sign-up (7 steps, documents, bank routing-number check, training quiz) and approval queue, dispatch (ranked offers, 30 s timeout, broadcast, manual assign), job flow (start trip, check-in with GPS match, before/after photos, checklist, extra charges approved by the customer, complete), 24 h auto-close |
 | 3 · Live | Live updates over WebSockets, partner live location shared only from Start trip to check-in, late alerts, live operations board, SOS |
-| 4 · Money & care | Cancellation fees, refunds (Ops ≤ AED 200, Support ≤ AED 500), wallet, promo codes, referrals, ratings and tips (100 % to the partner), issues and disputes with resolution choices, partner deductions, **manual payouts** recorded by Finance |
-| 5 · Grow | Subscriptions (weekly / every 2 weeks / monthly, charged 48 h before each visit), business accounts (sites, team roles, contracts, monthly VAT invoices), reports, broadcasts |
-| ⏳ | **Check Quo delivers to UAE numbers** (`pnpm sms:test`), add Stripe test keys, and have a Spanish speaker review the copy |
+| 4 · Money & care | Cancellation fees, refunds (Ops ≤ $100, Support ≤ $250), wallet, promo codes, referrals, ratings and tips (100 % to the partner), issues and disputes with resolution choices, partner deductions, **manual payouts** recorded by Finance |
+| 5 · Grow | Subscriptions (weekly / every 2 weeks / monthly, charged 48 h before each visit), business accounts (sites, team roles, contracts, monthly invoices), reports, broadcasts |
+| ⏳ | **Check Quo delivers to US numbers** (A2P 10DLC registration) (`pnpm sms:test`), add Stripe test keys, and have a Spanish speaker review the copy |
 
 ## Layout
 
@@ -67,19 +67,21 @@ Demo phone numbers (the sign-in code is printed in the API terminal):
 
 | Who | Phone |
 |---|---|
-| Customer · Mariam | +971 50 000 0101 |
-| Customer · Ahmed | +971 50 000 0102 |
-| Business owner · Khalid | +971 50 000 0103 |
-| Partner · Fatima (cleaner) | +971 50 000 0201 |
-| Partner · Grace (cleaner) | +971 50 000 0202 |
-| Partner · Joseph (AC technician) | +971 50 000 0203 |
+| Customer · Maria | +1 (310) 555-0101 |
+| Customer · James | +1 (310) 555-0102 |
+| Business owner · Daniel | +1 (310) 555-0103 |
+| Partner · Sofia (cleaner) | +1 (310) 555-0201 |
+| Partner · Grace (cleaner) | +1 (310) 555-0202 |
+| Partner · Joseph (AC technician) | +1 (310) 555-0203 |
 
 To start over, stop the API and delete `apps/server/.data/`.
+
+Only one process can use the embedded database at a time. A second API or script stops with a message saying so; stop the API before running database scripts such as `seed:admin`.
 
 ### 3. First admin
 
 ```powershell
-pnpm seed:admin --email you@company.ae --name "Your Name"
+pnpm seed:admin --email you@company.com --name "Your Name"
 ```
 
 This prints a temporary password once. On first sign-in, the admin web shows a QR code to scan with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).
@@ -127,15 +129,15 @@ Bookings are confirmed only when the webhook reports the payment — never by th
 
 ## Quo SMS
 
-1. In Quo: Settings → API → create a key. International messaging must be enabled on your Quo number, and API messaging needs prepaid credits.
+1. In Quo: Settings → API → create a key. US business texting needs A2P 10DLC registration on your Quo number, and API messaging needs prepaid credits.
 2. In `apps/server/.env`: `SMS_PROVIDER=quo`, `QUO_API_KEY=…`, `QUO_FROM=` your Quo number (`+1…`) or its id (`PN…`).
-3. **Test UAE delivery before relying on it:**
+3. **Test delivery before relying on it:**
 
    ```powershell
-   pnpm sms:test +971501234567
+   pnpm sms:test +13105550123
    ```
 
-   Try du and e& numbers. Check that it arrives, how long it takes, and what sender is shown. If delivery is poor, add another provider in `apps/server/src/sms/index.ts` (the `SmsProvider` interface) and switch `SMS_PROVIDER`.
+   Try numbers on several carriers. Check that it arrives, how long it takes, and what sender is shown. If delivery is poor, add another provider in `apps/server/src/sms/index.ts` (the `SmsProvider` interface) and switch `SMS_PROVIDER`.
 
 ## Checks
 

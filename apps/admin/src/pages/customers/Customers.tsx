@@ -10,11 +10,14 @@ import { useNames } from "../../components/pickers";
 import { Pagination, Table, type Column } from "../../components/Table";
 import { Avatar, Badge, Card, ErrorText, Loading, Money, PageHeader, Tabs } from "../../components/ui";
 import { qs, useAction, useApi } from "../../hooks";
-import { toFils, useFmt } from "../../format";
+import { localToday, toFils, useFmt } from "../../format";
 import { useT, type StringKey, type Tr } from "../../strings";
 import "../../styles/people.css";
 
 type Tab = "individuals" | "business";
+
+/** Same cap as the server (customer.service.ts). */
+const WALLET_CREDIT_MAX_FILS = 500_00;
 
 export function freqLabel(tr: Tr, f: string | null | undefined): string {
   return f === "weekly" || f === "biweekly" || f === "monthly" ? tr(`freq.${f}`) : "—";
@@ -82,7 +85,7 @@ function Individuals() {
         </div>
       ),
     },
-    { key: "phone", header: tr("c.phone"), render: (c) => c.phone ?? "—" },
+    { key: "phone", header: tr("c.phone"), render: (c) => fmt.phone(c.phone) },
     { key: "area", header: tr("c.area"), render: (c) => c.area ?? "—" },
     { key: "bookings", header: tr("cu.col.bookings"), align: "right", render: (c) => fmt.num(c.bookings) },
     { key: "spend", header: tr("cu.col.spend"), align: "right", render: (c) => <Money fils={c.lifetimeSpendFils} /> },
@@ -126,8 +129,8 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
   async function submit() {
     if (dialog === "credit") {
       const fils = toFils(amount);
-      if (!fils || fils <= 0 || fils > 1_000_00) {
-        act.setError(tr("cu.creditInvalid"));
+      if (!fils || fils <= 0 || fils > WALLET_CREDIT_MAX_FILS) {
+        act.setError(tr("cu.creditInvalid", { max: fmt.money(WALLET_CREDIT_MAX_FILS) }));
         return;
       }
       await act.run(() => api.post(`/v1/admin/customers/${id}/wallet-credit`, { amountFils: fils, reason: text.trim() }), async () => {
@@ -164,7 +167,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
         <button className="modal-x" onClick={onClose} aria-label={tr("c.close")}><Icon name="x" size={18} /></button>
       </div>
       <div className="small">
-        {c.phone ?? "—"}
+        {fmt.phone(c.phone)}
         {c.email && ` · ${c.email}`}
       </div>
 
@@ -252,7 +255,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
                     {freqLabel(tr, s.frequency)} · {service(s.serviceId)}
                   </div>
                   <div className="hint">
-                    {tr(`day.${s.dayOfWeek}` as StringKey)} {s.startTime} · {tr("c.cleanersHours", { cleaners: s.cleaners, hours: s.durationMin / 60 })}
+                    {tr(`day.${s.dayOfWeek}` as StringKey)} {fmt.clock(s.startTime)} · {tr("c.cleanersHours", { cleaners: s.cleaners, hours: s.durationMin / 60 })}
                   </div>
                 </div>
                 <Badge tone={s.status === "active" ? "ok" : s.status === "paused" ? "warn" : "neutral"}>{tr(`cu.sub.${s.status}`)}</Badge>
@@ -307,7 +310,7 @@ function CustomerPanel({ id, onClose }: { id: string; onClose: () => void }) {
         submitDisabled={text.trim().length < (dialog === "credit" ? 3 : 1)}
       >
         {dialog === "credit" && (
-          <Field label={tr("c.amountAed")} hint={tr("cu.creditHint")}>
+          <Field label={tr("c.amountUsd")} hint={tr("cu.creditHint", { max: fmt.money(WALLET_CREDIT_MAX_FILS) })}>
             <MoneyInput value={amount} onChange={setAmount} required />
           </Field>
         )}
@@ -348,7 +351,7 @@ function Businesses({ list, loading, error, reload }: { list: BusinessListRow[] 
       header: tr("biz.col.unpaid"),
       render: (b) =>
         b.unpaidFils > 0 ? (
-          <span className={b.oldestDue && b.oldestDue < new Date().toISOString().slice(0, 10) ? "text-bad" : undefined}>
+          <span className={b.oldestDue && b.oldestDue < localToday() ? "text-bad" : undefined}>
             <Money fils={b.unpaidFils} />
             {b.oldestDue && ` · ${tr("biz.due", { date: fmt.plainDate(b.oldestDue) })}`}
           </span>
@@ -408,7 +411,7 @@ function Businesses({ list, loading, error, reload }: { list: BusinessListRow[] 
           <Field label={tr("biz.f.name")} className="span-all">
             <TextInput value={form.name} onChange={(e) => set("name")(e.target.value)} required />
           </Field>
-          <Field label={tr("biz.f.trn")}>
+          <Field label={tr("biz.f.taxId")}>
             <TextInput value={form.trn} onChange={(e) => set("trn")(e.target.value)} />
           </Field>
           <Field label={tr("biz.f.billingEmail")}>
@@ -421,7 +424,7 @@ function Businesses({ list, loading, error, reload }: { list: BusinessListRow[] 
             <TextInput type="number" min={0} max={120} value={form.terms} onChange={(e) => set("terms")(e.target.value)} />
           </Field>
           <Field label={tr("biz.f.ownerPhone")}>
-            <TextInput type="tel" value={form.ownerPhone} placeholder="+971 50 123 4567" onChange={(e) => set("ownerPhone")(e.target.value)} required />
+            <TextInput type="tel" value={form.ownerPhone} placeholder="(310) 555-0123" onChange={(e) => set("ownerPhone")(e.target.value)} required />
           </Field>
           <Field label={tr("biz.f.ownerName")}>
             <TextInput value={form.ownerName} onChange={(e) => set("ownerName")(e.target.value)} required />

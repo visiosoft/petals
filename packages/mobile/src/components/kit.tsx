@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { STATUS_BADGE, formatAed, type JobStatus } from "@petals/shared";
+import { STATUS_BADGE, formatUsd, type JobStatus } from "@petals/shared";
 import { t as shared } from "@petals/i18n";
 import { useLocale } from "../locale";
 import { radius, textStyle } from "../theme";
@@ -137,10 +137,10 @@ export function Loading() {
   );
 }
 
-/** "AED 174.30" in the current language. */
+/** "$174.30" in the current language. */
 export function Money({ fils, variant = "bodyM", bold, style }: { fils: number; variant?: Parameters<typeof T>[0]["variant"]; bold?: boolean; style?: Parameters<typeof T>[0]["style"] }) {
   const { locale } = useLocale();
-  return <T variant={variant} style={[bold ? { fontWeight: "700" } : null, style]}>{formatAed(fils, locale)}</T>;
+  return <T variant={variant} style={[bold ? { fontWeight: "700" } : null, style]}>{formatUsd(fils, locale)}</T>;
 }
 
 /** One line of a price breakdown. */

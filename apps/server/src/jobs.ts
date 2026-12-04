@@ -1,6 +1,6 @@
 import type { AppContext } from "./context";
 import { enqueue, registerJob } from "./lib/queue";
-import { addDays, dubaiParts, fromDubai } from "./lib/time";
+import { addDays, localParts, fromLocal } from "./lib/time";
 import { autoCloseJob, holdExpireJob, lateCheckJob } from "./modules/bookings/booking.service";
 import { runDispatch, expireOfferJob } from "./modules/dispatch/dispatch.service";
 import { sendPushJob } from "./modules/notifications/notify";
@@ -27,11 +27,11 @@ export function registerAllJobs() {
 }
 
 /**
- * Once a day at 03:00 Dubai: create upcoming subscription and contract visits,
+ * Once a day at 03:00 California: create upcoming subscription and contract visits,
  * send document reminders, and on the 1st invoice last month's business visits.
  */
 async function dailyJob(ctx: AppContext) {
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   await generateVisits(ctx);
   await generateContractVisits(ctx);
   await documentExpiryJob(ctx);
@@ -43,6 +43,6 @@ async function dailyJob(ctx: AppContext) {
 }
 
 export async function scheduleDaily(ctx: AppContext) {
-  const tomorrow = addDays(dubaiParts(ctx.now()).date, 1);
-  await enqueue(ctx, "daily", {}, { runAt: fromDubai(tomorrow, "03:00"), dedupeKey: `daily:${tomorrow}` });
+  const tomorrow = addDays(localParts(ctx.now()).date, 1);
+  await enqueue(ctx, "daily", {}, { runAt: fromLocal(tomorrow, "03:00"), dedupeKey: `daily:${tomorrow}` });
 }

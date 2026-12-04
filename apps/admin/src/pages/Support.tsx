@@ -7,7 +7,7 @@ import { useAction, useApi, usePermission } from "../hooks";
 import { useLocale } from "../locale";
 import { useRealtime } from "../realtime";
 import { useT, type StringKey, type Tr } from "../strings";
-import { toFils, useFmt } from "../format";
+import { metersToFeet, toFils, useFmt } from "../format";
 import type { IssueDetail, IssueListRow, IssueStatus, ResolutionOption } from "../api/types";
 import { Badge, Card, Empty, ErrorText, KV, Loading, Money, Notice, PageHeader, StatusBadge, Tabs, type Tone } from "../components/ui";
 import { Modal } from "../components/Modal";
@@ -188,7 +188,7 @@ function IssueView({ id, refreshKey, onChanged, onBack }: { id: string; refreshK
         <KV
           items={[
             [tr("sup.type"), typeLabel(tr, d.type)],
-            [tr("c.customer"), d.customer ? <Link to={`/customers?id=${d.customer.id}`}>{d.customer.name ?? d.customer.phone ?? "—"}</Link> : "—"],
+            [tr("c.customer"), d.customer ? <Link to={`/customers?id=${d.customer.id}`}>{d.customer.name ?? fmt.phone(d.customer.phone)}</Link> : "—"],
             [tr("c.partner"), d.partner ? <Link to={`/partners/${d.partner.id}`}>{d.partner.name ?? "—"}</Link> : "—"],
             [tr("sup.opened"), fmt.dateTime(d.createdAt)],
             ...(d.resolvedAt ? ([[tr("sup.resolvedAt"), fmt.dateTime(d.resolvedAt)]] as [string, string][]) : []),
@@ -335,7 +335,7 @@ function Evidence({ d }: { d: IssueDetail }) {
               <span className="muted">{p.checkedInAt ? fmt.time(p.checkedInAt) : "—"}</span>
               <span>
                 {p.checkedInAt
-                  ? tr("sup.checkedIn", { name: p.name ?? "", m: p.checkInDistanceM ?? "?" })
+                  ? tr("sup.checkedIn", { name: p.name ?? "", ft: p.checkInDistanceM != null ? metersToFeet(p.checkInDistanceM) : "?" })
                   : tr("sup.notCheckedIn", { name: p.name ?? "" })}
               </span>
               <span className={p.checkedInAt && !p.checkInFlagged ? "ok-mark" : "bad-mark"}><Icon name={p.checkedInAt && !p.checkInFlagged ? "check" : "alert-circle"} size={16} strokeWidth={2.25} /></span>
@@ -508,7 +508,7 @@ function OfferDialog({ d, limit, refundable, onClose, onDone }: { d: IssueDetail
               options={(["reclean", "refund", "credit"] as const).map((k) => ({ value: k, label: tr(`sup.kind.${k}`) }))}
             />
           </Field>
-          <Field label={tr("c.amountAed")}>
+          <Field label={tr("c.amountUsd")}>
             <MoneyInput value={o.kind === "reclean" ? "0" : o.amount} onChange={(v) => set(i, { amount: v })} disabled={o.kind === "reclean"} />
           </Field>
           <Field label={tr("sup.optionLabel")}>

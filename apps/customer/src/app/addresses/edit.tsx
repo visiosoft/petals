@@ -4,11 +4,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import type { LatLng } from "../../components/maps";
 import { Chip, ErrorBanner, Field, Hero, Icon, T, useAuth, useTheme } from "@petals/mobile";
-import { DUBAI, PinPicker } from "../../components/maps";
+import { DEFAULT_CENTER, PinPicker } from "../../components/maps";
 import { Btn, Card, ChipRow, LoadingBlock, Page, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Address, PropertyType } from "../../lib/types";
+import { SQFT_PER_M2 } from "../../lib/units";
 
 const LABELS = ["Home", "Work", "Other"] as const;
 const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehouse", "other"];
@@ -25,7 +26,7 @@ export default function EditAddress() {
   const { t } = tr;
   const existing = useQuery<Address[]>(id ? "/v1/me/addresses" : null);
   const [stage, setStage] = useState<"ask" | "form" | null>(id ? "form" : null);
-  const [coord, setCoord] = useState<LatLng>(DUBAI);
+  const [coord, setCoord] = useState<LatLng>(DEFAULT_CENTER);
   const [locating, setLocating] = useState(false);
   const [label, setLabel] = useState<string>("Home");
   const [line1, setLine1] = useState("");
@@ -35,7 +36,7 @@ export default function EditAddress() {
   const [bedrooms, setBedrooms] = useState(2);
   const [isDefault, setIsDefault] = useState(false);
   const [siteName, setSiteName] = useState("");
-  const [areaM2, setAreaM2] = useState("");
+  const [areaSqft, setAreaSqft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,8 +71,9 @@ export default function EditAddress() {
     try {
       const [g] = await Location.reverseGeocodeAsync(c);
       if (!g) return;
-      if (!line1) setLine1([g.name, g.street].filter((x, i, arr) => x && arr.indexOf(x) === i).join(", "));
-      if (!area) setArea(g.district ?? g.subregion ?? "");
+      // US order: house number then street ("2450 Main St").
+      if (!line1) setLine1([g.streetNumber, g.street].filter(Boolean).join(" ") || (g.name ?? ""));
+      if (!area) setArea(g.district ?? g.city ?? "");
     } catch {
       /* geocoding isn't available everywhere; the person types it */
     }
@@ -109,7 +111,7 @@ export default function EditAddress() {
     };
     try {
       if (businessId) {
-        await api.post(`/v1/business/${businessId}/sites`, { name: siteName.trim(), address, ...(areaM2 ? { areaM2: Number(areaM2) } : {}) });
+        await api.post(`/v1/business/${businessId}/sites`, { name: siteName.trim(), address, ...(Number(areaSqft) > 0 ? { areaM2: Math.max(1, Math.round(Number(areaSqft) / SQFT_PER_M2)) } : {}) });
         router.back();
         return;
       }
@@ -179,7 +181,7 @@ export default function EditAddress() {
       {businessId ? (
         <>
           <Field label={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
-          <Field label={t("biz.areaM2")} value={areaM2} onChangeText={(v) => setAreaM2(v.replace(/\D/g, ""))} keyboardType="number-pad" />
+          <Field label={t("biz.areaSqft")} value={areaSqft} onChangeText={(v) => setAreaSqft(v.replace(/\D/g, ""))} keyboardType="number-pad" />
         </>
       ) : (
         <Section title={t("address.label")}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { formatAed } from "@petals/shared";
+import { formatUsd } from "@petals/shared";
 import { api } from "../../auth";
 import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Service } from "../../api/types";
 import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
@@ -8,7 +8,7 @@ import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextArea, 
 import { PinPicker } from "../../components/MapView";
 import { useNames } from "../../components/pickers";
 import { useAction, usePermission } from "../../hooks";
-import { addDays, dubaiIso, dubaiToday, toFils, useFmt } from "../../format";
+import { addDays, localIso, localToday, toFils, useFmt } from "../../format";
 import { useLocale } from "../../locale";
 import { useT, type StringKey } from "../../strings";
 
@@ -109,7 +109,7 @@ export function PhoneBookingPage() {
   const addons = (service?.addons ?? []).filter((a) => a.active && !a.onSiteOnly);
 
   // ── When and where ──
-  const [date, setDate] = useState(addDays(dubaiToday(), 1));
+  const [date, setDate] = useState(addDays(localToday(), 1));
   const [time, setTime] = useState("10:00");
   const [addressId, setAddressId] = useState<string>("new");
   const [addr, setAddr] = useState<{ label: string; line1: string; area: string; lat: number | null; lng: number | null; accessNotes: string }>({ label: "Home", line1: "", area: "", lat: null, lng: null, accessNotes: "" });
@@ -159,7 +159,7 @@ export function PhoneBookingPage() {
             units: perUnit ? units : undefined,
             bringSupplies: perUnit ? false : supplies,
             addonIds,
-            startAt: dubaiIso(date, time),
+            startAt: localIso(date, time),
             promoCode: promo.trim() || undefined,
             manualDiscountFils: discountFils > 0 ? discountFils : undefined,
             customerId: lookup?.id,
@@ -212,7 +212,7 @@ export function PhoneBookingPage() {
               ? { label: addr.label.trim() || undefined, line1: addr.line1.trim(), area: addr.area.trim(), lat: addr.lat, lng: addr.lng, accessNotes: addr.accessNotes.trim() || null, propertyType: propertyType || null, bedrooms: bedrooms ? Number(bedrooms) : null }
               : undefined,
           serviceId: service.id,
-          startAt: dubaiIso(date, time),
+          startAt: localIso(date, time),
           cleaners: perUnit ? undefined : cleaners,
           durationMin,
           units: perUnit ? units : undefined,
@@ -251,7 +251,7 @@ export function PhoneBookingPage() {
                   <TextInput
                     type="tel"
                     value={phone}
-                    placeholder="+971 50 123 4567"
+                    placeholder="(310) 555-0123"
                     onChange={(e) => {
                       setPhone(e.target.value);
                       setLookup(undefined);
@@ -312,12 +312,12 @@ export function PhoneBookingPage() {
                         <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
                       </Field>
                       {perUnit ? (
-                        <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatAed(service.rateFils, locale) })}>
+                        <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatUsd(service.rateFils, locale) })}>
                           <input type="number" className="input" min={1} max={50} value={units} onChange={(e) => setUnits(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
                         </Field>
                       ) : (
                         <>
-                          <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatAed(service.rateFils, locale) })}>
+                          <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatUsd(service.rateFils, locale) })}>
                             <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: service.maxCleaners }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
                           </Field>
                           <Field label={tr("pb.hours")}>
@@ -327,12 +327,12 @@ export function PhoneBookingPage() {
                       )}
                     </FormGrid>
                     {!perUnit && service.suppliesPerHourFils > 0 && (
-                      <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatAed(service.suppliesPerHourFils, locale) })} />
+                      <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatUsd(service.suppliesPerHourFils, locale) })} />
                     )}
                     {addons.length > 0 && (
                       <div className="stack gap8">
                         <span className="label">{tr("bk.addons")}</span>
-                        <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${(a.priceFils / 100).toFixed(0)}` }))} value={addonIds} onChange={setAddonIds} />
+                        <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={addonIds} onChange={setAddonIds} />
                       </div>
                     )}
                   </>
@@ -344,9 +344,9 @@ export function PhoneBookingPage() {
           <Step n={3} title={tr("pb.whenWhere")}>
             <FormGrid cols={2}>
               <Field label={tr("c.date")}>
-                <input type="date" className="input" value={date} min={dubaiToday()} onChange={(e) => setDate(e.target.value)} />
+                <input type="date" className="input" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
               </Field>
-              <Field label={tr("bk.startTime")} hint={tr("bk.dubaiTime")}>
+              <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
                 <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
               </Field>
             </FormGrid>
@@ -354,7 +354,7 @@ export function PhoneBookingPage() {
               <div className="stack gap8">
                 <span className="label">{tr("pb.slots")}</span>
                 <Chips
-                  options={slots.map((s) => ({ value: s.time, label: `${s.time} · ${tr("pb.free", { n: s.free })}${s.hint ? ` · ${s.hint}` : ""}` }))}
+                  options={slots.map((s) => ({ value: s.time, label: `${fmt.clock(s.time)} · ${tr("pb.free", { n: s.free })}${s.hint ? ` · ${s.hint}` : ""}` }))}
                   value={[time]}
                   onChange={(v) => v[0] && setTime(v[0])}
                 />
@@ -450,10 +450,12 @@ export function PhoneBookingPage() {
                   <span>{tr("bk.subtotal")}</span>
                   <span className="money">{fmt.money(quote.subtotalFils)}</span>
                 </div>
-                <div className="line">
-                  <span>{tr("bk.vat")}</span>
-                  <span className="money">{fmt.money(quote.vatFils)}</span>
-                </div>
+                {quote.vatFils !== 0 && (
+                  <div className="line">
+                    <span>{tr("bk.tax")}</span>
+                    <span className="money">{fmt.money(quote.vatFils)}</span>
+                  </div>
+                )}
                 <div className="line total">
                   <span>{tr("c.total")}</span>
                   <span className="money">{fmt.money(quote.totalFils)}</span>

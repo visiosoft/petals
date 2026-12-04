@@ -7,9 +7,8 @@ import { Checkbox, Field, FormGrid, TextInput } from "../components/Field";
 import { Table, type Column } from "../components/Table";
 import { useNames } from "../components/pickers";
 import { Badge, Card, Empty, ErrorText, Loading, Notice, PageHeader, StatusBadge } from "../components/ui";
-import { addDays, dubaiToday, useFmt } from "../format";
+import { addDays, kmToMilesInput, localToday, milesInputToKm, useFmt } from "../format";
 import { qs, useAction, useApi, usePermission } from "../hooks";
-import { useLocale } from "../locale";
 import { useRealtime } from "../realtime";
 import { useT, type StringKey } from "../strings";
 
@@ -28,14 +27,18 @@ function RulesCard() {
   const canEdit = role === "ops" || role === "super_admin";
   const { data, error, loading, reload } = useApi<SettingsMap>("/v1/admin/settings");
   const [rules, setRules] = useState<Rules | null>(null);
+  // Edited in miles; the setting is stored in km.
+  const [maxMiles, setMaxMiles] = useState("");
   const [saved, setSaved] = useState(false);
   const act = useAction();
 
   useEffect(() => {
-    if (data) setRules(data.dispatch);
+    if (!data) return;
+    setRules(data.dispatch);
+    setMaxMiles(kmToMilesInput(data.dispatch.maxKm));
   }, [data]);
 
-  const num = (k: Exclude<keyof Rules, "weights" | "autoAssign">) => (
+  const num = (k: Exclude<keyof Rules, "weights" | "autoAssign" | "maxKm">) => (
     <TextInput
       inputMode="numeric"
       disabled={!canEdit}
@@ -49,8 +52,9 @@ function RulesCard() {
 
   async function save() {
     if (!rules) return;
-    await act.run(() => api.put<Rules>("/v1/admin/settings/dispatch", rules), (r) => {
+    await act.run(() => api.put<Rules>("/v1/admin/settings/dispatch", { ...rules, maxKm: milesInputToKm(maxMiles, rules.maxKm) }), (r) => {
       setRules(r);
+      setMaxMiles(kmToMilesInput(r.maxKm));
       setSaved(true);
     });
   }
@@ -82,7 +86,17 @@ function RulesCard() {
           />
           <FormGrid cols={2}>
             <Field label={tr("disp.offerTimeout")}>{num("offerTimeoutSeconds")}</Field>
-            <Field label={tr("disp.maxKm")}>{num("maxKm")}</Field>
+            <Field label={tr("disp.maxDistance")}>
+              <TextInput
+                inputMode="decimal"
+                disabled={!canEdit}
+                value={maxMiles}
+                onChange={(e) => {
+                  setSaved(false);
+                  setMaxMiles(e.target.value.replace(/[^\d.]/g, ""));
+                }}
+              />
+            </Field>
             <Field label={tr("disp.assignHours")}>{num("assignHoursBefore")}</Field>
             <Field label={tr("disp.maxOffers")}>{num("maxOffers")}</Field>
           </FormGrid>
@@ -132,7 +146,6 @@ function Suggestions({ bookingId, onChanged }: { bookingId: string; onChanged: (
   const tr = useT();
   const fmt = useFmt();
   const names = useNames();
-  const { locale } = useLocale();
   const { can } = usePermission();
   const canAssign = can("dispatch.assign");
   const booking = useApi<BookingDetail>(`/v1/admin/bookings/${bookingId}`);
@@ -181,7 +194,7 @@ function Suggestions({ bookingId, onChanged }: { bookingId: string; onChanged: (
       ),
     },
     { key: "score", header: tr("disp.score"), align: "right", render: (c) => <b>{c.score}</b> },
-    { key: "dist", header: tr("disp.distance"), render: (c) => tr("disp.kmEta", { km: c.distanceKm.toLocaleString(locale === "es" ? "es-ES" : "en-GB"), min: c.etaMin }) },
+    { key: "dist", header: tr("disp.distance"), render: (c) => tr("disp.miEta", { mi: fmt.miles(c.distanceKm), min: c.etaMin }) },
     { key: "rating", header: tr("disp.rating"), render: (c) => (c.rating != null ? <span className="row gap4">{c.rating}<Icon name="star" size={13} /></span> : tr("disp.noRating")) },
     { key: "day", header: tr("disp.jobsThatDay"), align: "right", render: (c) => c.jobsThatDay },
     { key: "skills", header: tr("disp.skills"), wrap: true, render: (c) => <span className="small">{c.skills.map((s) => names.catalog?.services.find((x) => x.slug === s)).map((s, i) => (s ? names.name(s) : c.skills[i])).join(", ")}</span> },
@@ -254,7 +267,7 @@ export function DispatchPage() {
   const tr = useT();
   const fmt = useFmt();
   const names = useNames();
-  const today = dubaiToday();
+  const today = localToday();
   const { data, error, loading, reload } = useApi<BookingList>(`/v1/admin/bookings${qs({ status: "confirmed,rescheduled", from: today, to: addDays(today, 1), pageSize: 100 })}`);
   const [selected, setSelected] = useState<string | null>(null);
   useRealtime({ "booking.updated": () => void reload() });

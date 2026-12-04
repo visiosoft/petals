@@ -1,4 +1,4 @@
-/** Response shapes of the customer endpoints (read from apps/server/src/modules/*). Amounts are integer fils. */
+/** Response shapes of the customer endpoints (read from apps/server/src/modules/*). Amounts are integer cents (fields are named *Fils). */
 import type { JobStatus } from "@petals/shared";
 
 export type { JobStatus };

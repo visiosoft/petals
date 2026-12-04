@@ -41,6 +41,6 @@ export async function entries(ctx: AppContext, account: LedgerAccount, ownerId: 
 /** Adds wallet credit for a customer and tells them. */
 export async function creditWallet(ctx: AppContext, customerId: string, amountFils: number, kind: string, opts: { note?: string; bookingId?: string; actorId?: string; silent?: boolean } = {}) {
   const row = await post(ctx, { account: "customer_wallet", ownerId: customerId, amountFils, kind, note: opts.note, bookingId: opts.bookingId, createdById: opts.actorId });
-  if (!opts.silent) await notify(ctx, customerId, "wallet_credit", { amount: { aed: amountFils }, note: opts.note ?? "" });
+  if (!opts.silent) await notify(ctx, customerId, "wallet_credit", { amount: { usd: amountFils }, note: opts.note ?? "" });
   return row;
 }

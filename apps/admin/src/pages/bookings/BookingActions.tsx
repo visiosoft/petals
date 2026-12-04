@@ -10,7 +10,7 @@ import { FileUpload } from "../../components/FileUpload";
 import { Badge, ErrorText, Money, Notice } from "../../components/ui";
 import { Table, type Column } from "../../components/Table";
 import { useAction, useApi, usePermission } from "../../hooks";
-import { dubaiIso, dubaiParts, filsToInput, toFils, useFmt } from "../../format";
+import { localIso, localParts, filsToInput, toFils, useFmt } from "../../format";
 import { useLocale } from "../../locale";
 import { useT } from "../../strings";
 
@@ -26,6 +26,7 @@ interface Props {
 /** Ranked partners for a booking with an Assign button per row. */
 function CandidateTable({ bookingId, onPick, busy, pickLabel }: { bookingId: string; onPick: (c: Candidate) => void; busy: boolean; pickLabel: string }) {
   const tr = useT();
+  const fmt = useFmt();
   const { data, loading, error, reload } = useApi<Candidate[]>(`/v1/admin/bookings/${bookingId}/candidates`);
   const cols: Column<Candidate>[] = [
     { key: "rank", header: "#", render: (_c, i) => i + 1, width: 32 },
@@ -44,7 +45,7 @@ function CandidateTable({ bookingId, onPick, busy, pickLabel }: { bookingId: str
       ),
     },
     { key: "score", header: tr("bk.cand.score"), render: (c) => <b>{c.score}</b> },
-    { key: "dist", header: tr("bk.cand.distance"), render: (c) => tr("bk.cand.km", { km: c.distanceKm, min: c.etaMin }) },
+    { key: "dist", header: tr("bk.cand.distance"), render: (c) => tr("bk.cand.mi", { mi: fmt.miles(c.distanceKm), min: c.etaMin }) },
     { key: "rating", header: tr("bk.cand.rating"), render: (c) => (c.rating != null ? <span className="row gap4">{c.rating}<Icon name="star" size={13} /></span> : "—") },
     { key: "day", header: tr("bk.cand.jobsThatDay"), render: (c) => c.jobsThatDay, align: "center" },
     {
@@ -204,7 +205,7 @@ function RescheduleDialog({ booking, onClose, onDone }: Props) {
   const tr = useT();
   const fmt = useFmt();
   const act = useAction();
-  const start = dubaiParts(booking.startAt);
+  const start = localParts(booking.startAt);
   const [date, setDate] = useState(start.date);
   const [time, setTime] = useState(start.time);
   return (
@@ -216,14 +217,14 @@ function RescheduleDialog({ booking, onClose, onDone }: Props) {
       busy={act.busy}
       submitLabel={tr("bk.reschedule.do")}
       submitDisabled={!date || !time}
-      onSubmit={() => act.run(() => api.post<BookingDetail>(`/v1/admin/bookings/${booking.id}/reschedule`, { startAt: dubaiIso(date, time) }), (b) => onDone(b))}
+      onSubmit={() => act.run(() => api.post<BookingDetail>(`/v1/admin/bookings/${booking.id}/reschedule`, { startAt: localIso(date, time) }), (b) => onDone(b))}
     >
       <p className="muted">{tr("bk.reschedule.current", { when: fmt.dateTime(booking.startAt, { year: true }) })}</p>
       <FormGrid cols={2}>
         <Field label={tr("c.date")}>
           <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
         </Field>
-        <Field label={tr("bk.startTime")} hint={tr("bk.dubaiTime")}>
+        <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
           <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} required />
         </Field>
       </FormGrid>
@@ -328,7 +329,7 @@ function RefundDialog({ booking, onClose, onDone }: Props) {
           <span>{limit == null ? tr("bk.refund.noLimit") : fmt.money(limit)}</span>
         </div>
       </div>
-      <Field label={tr("c.amountAed")} hint={tooMuch ? tr("bk.refund.overMax", { max: fmt.money(max) }) : undefined}>
+      <Field label={tr("c.amountUsd")} hint={tooMuch ? tr("bk.refund.overMax", { max: fmt.money(max) }) : undefined}>
         <MoneyInput value={amount} onChange={setAmount} required />
       </Field>
       <div className="stack gap4">
@@ -399,7 +400,7 @@ function MarkPaidDialog({ booking, onClose, onDone }: Props) {
             options={(["cash", "bank_transfer", "invoice"] as const).map((m) => ({ value: m, label: tr(`pay.${m}`) }))}
           />
         </Field>
-        <Field label={tr("c.amountAed")}>
+        <Field label={tr("c.amountUsd")}>
           <MoneyInput value={amount} onChange={setAmount} required />
         </Field>
         <Field label={tr("c.reference")} hint={method === "bank_transfer" ? tr("bk.markPaid.refRequired") : tr("c.optional")}>
@@ -424,6 +425,7 @@ function MarkPaidDialog({ booking, onClose, onDone }: Props) {
 
 function PaymentLinkDialog({ booking, onClose, onDone }: Props) {
   const tr = useT();
+  const fmt = useFmt();
   const act = useAction();
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -438,7 +440,7 @@ function PaymentLinkDialog({ booking, onClose, onDone }: Props) {
       onSubmit={url ? undefined : () => act.run(() => api.post<{ checkoutUrl: string }>(`/v1/admin/bookings/${booking.id}/payment-link`), (r) => setUrl(r.checkoutUrl))}
       footer={url ? <button className="btn primary" onClick={() => onDone()}>{tr("c.close")}</button> : undefined}
     >
-      {!url && <p>{tr("bk.link.body", { phone: booking.customer?.phone ?? "—" })}</p>}
+      {!url && <p>{tr("bk.link.body", { phone: fmt.phone(booking.customer?.phone) })}</p>}
       {url && (
         <>
           <Notice tone="ok">{tr("bk.link.sent")}</Notice>

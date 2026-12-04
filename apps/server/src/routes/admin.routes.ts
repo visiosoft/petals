@@ -5,7 +5,7 @@ import { ADMIN_ROLES, JOB_STATUSES, REFUND_LIMIT_FILS, normalizePhone, type Admi
 import type { AppContext } from "../context";
 import { bookings, invoices, users } from "../db/schema";
 import { AppError } from "../lib/errors";
-import { fromDubai } from "../lib/time";
+import { addDays, fromLocal } from "../lib/time";
 import { requireAuth, requirePermission } from "../modules/auth/middleware";
 import { bookingDetail, cancelBooking, createBooking, findOrCreateCustomer, rescheduleBooking, retryPayment } from "../modules/bookings/booking.service";
 import { getBooking, logEvent, transition } from "../modules/bookings/booking.state";
@@ -21,7 +21,7 @@ import {
   adminPartnerDetail,
   adminPartnerList,
   closeSos,
-  revealIban,
+  revealBankAccount,
   reviewApplication,
   setSuspended,
 } from "../modules/partners/partner.service";
@@ -79,13 +79,13 @@ export function adminRoutes(ctx: AppContext): Router {
   });
   const parseList = (req: Request) => {
     const q = listQuery.parse(req.query);
-    return { ...q, from: q.from ? fromDubai(q.from) : undefined, to: q.to ? fromDubai(q.to, "23:59") : undefined };
+    return { ...q, from: q.from ? fromLocal(q.from) : undefined, to: q.to ? fromLocal(addDays(q.to, 1)) : undefined };
   };
   r.get("/v1/admin/bookings", async (req, res) => res.json(await adminBookingList(ctx, parseList(req))));
   r.get("/v1/admin/bookings/export.csv", async (req, res) => {
     const out = await adminBookingList(ctx, { ...parseList(req), page: 1, pageSize: 200 });
     res.type("text/csv").attachment("bookings.csv").send(
-      toCsv(out.rows.map((b) => ({ ref: b.ref, startAt: b.startAt, customer: b.customer, phone: b.phone, service: b.serviceEn, area: b.area, partners: b.partners.join(" + "), status: b.status, payment: b.paymentMethod, paymentStatus: b.paymentStatus, totalAed: (b.totalFils / 100).toFixed(2) }))),
+      toCsv(out.rows.map((b) => ({ ref: b.ref, startAt: b.startAt, customer: b.customer, phone: b.phone, service: b.serviceEn, area: b.area, partners: b.partners.join(" + "), status: b.status, payment: b.paymentMethod, paymentStatus: b.paymentStatus, totalUsd: (b.totalFils / 100).toFixed(2) }))),
     );
   });
   r.get("/v1/admin/bookings/:id", async (req, res) => res.json(await bookingDetail(ctx, await getBooking(ctx, req.params.id), { role: "admin", id: req.auth!.sub })));
@@ -136,7 +136,7 @@ export function adminRoutes(ctx: AppContext): Router {
     const b = await getBooking(ctx, req.params.id);
     const p = await retryPayment(ctx, b);
     const customer = await ctx.db.query.users.findFirst({ where: eq(users.id, b.customerId) });
-    if (customer?.phone) await ctx.sms.send(customer.phone, `Petals: pay AED ${((b.totalFils - b.paidFils) / 100).toFixed(2)} for booking ${b.ref} here: ${p.checkoutUrl}`);
+    if (customer?.phone) await ctx.sms.send(customer.phone, `Petals: pay $${((b.totalFils - b.paidFils) / 100).toFixed(2)} for booking ${b.ref} here: ${p.checkoutUrl}`);
     await logEvent(ctx, b.id, "payment_link_sent", { id: req.auth!.sub, role: "admin" }, { message: "Payment link sent by SMS" });
     res.json({ checkoutUrl: p.checkoutUrl });
   });
@@ -307,7 +307,7 @@ export function adminRoutes(ctx: AppContext): Router {
     const row = input.kind === "bonus" ? await addPartnerBonus(ctx, req.auth!.sub, req.params.id, input.amountFils, input.reason) : await addPartnerDeduction(ctx, req.auth!.sub, req.params.id, input.amountFils, input.reason, input.bookingId);
     res.status(201).json(row);
   });
-  r.get("/v1/admin/partners/:id/bank", async (req, res) => res.json(await revealIban(ctx, req.params.id, admin(req))));
+  r.get("/v1/admin/partners/:id/bank", async (req, res) => res.json(await revealBankAccount(ctx, req.params.id, admin(req))));
 
   // ── Services and pricing ──
   r.get("/v1/admin/catalog", async (_req, res) => res.json(await adminCatalog(ctx)));
@@ -391,7 +391,7 @@ export function adminRoutes(ctx: AppContext): Router {
   r.get("/v1/admin/finance/export.csv", async (req, res) => {
     const rows = await listTransactions(ctx, month.parse(req.query.month));
     res.type("text/csv").attachment("transactions.csv").send(
-      toCsv(rows.map(({ p, ref, customer }) => ({ date: p.createdAt, booking: ref, customer, kind: p.kind, method: p.method, state: p.state, amountAed: (p.amountFils / 100).toFixed(2), reference: p.manualReference ?? p.providerRef, reason: p.reason }))),
+      toCsv(rows.map(({ p, ref, customer }) => ({ date: p.createdAt, booking: ref, customer, kind: p.kind, method: p.method, state: p.state, amountUsd: (p.amountFils / 100).toFixed(2), reference: p.manualReference ?? p.providerRef, reason: p.reason }))),
     );
   });
 
@@ -409,7 +409,7 @@ export function adminRoutes(ctx: AppContext): Router {
     const input = z.object({ options: z.array(z.object({ kind: z.enum(["reclean", "refund", "credit"]), amountFils: z.number().int().min(0), label: z.string().trim().min(2).max(120) })).min(1).max(4), message: z.string().max(1000).optional() }).parse(req.body);
     const a = admin(req);
     const limit = REFUND_LIMIT_FILS[a.adminRole];
-    if (limit !== null && input.options.some((o) => o.kind === "refund" && o.amountFils > limit)) throw new AppError(403, "refund_over_limit", `Your role can offer refunds up to AED ${(limit / 100).toFixed(0)}`);
+    if (limit !== null && input.options.some((o) => o.kind === "refund" && o.amountFils > limit)) throw new AppError(403, "refund_over_limit", `Your role can offer refunds up to $${(limit / 100).toFixed(0)}`);
     res.json(await offerResolutions(ctx, a, await getIssue(ctx, req.params.id), input.options, input.message));
   });
   r.post("/v1/admin/issues/:id/resolve", async (req, res) => {

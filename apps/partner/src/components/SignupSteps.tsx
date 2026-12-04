@@ -5,8 +5,8 @@ import { Card, PillButton } from "./ui";
 import { Chip, ErrorBanner, Field, Loading, SectionTitle, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { currentPoint } from "../lib/device";
-import { isoToDmy, maskDmy, parseDmy, dubaiDate } from "../lib/dates";
-import { groupIban, isValidUaeIban, normalizeIban } from "../lib/iban";
+import { isValidAccountNumber, isValidRoutingNumber, normalizeDigits } from "@petals/shared";
+import { isoToMdy, maskDate, parseMdy, localDate } from "../lib/dates";
 import type { Catalog, PartnerMe, QuizQuestion, QuizResult } from "../lib/types";
 import { DocumentCard } from "./DocumentCard";
 
@@ -16,7 +16,7 @@ export interface StepProps {
   onNext: () => void;
 }
 
-const LANGUAGES = ["English", "Arabic", "Hindi", "Urdu", "Tagalog", "Spanish", "Bengali", "Malayalam", "Tamil", "Nepali", "Swahili", "French"];
+const LANGUAGES = ["English", "Spanish", "Mandarin", "Cantonese", "Tagalog", "Vietnamese", "Korean", "Armenian", "Farsi", "Russian", "Portuguese", "French"];
 
 // ── 1 · About you ────────────────────────────────────────────────────────────
 export function AboutStep({ me, onSaved, onNext }: StepProps) {
@@ -24,7 +24,7 @@ export function AboutStep({ me, onSaved, onNext }: StepProps) {
   const { api } = useAuth();
   const p = me.profile;
   const [fullName, setFullName] = useState(p.fullName ?? me.name ?? "");
-  const [dob, setDob] = useState(isoToDmy(p.dateOfBirth));
+  const [dob, setDob] = useState(isoToMdy(p.dateOfBirth));
   const [nationality, setNationality] = useState(p.nationality ?? "");
   const [languages, setLanguages] = useState<string[]>(p.languages ?? []);
   const [other, setOther] = useState("");
@@ -51,9 +51,9 @@ export function AboutStep({ me, onSaved, onNext }: StepProps) {
 
   const save = async () => {
     setError(null);
-    const dateOfBirth = parseDmy(dob);
+    const dateOfBirth = parseMdy(dob);
     if (fullName.trim().length < 2) return setError(t("about.nameRequired"));
-    if (!dateOfBirth || dateOfBirth >= dubaiDate()) return setError(t("about.dobInvalid"));
+    if (!dateOfBirth || dateOfBirth >= localDate()) return setError(t("about.dobInvalid"));
     if (!nationality.trim()) return setError(t("about.nationalityRequired"));
     if (!homeArea.trim()) return setError(t("about.homeRequired"));
     setSaving(true);
@@ -80,7 +80,7 @@ export function AboutStep({ me, onSaved, onNext }: StepProps) {
     <View style={{ gap: 16 }}>
       <T variant="h2">{t("about.title")}</T>
       <Field label={t("about.fullName")} value={fullName} onChangeText={setFullName} autoCapitalize="words" textContentType="name" />
-      <Field label={t("about.dob")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={dob} onChangeText={(v) => setDob(maskDmy(v))} maxLength={10} />
+      <Field label={t("about.dob")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={dob} onChangeText={(v) => setDob(maskDate(v))} maxLength={10} />
       <Field label={t("about.nationality")} value={nationality} onChangeText={setNationality} autoCapitalize="words" />
       <SectionTitle>{t("about.languages")}</SectionTitle>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -118,7 +118,7 @@ export function DocumentsStep({ me, onSaved, onNext }: StepProps) {
     <View style={{ gap: 14 }}>
       <T variant="h2">{t("docs.title")}</T>
       <T muted>{t("docs.subtitle")}</T>
-      {(["emirates_id_front", "emirates_id_back", "visa", "health_card"] as const).map((type) => (
+      {(["id_front", "id_back", "work_authorization"] as const).map((type) => (
         <DocumentCard key={`${type}-${find(type)?.id ?? "none"}`} type={type} doc={find(type)} onSaved={onSaved} />
       ))}
       <T variant="bodyS" muted>{t("docs.encrypted")}</T>
@@ -267,20 +267,23 @@ export function AreasStep({ me, onSaved, onNext }: StepProps) {
 export function BankForm({ me, onSaved, onDone, submitLabel }: { me: PartnerMe; onSaved: (me: PartnerMe) => void; onDone: () => void; submitLabel: string }) {
   const { t, err } = useT();
   const { api } = useAuth();
-  const theme = useTheme();
   const [holder, setHolder] = useState(me.bank?.holderName ?? me.profile.fullName ?? "");
-  const [iban, setIban] = useState("");
+  const [routing, setRouting] = useState("");
+  const [account, setAccount] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const typed = normalizeIban(iban);
-  const valid = isValidUaeIban(typed);
+  const routingNumber = normalizeDigits(routing);
+  const accountNumber = normalizeDigits(account);
+  const routingOk = isValidRoutingNumber(routingNumber);
+  const accountOk = isValidAccountNumber(accountNumber);
   const save = async () => {
     setError(null);
     if (holder.trim().length < 2) return setError(t("bank.holderRequired"));
-    if (!valid) return setError(t("err.invalid_iban"));
+    if (!routingOk) return setError(t("err.invalid_routing_number"));
+    if (!accountOk) return setError(t("err.invalid_account_number"));
     setSaving(true);
     try {
-      const bank = await api.put<{ holderName: string; last4: string; bankName: string | null }>("/v1/partner/bank", { holderName: holder.trim(), iban: typed });
+      const bank = await api.put<{ holderName: string; last4: string; bankName: string | null }>("/v1/partner/bank", { holderName: holder.trim(), routingNumber, accountNumber });
       onSaved({ ...me, bank, steps: { ...me.steps, bank: true }, readyToSubmit: Object.values({ ...me.steps, bank: true }).every(Boolean) });
       onDone();
     } catch (e) {
@@ -300,23 +303,24 @@ export function BankForm({ me, onSaved, onDone, submitLabel }: { me: PartnerMe; 
       ) : null}
       <Field label={t("bank.holder")} value={holder} onChangeText={setHolder} autoCapitalize="words" />
       <Field
-        label={t("bank.iban")}
-        placeholder="AE07 0331 2345 6789 0123 456"
-        autoCapitalize="characters"
+        label={t("bank.routing")}
+        keyboardType="number-pad"
         autoCorrect={false}
-        value={groupIban(iban)}
-        onChangeText={(v) => setIban(normalizeIban(v).slice(0, 23))}
-        error={typed.length >= 23 && !valid ? t("err.invalid_iban") : null}
+        value={routing}
+        onChangeText={(v) => setRouting(v.replace(/\D/g, "").slice(0, 9))}
+        error={routingNumber.length === 9 && !routingOk ? t("err.invalid_routing_number") : null}
       />
-      {typed.length >= 23 ? (
-        <T variant="bodyS" style={{ color: valid ? (theme.dark ? "#86EFAC" : "#15803D") : theme.errorText, fontWeight: "600" }}>
-          {valid ? t("bank.valid") : t("err.invalid_iban")}
-        </T>
-      ) : (
-        <T variant="bodyS" muted>{t("bank.ibanHint")}</T>
-      )}
+      <T variant="bodyS" muted>{t("bank.routingHint")}</T>
+      <Field
+        label={t("bank.account")}
+        keyboardType="number-pad"
+        autoCorrect={false}
+        value={account}
+        onChangeText={(v) => setAccount(v.replace(/\D/g, "").slice(0, 17))}
+      />
+      <T variant="bodyS" muted>{t("bank.accountHint")}</T>
       <ErrorBanner message={error} />
-      <PillButton label={submitLabel} onPress={() => void save()} loading={saving} disabled={!valid} />
+      <PillButton label={submitLabel} onPress={() => void save()} loading={saving} disabled={!routingOk || !accountOk} />
     </View>
   );
 }

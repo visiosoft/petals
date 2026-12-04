@@ -3,13 +3,14 @@ import { Image, View } from "react-native";
 import { ErrorBanner, Field, Icon, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 import { captureAndUpload } from "../lib/device";
-import { isoToDmy, maskDmy, parseDmy, dubaiDate } from "../lib/dates";
+import { isoToMdy, maskDate, parseMdy, localDate } from "../lib/dates";
 import type { DocumentType, PartnerDocument, PartnerMe } from "../lib/types";
 import type { StringKey } from "../strings";
 import { choosePhotoSource } from "./common";
 import { Card, PillButton, StatusPill } from "./ui";
 
-export const EXPIRY_REQUIRED: DocumentType[] = ["emirates_id_back", "visa", "health_card"];
+export const EXPIRY_REQUIRED: DocumentType[] = ["id_back"];
+const EXPIRY_OPTIONAL: DocumentType[] = ["work_authorization"];
 
 /** One document: status, expiry, reject reason and a photo upload button. */
 export function DocumentCard({
@@ -32,8 +33,8 @@ export function DocumentCard({
   const { t, err } = tx;
   const { api } = useAuth();
   const theme = useTheme();
-  const needsExpiry = EXPIRY_REQUIRED.includes(type) || !!forceExpiry;
-  const [expiry, setExpiry] = useState(doc?.status === "rejected" ? "" : isoToDmy(doc?.expiresOn));
+  const needsExpiry = EXPIRY_REQUIRED.includes(type) || EXPIRY_OPTIONAL.includes(type) || !!forceExpiry;
+  const [expiry, setExpiry] = useState(doc?.status === "rejected" ? "" : isoToMdy(doc?.expiresOn));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -42,10 +43,10 @@ export function DocumentCard({
     setError(null);
     let expiresOn: string | null = null;
     if (needsExpiry) {
-      expiresOn = parseDmy(expiry);
+      expiresOn = parseMdy(expiry);
       if (!expiresOn) {
         if (EXPIRY_REQUIRED.includes(type) || expiry.trim()) return setError(t("docs.expiryInvalid"));
-      } else if (expiresOn < dubaiDate()) return setError(t("err.document_expired"));
+      } else if (expiresOn < localDate()) return setError(t("err.document_expired"));
     }
     const source = front ? "camera" : await choosePhotoSource(tx);
     if (!source) return;
@@ -103,7 +104,7 @@ export function DocumentCard({
           placeholder={t("fmt.datePlaceholder")}
           keyboardType="number-pad"
           value={expiry}
-          onChangeText={(v) => setExpiry(maskDmy(v))}
+          onChangeText={(v) => setExpiry(maskDate(v))}
           maxLength={10}
         />
       ) : null}

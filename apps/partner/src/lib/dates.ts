@@ -1,48 +1,42 @@
-/** Calendar helpers in Dubai time (dates as "YYYY-MM-DD"). */
+/** Calendar helpers in California time (dates as "YYYY-MM-DD", typed as MM/DD/YYYY). */
+import { localParts } from "@petals/shared";
+import type { Locale } from "@petals/i18n";
 
-export function dubaiDate(d: Date | string = new Date()): string {
-  const date = typeof d === "string" ? new Date(d) : d;
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
+export { addDays, dowOf as weekday } from "@petals/shared";
+
+export function localDate(d: Date | string = new Date()): string {
+  return localParts(typeof d === "string" ? new Date(d) : d).date;
 }
 
-export function addDays(iso: string, n: number): string {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  const dt = new Date(Date.UTC(y, m - 1, d + n));
-  return dt.toISOString().slice(0, 10);
-}
-
-/** 0 = Sunday … 6 = Saturday (same as the server's availability days). */
-export function weekday(iso: string): number {
-  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-}
-
-/** Noon UTC of a calendar date, safe to format in Dubai time. */
+/** Noon UTC of a calendar date, safe to format in California time. */
 export function dateAtNoon(iso: string): Date {
   return new Date(`${iso}T12:00:00Z`);
 }
 
-/** "14/03/1991" (typed) → "1991-03-14"; null if not a real date. */
-export function parseDmy(text: string): string | null {
+/** "14:30" (API value) → "2:30 PM". */
+export function clockTime(hhmm: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-US" : "en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(`2000-01-01T${hhmm}:00Z`));
+}
+
+/** "03/14/1991" (typed) → "1991-03-14"; null if not a real date. */
+export function parseMdy(text: string): string | null {
   const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
   if (!m) return null;
-  const [, d, mo, y] = m;
+  const [, mo, d, y] = m;
   const iso = `${y}-${mo!.padStart(2, "0")}-${d!.padStart(2, "0")}`;
   const dt = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== iso) return null;
   return iso;
 }
 
-export function isoToDmy(iso: string | null | undefined): string {
+export function isoToMdy(iso: string | null | undefined): string {
   if (!iso) return "";
   const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
+  return `${m}/${d}/${y}`;
 }
 
-/** Adds slashes while typing a date: "1403" → "14/03". */
-export function maskDmy(text: string): string {
+/** Adds slashes while typing a date: "0314" → "03/14". */
+export function maskDate(text: string): string {
   const digits = text.replace(/\D/g, "").slice(0, 8);
   if (digits.length <= 2) return digits;
   if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;

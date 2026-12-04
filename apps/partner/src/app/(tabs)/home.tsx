@@ -8,7 +8,7 @@ import { useT } from "../../lib/i18n";
 import { usePartner } from "../../lib/partner";
 import { useWork } from "../../lib/work";
 import { useApi } from "../../hooks/useApi";
-import { addDays, dubaiDate } from "../../lib/dates";
+import { addDays, localDate } from "../../lib/dates";
 import type { Catalog, Earnings, JobListItem } from "../../lib/types";
 import { Banner, SosButton } from "../../components/common";
 import { Card, IconBadge, PillButton } from "../../components/ui";
@@ -22,7 +22,7 @@ export default function Home() {
   const theme = useTheme();
   const { me, refresh: refreshMe } = usePartner();
   const work = useWork();
-  const today = dubaiDate();
+  const today = localDate();
   const jobs = useApi<JobListItem[]>(`/v1/partner/jobs?from=${today}&days=2`);
   const earnings = useApi<Earnings>("/v1/partner/earnings?period=today");
   const catalog = useApi<Catalog>("/v1/partner/catalog", { refocus: false });
@@ -36,10 +36,10 @@ export default function Home() {
   if (!me) return null;
   const first = (me.profile.fullName ?? me.name ?? "").split(" ")[0] ?? "";
   const list = jobs.data ?? [];
-  const todays = list.filter((j) => dubaiDate(j.startAt) === today && j.status !== "cancelled");
+  const todays = list.filter((j) => localDate(j.startAt) === today && j.status !== "cancelled");
   const doneToday = todays.filter((j) => j.completedAt || ["completed", "closed"].includes(j.status)).length;
   const upNext = list.find((j) => (ACTIVE_STATUSES as readonly string[]).includes(j.status) && !j.completedAt);
-  const tomorrow = list.filter((j) => dubaiDate(j.startAt) === addDays(today, 1) && j !== upNext && j.status !== "cancelled");
+  const tomorrow = list.filter((j) => localDate(j.startAt) === addDays(today, 1) && j !== upNext && j.status !== "cancelled");
   const zones = (catalog.data?.zones ?? []).filter((z) => me.profile.zoneIds.includes(z.id)).map((z) => tx.name(z));
   const expiring = me.documents.filter((d) => d.daysLeft != null && d.daysLeft <= 30 && d.status !== "rejected");
 

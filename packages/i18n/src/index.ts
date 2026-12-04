@@ -19,7 +19,7 @@ const en = {
   "auth.phone.title": "Enter your mobile number",
   "auth.phone.subtitle": "We'll text you a 6-digit code to sign in.",
   "auth.phone.label": "Mobile number",
-  "auth.phone.placeholder": "50 123 4567",
+  "auth.phone.placeholder": "(310) 555-0123",
   "auth.phone.partnerTitle": "Sign in to start earning",
   "auth.otp.title": "Enter the code",
   "auth.otp.subtitle": "We sent a 6-digit code to {phone}.",
@@ -107,7 +107,7 @@ const es: Record<MessageKey, string> = {
   "auth.phone.title": "Introduce tu número de móvil",
   "auth.phone.subtitle": "Te enviaremos un código de 6 dígitos por SMS para iniciar sesión.",
   "auth.phone.label": "Número de móvil",
-  "auth.phone.placeholder": "50 123 4567",
+  "auth.phone.placeholder": "(310) 555-0123",
   "auth.phone.partnerTitle": "Inicia sesión para empezar a ganar",
   "auth.otp.title": "Introduce el código",
   "auth.otp.subtitle": "Hemos enviado un código de 6 dígitos al {phone}.",
@@ -232,16 +232,16 @@ export function createTranslator<K extends string>(dicts: { en: Record<K, string
   };
 }
 
-/** "Sat 30 Nov · 10:00" in Dubai time, in the reader's language. */
+/** "Sat, Nov 30 · 10:00 AM" in California time, in the reader's language. */
 export function formatDateTime(d: Date | string, locale: Locale, opts: { weekday?: boolean; time?: boolean; year?: boolean } = {}) {
   const date = typeof d === "string" ? new Date(d) : d;
-  const tag = locale === "es" ? "es-ES" : "en-GB";
-  const day = new Intl.DateTimeFormat(tag, { timeZone: "Asia/Dubai", ...(opts.weekday !== false && { weekday: "short" }), day: "numeric", month: "short", ...(opts.year && { year: "numeric" }) }).format(date);
+  const tag = locale === "es" ? "es-US" : "en-US";
+  const day = new Intl.DateTimeFormat(tag, { timeZone: "America/Los_Angeles", ...(opts.weekday !== false && { weekday: "short" }), day: "numeric", month: "short", ...(opts.year && { year: "numeric" }) }).format(date);
   if (opts.time === false) return day;
-  const time = new Intl.DateTimeFormat(tag, { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  const time = new Intl.DateTimeFormat(tag, { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit", hour12: true }).format(date);
   return `${day} · ${time}`;
 }
 
 export function formatTime(d: Date | string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hour12: false }).format(typeof d === "string" ? new Date(d) : d);
+  return new Intl.DateTimeFormat(locale === "es" ? "es-US" : "en-US", { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit", hour12: true }).format(typeof d === "string" ? new Date(d) : d);
 }

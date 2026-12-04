@@ -2,7 +2,7 @@ import type { ApplicationStatus } from "../../api/types";
 import { Badge } from "../../components/ui";
 import { useT, type StringKey, type Tr } from "../../strings";
 
-const DOC_TYPES = ["emirates_id_front", "emirates_id_back", "visa", "health_card", "selfie", "driving_licence", "training"] as const;
+const DOC_TYPES = ["id_front", "id_back", "work_authorization", "selfie", "driving_licence", "training"] as const;
 
 export function docLabel(tr: Tr, type: string): string {
   return (DOC_TYPES as readonly string[]).includes(type) ? tr(`pt.doc.${type}` as StringKey) : type;

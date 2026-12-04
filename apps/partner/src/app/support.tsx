@@ -1,11 +1,12 @@
 import { Linking } from "react-native";
 import { router } from "expo-router";
 import { Screen, T } from "@petals/mobile";
+import { EMERGENCY_NUMBER } from "@petals/shared";
 import { useT } from "../lib/i18n";
 import { TopBar } from "../components/common";
 import { Card, Row } from "../components/ui";
 
-/** Partner support: questions go to the Petals team as a report; emergencies use SOS / 999. */
+/** Partner support: questions go to the Petals team as a report; emergencies use SOS / 911. */
 export default function Support() {
   const { t } = useT();
   return (
@@ -20,7 +21,7 @@ export default function Support() {
       </Card>
       <Card>
         <Row danger icon="warning" title={t("support.sos")} subtitle={t("support.sosSub")} onPress={() => router.push("/sos")} />
-        <Row danger icon="call-outline" title={t("sos.call999")} onPress={() => void Linking.openURL("tel:999").catch(() => {})} />
+        <Row danger icon="call-outline" title={t("sos.call911")} onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`).catch(() => {})} />
       </Card>
     </Screen>
   );

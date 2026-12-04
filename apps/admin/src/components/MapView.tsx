@@ -3,8 +3,8 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMa
 import "leaflet/dist/leaflet.css";
 import { useT } from "../strings";
 
-/** Dubai Marina-ish centre, used when nothing else is known. */
-export const DUBAI: [number, number] = [25.13, 55.2];
+/** Central Los Angeles, used when nothing else is known. */
+export const DEFAULT_CENTER: [number, number] = [34.05, -118.35];
 
 export interface MapPoint {
   id: string;
@@ -17,12 +17,12 @@ export interface MapPoint {
   onClick?: () => void;
 }
 
-/** Rough box around the UAE. A stray GPS fix from far away (a phone abroad, a bad reading) shouldn't zoom the map out to half the planet. */
-const inUae = ([lat, lng]: [number, number]) => lat >= 22.4 && lat <= 26.2 && lng >= 51.4 && lng <= 56.5;
+/** Rough box around Southern California. A stray GPS fix from far away (a phone abroad, a bad reading) shouldn't zoom the map out to half the planet. */
+const inServiceRegion = ([lat, lng]: [number, number]) => lat >= 32.5 && lat <= 35 && lng >= -119.6 && lng <= -116.8;
 
 function FitTo({ points, fit }: { points: [number, number][]; fit: boolean }) {
   const map = useMap();
-  const nearby = points.filter(inUae);
+  const nearby = points.filter(inServiceRegion);
   const key = fit ? nearby.map((p) => p.join(",")).join(";") : "";
   useEffect(() => {
     if (!fit || !nearby.length) return;
@@ -36,9 +36,9 @@ function FitTo({ points, fit }: { points: [number, number][]; fit: boolean }) {
 
 /**
  * OpenStreetMap with coloured dots (no image icons, so nothing to bundle).
- *   <MapView points={[{ id, lat, lng, color: "#0F766E", label: "Fatima" }]} height={360} />
+ *   <MapView points={[{ id, lat, lng, color: "#0F766E", label: "Maria" }]} height={360} />
  */
-export function MapView({ points, height = 360, center = DUBAI, zoom = 11, fit = true, line, children }: { points: MapPoint[]; height?: number | string; center?: [number, number]; zoom?: number; fit?: boolean; line?: [number, number][]; children?: ReactNode }) {
+export function MapView({ points, height = 360, center = DEFAULT_CENTER, zoom = 11, fit = true, line, children }: { points: MapPoint[]; height?: number | string; center?: [number, number]; zoom?: number; fit?: boolean; line?: [number, number][]; children?: ReactNode }) {
   return (
     <div className="map" style={{ height }}>
       <MapContainer center={center} zoom={zoom} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
@@ -74,7 +74,7 @@ export function PinPicker({ lat, lng, onChange, height = 260 }: { lat: number | 
   return (
     <div className="stack gap8">
       <div className="map" style={{ height }}>
-        <MapContainer center={has ? [lat, lng] : DUBAI} zoom={has ? 15 : 11} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
+        <MapContainer center={has ? [lat, lng] : DEFAULT_CENTER} zoom={has ? 15 : 11} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           <ClickToPlace onPick={onChange} />
           {has && <CircleMarker center={[lat, lng]} radius={9} pathOptions={{ color: "#fff", weight: 2, fillColor: "#FF6B5B", fillOpacity: 1 }} />}

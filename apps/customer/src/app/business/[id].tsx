@@ -6,10 +6,11 @@ import { normalizePhone, formatPhone } from "@petals/shared";
 import { Avatar, Btn, Card, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Page, Row, Section, Sheet } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
-import { shortDate, weekdayName } from "../../lib/dates";
+import { clockTime, shortDate, weekdayName } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import { bookHref } from "../../lib/nav";
 import { openCheckout } from "../../lib/pay";
+import { SQFT_PER_M2 } from "../../lib/units";
 import type { BusinessOverview, BusinessRole } from "../../lib/types";
 
 type Tab = "sites" | "contracts" | "team" | "invoices";
@@ -95,7 +96,7 @@ export default function BusinessScreen() {
               </Inline>
               <T variant="bodyS" muted numberOfLines={3}>
                 {[s.address.line1, s.address.area].filter(Boolean).join(", ")}
-                {s.areaM2 ? ` · ${s.areaM2} m²` : ""}
+                {s.areaM2 ? ` · ${t("biz.sqft", { n: Math.round(s.areaM2 * SQFT_PER_M2).toLocaleString("en-US") })}` : ""}
               </T>
               {s.nextVisit ? (
                 <LinkBtn label={t("biz.nextVisit", { date: tr.date(s.nextVisit.startAt) })} onPress={() => router.push({ pathname: "/booking/[id]", params: { id: s.nextVisit!.bookingId } })} />
@@ -136,7 +137,7 @@ export default function BusinessScreen() {
               <T variant="bodyS" muted>{shortDate(c.startsOn, locale)} – {shortDate(c.endsOn, locale)}</T>
               <T>{tr.pick(c.serviceEn, c.serviceEs)} · {c.description}</T>
               <T variant="bodyS" muted>
-                {c.schedule.days.map((d) => weekdayName(d, locale, "short")).join(", ")} · {c.schedule.startTime} · {t("biz.cleanersN", { n: c.schedule.cleaners })}
+                {c.schedule.days.map((d) => weekdayName(d, locale, "short")).join(", ")} · {clockTime(c.schedule.startTime, locale)} · {t("biz.cleanersN", { n: c.schedule.cleaners })}
               </T>
               <KV label={t("biz.perVisit")} value={tr.money(c.visitPriceFils)} />
             </Card>
@@ -192,7 +193,7 @@ export default function BusinessScreen() {
                 <KV key={i} label={l.label} value={tr.money(l.amountFils)} />
               ))}
               <KV label={t("price.subtotal")} value={tr.money(inv.subtotalFils)} />
-              <KV label={t("price.vat")} value={tr.money(inv.vatFils)} />
+              {inv.vatFils ? <KV label={t("price.vat")} value={tr.money(inv.vatFils)} /> : null}
               <KV label={t("price.total")} value={tr.money(inv.totalFils)} strong />
               {inv.status === "issued" ? (
                 <Btn
@@ -248,7 +249,7 @@ export default function BusinessScreen() {
           />
         }
       >
-        <Field label={t("auth.phone")} prefix="+971" keyboardType="phone-pad" value={phone} onChangeText={setPhone} placeholder="50 123 4567" />
+        <Field label={t("auth.phone")} prefix="+1" keyboardType="phone-pad" value={phone} onChangeText={setPhone} placeholder="(310) 555-0123" />
         <T style={{ fontWeight: "700" }}>{t("biz.role")}</T>
         <ChipRow>
           {ROLES.map((r) => (

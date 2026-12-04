@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon, T, useAuth, type IconName } from "@petals/mobile";
+import { kmToMiles } from "@petals/shared";
 import { useT } from "../lib/i18n";
 import { offerScreen, useWork } from "../lib/work";
 import { SosButton, useCountdown } from "../components/common";
@@ -142,7 +143,7 @@ export default function OfferScreen() {
           <Cell
             icon="navigate-outline"
             label={t("offer.distance")}
-            value={offer.distanceKm != null ? `${offer.distanceKm.toFixed(1)} km${offer.etaMin != null ? ` · ${t("fmt.min", { n: offer.etaMin })}` : ""}` : "—"}
+            value={offer.distanceKm != null ? `${kmToMiles(offer.distanceKm).toFixed(1)} mi${offer.etaMin != null ? ` · ${t("fmt.min", { n: offer.etaMin })}` : ""}` : "—"}
           />
         </View>
         {chips.length ? (

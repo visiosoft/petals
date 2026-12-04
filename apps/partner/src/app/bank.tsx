@@ -6,7 +6,7 @@ import { usePartner } from "../lib/partner";
 import { Banner, TopBar } from "../components/common";
 import { BankForm } from "../components/SignupSteps";
 
-/** Bank details (masked); replace with a new IBAN. */
+/** Bank details (masked); replace with a new account. */
 export default function Bank() {
   const { t } = useT();
   const { me, setMe } = usePartner();

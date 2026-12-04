@@ -89,7 +89,7 @@ export function PartnersPage() {
         </div>
       ),
     },
-    { key: "phone", header: tr("c.phone"), render: (p) => p.phone ?? "—" },
+    { key: "phone", header: tr("c.phone"), render: (p) => fmt.phone(p.phone) },
     { key: "status", header: tr("c.status"), render: (p) => <PartnerStatusBadge status={p.status} application={p.applicationStatus} /> },
     { key: "tier", header: tr("pt.col.tier"), render: (p) => tierLabel(tr, p.tier) },
     { key: "skills", header: tr("pt.col.skills"), wrap: true, render: (p) => <span className="small">{p.skills.join(", ") || "—"}</span> },
@@ -195,7 +195,7 @@ export function PartnersPage() {
               <div className="ecard-facts">
                 <div>
                   <Icon name="phone" size={15} />
-                  <span>{p.phone ?? "—"}</span>
+                  <span>{fmt.phone(p.phone)}</span>
                 </div>
                 <div>
                   <Icon name="map-pin" size={15} />

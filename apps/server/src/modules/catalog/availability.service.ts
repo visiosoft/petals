@@ -2,7 +2,7 @@ import { and, eq, gte, inArray, lte, lt, gt } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import { bookings, jobAssignments, partnerDocuments, partnerProfiles, partnerTimeOff, services, timeRules, users, type PartnerProfile } from "../../db/schema";
 import { AppError } from "../../lib/errors";
-import { addDays, addMinutes, dubaiParts, fromDubai, minutesToTime, timeToMinutes } from "../../lib/time";
+import { addDays, addMinutes, localParts, fromLocal, minutesToTime, timeToMinutes } from "../../lib/time";
 import { getSetting } from "../settings/settings.service";
 
 export interface Availability {
@@ -16,7 +16,7 @@ export interface Availability {
 }
 
 /** Documents a partner must hold (and keep valid) to get jobs. */
-export const REQUIRED_DOCUMENTS = ["emirates_id_front", "emirates_id_back", "visa", "health_card"] as const;
+export const REQUIRED_DOCUMENTS = ["id_front", "id_back", "work_authorization"] as const;
 
 /** Approved, active partners with valid documents who do this service. */
 export async function eligiblePartners(ctx: AppContext, serviceSlug: string, onDate: string) {
@@ -60,7 +60,7 @@ export async function busyPartnerIds(ctx: AppContext, partnerIds: string[], from
 
 export function worksAt(p: PartnerProfile, start: Date, durationMin: number, zoneId: string | null) {
   const a = p.availability as Availability & { days: number[] };
-  const s = dubaiParts(start);
+  const s = localParts(start);
   if (!a.days.includes(s.dow)) return false;
   if (s.minutes < timeToMinutes(a.from) || s.minutes + durationMin > timeToMinutes(a.to)) return false;
   if (zoneId && p.zoneIds.length && !p.zoneIds.includes(zoneId)) return false;
@@ -80,12 +80,12 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
   const result: { time: string; startAt: string; free: number; available: boolean; hint: string | null }[] = [];
   for (let m = timeToMinutes(slotCfg.firstStart); m <= timeToMinutes(slotCfg.lastStart); m += slotCfg.stepMinutes) {
     const time = minutesToTime(m);
-    const start = fromDubai(input.date, time);
+    const start = fromLocal(input.date, time);
     const end = addMinutes(start, input.durationMin);
     const candidates = partners.filter((p) => worksAt(p, start, input.durationMin, input.zoneId));
     const busy = await busyPartnerIds(ctx, candidates.map((p) => p.userId), start, end);
     const free = candidates.filter((p) => !busy.has(p.userId)).length;
-    const p = dubaiParts(start);
+    const p = localParts(start);
     const rule = rules.find(
       (r) =>
         (!r.serviceId || r.serviceId === service.id) &&
@@ -108,6 +108,6 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
 
 /** The next `days` days, for the date strip. */
 export function nextDays(ctx: AppContext, days = 14) {
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   return Array.from({ length: days }, (_, i) => addDays(today, i));
 }

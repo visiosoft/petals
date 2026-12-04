@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Divider, Icon, PriceLine, ProviderRow, StatusBadge, T, round, useTheme } from "@petals/mobile";
 import { STATUS_BADGE } from "@petals/shared";
-import { dayParts, hoursLabel } from "../lib/dates";
+import { clockTime, dayParts, hoursLabel } from "../lib/dates";
 import { useT } from "../lib/i18n";
 import { lineLabel } from "../lib/price";
 import type { BookingDetail, BookingRow, JobStatus, QuoteLine, Slot } from "../lib/types";
@@ -80,11 +80,11 @@ export function DateStrip({ days, value, onChange }: { days: string[]; value: st
 
 /**
  * Start-time grid with price badges (green costs less, amber costs more) and unavailable slots disabled.
- * With `cleaningFils` (the cleaning price incl. VAT) a badge shows the amount instead of the percentage.
+ * With `cleaningFils` (the cleaning price incl. any tax) a badge shows the amount instead of the percentage.
  * `prices={false}` hides the badges where the time doesn't change the price.
  */
 export function SlotGrid({ slots, value, onChange, cleaningFils, prices = true }: { slots: Slot[]; value: string | null; onChange: (s: Slot) => void; cleaningFils?: number | null; prices?: boolean }) {
-  const { t, money } = useT();
+  const { t, money, locale } = useT();
   const theme = useTheme();
   return (
     <View style={styles.slots}>
@@ -104,7 +104,7 @@ export function SlotGrid({ slots, value, onChange, cleaningFils, prices = true }
               onPress={() => onChange(s)}
               style={[styles.slot, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.border, opacity: s.available ? 1 : 0.45 }]}
             >
-              <T variant="bodyM" style={{ fontWeight: "700", color: on ? theme.onPrimary : theme.text }}>{s.time}</T>
+              <T variant="bodyM" style={{ fontWeight: "700", color: on ? theme.onPrimary : theme.text }}>{clockTime(s.time, locale)}</T>
               {hint ? (
                 <View style={[styles.hint, { backgroundColor: on ? "rgba(255,255,255,0.22)" : tone[0] }]}>
                   <T variant="caption" numberOfLines={1} style={{ color: on ? theme.onPrimary : tone[1], fontWeight: "700" }}>{hint}</T>
@@ -128,7 +128,7 @@ export function PriceLines({ lines, subtotalFils, vatFils, totalFils, addons }: 
       ))}
       <Divider />
       <PriceLine label={tr.t("price.subtotal")} fils={subtotalFils} />
-      <PriceLine label={tr.t("price.vat")} fils={vatFils} />
+      {vatFils ? <PriceLine label={tr.t("price.vat")} fils={vatFils} /> : null}
       <Divider />
       <PriceLine label={tr.t("price.total")} fils={totalFils} strong />
     </View>

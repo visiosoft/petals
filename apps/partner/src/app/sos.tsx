@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Card, ErrorBanner, Loading, Screen, T, useAuth } from "@petals/mobile";
+import { EMERGENCY_NUMBER } from "@petals/shared";
 import { useT } from "../lib/i18n";
 import { tryPoint } from "../lib/device";
 import type { SosEvent } from "../lib/types";
 import { OutlineButton, SOS_RED } from "../components/common";
 
-/** SOS: confirm → alert ops with location → "Help is on the way" with cancel and Call 999. */
+/** SOS: confirm → alert ops with location → "Help is on the way" with cancel and Call 911. */
 export default function Sos() {
   const { bookingId } = useLocalSearchParams<{ bookingId?: string }>();
   const tx = useT();
@@ -31,7 +32,7 @@ export default function Sos() {
   }, [api]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const call999 = () => void Linking.openURL("tel:999").catch(() => setError(t("sos.callFailed")));
+  const call911 = () => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`).catch(() => setError(t("sos.callFailed")));
 
   const raise = async () => {
     setBusy(true);
@@ -73,8 +74,8 @@ export default function Sos() {
       <Screen
         footer={
           <>
-            <Pressable accessibilityRole="button" onPress={call999} style={{ minHeight: 56, borderRadius: 999, backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center" }}>
-              <T variant="button" style={{ color: "#FFFFFF", fontWeight: "800" }}>{t("sos.call999")}</T>
+            <Pressable accessibilityRole="button" onPress={call911} style={{ minHeight: 56, borderRadius: 999, backgroundColor: SOS_RED, alignItems: "center", justifyContent: "center" }}>
+              <T variant="button" style={{ color: "#FFFFFF", fontWeight: "800" }}>{t("sos.call911")}</T>
             </Pressable>
             <OutlineButton label={t("sos.imSafe")} onPress={() => void cancel()} loading={busy} />
           </>
@@ -113,8 +114,8 @@ export default function Sos() {
         <View style={{ alignItems: "center", gap: 12, marginTop: 80 }}>
           <T variant="h1" style={{ textAlign: "center" }}>{t("sos.confirmTitle")}</T>
           <T muted style={{ textAlign: "center" }}>{t("sos.confirmBody")}</T>
-          <Pressable accessibilityRole="button" onPress={call999} style={{ minHeight: 48, justifyContent: "center" }}>
-            <T variant="button" style={{ color: SOS_RED }}>{t("sos.call999")}</T>
+          <Pressable accessibilityRole="button" onPress={call911} style={{ minHeight: 48, justifyContent: "center" }}>
+            <T variant="button" style={{ color: SOS_RED }}>{t("sos.call911")}</T>
           </Pressable>
           <ErrorBanner message={error} />
         </View>
@@ -137,8 +138,8 @@ export default function Sos() {
           <T variant="display" style={{ color: "#FFFFFF" }}>SOS</T>
           <T variant="bodyS" style={{ color: "#FFFFFF", fontWeight: "700" }}>{busy ? t("sos.sending") : t("sos.tap")}</T>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={call999} style={{ minHeight: 48, justifyContent: "center" }}>
-          <T variant="button" style={{ color: SOS_RED }}>{t("sos.call999")}</T>
+        <Pressable accessibilityRole="button" onPress={call911} style={{ minHeight: 48, justifyContent: "center" }}>
+          <T variant="button" style={{ color: SOS_RED }}>{t("sos.call911")}</T>
         </Pressable>
         <ErrorBanner message={error} />
       </View>

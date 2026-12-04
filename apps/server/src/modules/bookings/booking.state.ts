@@ -63,7 +63,7 @@ export async function partnerFirstNames(ctx: AppContext, bookingId: string) {
   return rows.map((r) => shortName(r.name)).join(" & ");
 }
 
-/** "Fatima Rahimi" → "Fatima R." */
+/** "Sofia Ramirez" → "Sofia R." */
 export function shortName(name: string | null | undefined) {
   if (!name) return "Your cleaner";
   const [first, last] = name.trim().split(/\s+/);
@@ -125,7 +125,7 @@ async function afterTransition(ctx: AppContext, from: JobStatus, b: Booking) {
       const runAt = new Date(Math.max(ctx.now().getTime(), b.startAt.getTime() - dispatch.assignHoursBefore * 3600_000));
       await enqueue(ctx, "dispatch.run", { bookingId: b.id }, { runAt, dedupeKey: `dispatch:${b.id}` });
       await cancelJob(ctx, `hold:${b.id}`);
-      if (from === "requested") await notify(ctx, b.customerId, "booking_confirmed", { service: svc?.nameEn ?? "Cleaning", when: b.startAt, total: { aed: b.totalFils } }, { bookingId: b.id });
+      if (from === "requested") await notify(ctx, b.customerId, "booking_confirmed", { service: svc?.nameEn ?? "Cleaning", when: b.startAt, total: { usd: b.totalFils } }, { bookingId: b.id });
       break;
     }
     case "partner_assigned": {

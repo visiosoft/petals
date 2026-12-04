@@ -38,11 +38,11 @@ export function Select({ options, placeholder, ...props }: SelectHTMLAttributes<
   );
 }
 
-/** AED amount input (text in AED; convert with toFils). */
+/** Dollar amount input (text in dollars; convert with toFils). */
 export function MoneyInput({ value, onChange, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & { value: string; onChange: (v: string) => void }) {
   return (
     <span className="money-input">
-      <span className="prefix">AED</span>
+      <span className="prefix">$</span>
       <input inputMode="decimal" {...rest} className="input" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,-]/g, ""))} />
     </span>
   );

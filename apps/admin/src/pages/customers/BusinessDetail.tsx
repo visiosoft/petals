@@ -9,7 +9,7 @@ import { ServiceSelect, useNames } from "../../components/pickers";
 import { Table, type Column } from "../../components/Table";
 import { Badge, Card, Empty, ErrorText, Kpi, Loading, Money, PageHeader, StatusBadge } from "../../components/ui";
 import { useAction, useApi, useCatalog } from "../../hooks";
-import { addDays, dubaiToday, filsToInput, toFils, useFmt } from "../../format";
+import { addDays, filsToInput, localToday, m2ToSqft, sqftToM2, toFils, useFmt } from "../../format";
 import { useT, type StringKey } from "../../strings";
 import { memberRole } from "./Customers";
 import "../../styles/people.css";
@@ -17,6 +17,9 @@ import "../../styles/people.css";
 type Site = BusinessDetail["sites"][number];
 type Member = BusinessDetail["members"][number];
 type Dialog = "edit" | "site" | "contract" | "member" | null;
+
+/** Monday to Friday (0 = Sunday). */
+const WEEKDAYS = [1, 2, 3, 4, 5];
 
 export function BusinessDetailPage() {
   const { id = "" } = useParams();
@@ -32,11 +35,11 @@ export function BusinessDetailPage() {
   // Edit basics
   const [edit, setEdit] = useState({ name: "", trn: "", billingEmail: "", credit: "", terms: "" });
   // New site
-  const [site, setSite] = useState({ name: "", line1: "", area: "", areaM2: "", contactName: "", contactPhone: "", accessNotes: "" });
+  const [site, setSite] = useState({ name: "", line1: "", area: "", sqft: "", contactName: "", contactPhone: "", accessNotes: "" });
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   // New contract
-  const [ct, setCt] = useState({ siteId: "", serviceId: "", description: "", startTime: "18:00", hours: "3", cleaners: "2", supplies: true, price: "", startsOn: dubaiToday(), endsOn: addDays(dubaiToday(), 364) });
-  const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [ct, setCt] = useState({ siteId: "", serviceId: "", description: "", startTime: "18:00", hours: "3", cleaners: "2", supplies: true, price: "", startsOn: localToday(), endsOn: addDays(localToday(), 364) });
+  const [days, setDays] = useState<number[]>(WEEKDAYS);
   // Invite member
   const [mem, setMem] = useState({ phone: "", role: "site_manager" });
   const [memSites, setMemSites] = useState<string[]>([]);
@@ -51,12 +54,12 @@ export function BusinessDetailPage() {
     act.setError(null);
     if (d === "edit") setEdit({ name: b!.name, trn: b!.trn ?? "", billingEmail: b!.billingEmail ?? "", credit: filsToInput(b!.creditLimitFils), terms: String(b!.paymentTermsDays) });
     if (d === "site") {
-      setSite({ name: "", line1: "", area: "", areaM2: "", contactName: "", contactPhone: "", accessNotes: "" });
+      setSite({ name: "", line1: "", area: "", sqft: "", contactName: "", contactPhone: "", accessNotes: "" });
       setPin(null);
     }
     if (d === "contract") {
       setCt((c) => ({ ...c, siteId: b!.sites[0]?.id ?? "", serviceId: c.serviceId || businessServices[0]?.id || "", description: "", price: "" }));
-      setDays([0, 1, 2, 3, 4]);
+      setDays(WEEKDAYS);
     }
     if (d === "member") {
       setMem({ phone: "", role: "site_manager" });
@@ -87,13 +90,13 @@ export function BusinessDetailPage() {
       );
     } else if (dialog === "site") {
       if (!pin) return act.setError(tr("biz.site.pinRequired"));
-      const area = Number(site.areaM2);
+      const sqft = Number(site.sqft);
       await act.run(
         () =>
           api.post(`${base}/sites`, {
             name: site.name.trim(),
             address: { line1: site.line1.trim(), area: site.area.trim(), lat: pin.lat, lng: pin.lng, propertyType: "office", accessNotes: site.accessNotes.trim() || null },
-            areaM2: site.areaM2 && area > 0 ? Math.round(area) : undefined,
+            areaM2: site.sqft && sqft > 0 ? sqftToM2(sqft) : undefined,
             contactName: site.contactName.trim() || undefined,
             contactPhone: site.contactPhone.trim() || undefined,
           }),
@@ -127,8 +130,8 @@ export function BusinessDetailPage() {
   const siteCols: Column<Site>[] = [
     { key: "name", header: tr("biz.col.site"), render: (s) => <span className="strong">{s.name}</span> },
     { key: "addr", header: tr("biz.col.address"), wrap: true, render: (s) => <span className="small">{[s.address.line1, s.address.area].filter(Boolean).join(", ")}</span> },
-    { key: "m2", header: tr("biz.col.areaM2"), align: "right", render: (s) => (s.areaM2 ? `${fmt.num(s.areaM2)} m²` : "—") },
-    { key: "contact", header: tr("biz.col.contact"), render: (s) => (s.contactName || s.contactPhone ? `${s.contactName ?? ""} ${s.contactPhone ?? ""}`.trim() : "—") },
+    { key: "size", header: tr("biz.col.size"), align: "right", render: (s) => (s.areaM2 ? tr("biz.sqft", { n: fmt.num(m2ToSqft(s.areaM2)) }) : "—") },
+    { key: "contact", header: tr("biz.col.contact"), render: (s) => (s.contactName || s.contactPhone ? `${s.contactName ?? ""} ${s.contactPhone ? fmt.phone(s.contactPhone) : ""}`.trim() : "—") },
     {
       key: "next",
       header: tr("biz.col.nextVisit"),
@@ -153,7 +156,7 @@ export function BusinessDetailPage() {
       header: tr("biz.col.schedule"),
       render: (c) => (
         <span className="small">
-          {c.schedule.days.map((d) => tr(`day.${d}` as StringKey)).join(", ")} · {c.schedule.startTime} · {tr("c.cleanersHours", { cleaners: c.schedule.cleaners, hours: c.schedule.durationMin / 60 })}
+          {c.schedule.days.map((d) => tr(`day.${d}` as StringKey)).join(", ")} · {fmt.clock(c.schedule.startTime)} · {tr("c.cleanersHours", { cleaners: c.schedule.cleaners, hours: c.schedule.durationMin / 60 })}
         </span>
       ),
     },
@@ -187,7 +190,7 @@ export function BusinessDetailPage() {
 
   const memCols: Column<Member>[] = [
     { key: "name", header: tr("c.name"), render: (m) => <span className="strong">{m.name ?? "—"}</span> },
-    { key: "phone", header: tr("c.phone"), render: (m) => m.phone ?? "—" },
+    { key: "phone", header: tr("c.phone"), render: (m) => fmt.phone(m.phone) },
     { key: "role", header: tr("biz.col.role"), render: (m) => <Badge tone={m.role === "owner" ? "brand" : "neutral"}>{memberRole(tr, m.role)}</Badge> },
     { key: "sites", header: tr("biz.col.sites"), wrap: true, render: (m) => <span className="small">{m.siteIds.length ? m.siteIds.map(siteName).join(", ") : tr("biz.allSites")}</span> },
   ];
@@ -201,7 +204,7 @@ export function BusinessDetailPage() {
       key: "status",
       header: tr("c.status"),
       render: (i) => {
-        const late = i.status === "issued" && i.dueOn < dubaiToday();
+        const late = i.status === "issued" && i.dueOn < localToday();
         return <Badge tone={i.status === "paid" ? "ok" : late ? "bad" : i.status === "void" ? "neutral" : "warn"}>{late ? tr("biz.inv.overdue") : tr(`biz.inv.${i.status}`)}</Badge>;
       },
     },
@@ -224,7 +227,7 @@ export function BusinessDetailPage() {
       <PageHeader
         back={{ to: "/customers?tab=business", label: tr("cu.tab.business") }}
         title={b.name}
-        subtitle={[b.trn && `${tr("biz.f.trn")} ${b.trn}`, b.billingEmail, tr("biz.termsLine", { days: b.paymentTermsDays, limit: fmt.money(b.creditLimitFils) })].filter(Boolean).join(" · ")}
+        subtitle={[b.trn && `${tr("biz.f.taxId")} ${b.trn}`, b.billingEmail, tr("biz.termsLine", { days: b.paymentTermsDays, limit: fmt.money(b.creditLimitFils) })].filter(Boolean).join(" · ")}
         actions={
           <>
             <Link className="btn secondary small" to={`/bookings?businessId=${b.id}`}>{tr("biz.viewBookings")}</Link>
@@ -267,7 +270,7 @@ export function BusinessDetailPage() {
                 {b.invites.map((i, k) => (
                   <div key={k} className="list-item">
                     <div className="grow">
-                      <div className="small strong">{i.phone}</div>
+                      <div className="small strong">{fmt.phone(i.phone)}</div>
                       <div className="hint">{tr("biz.invitedOn", { date: fmt.date(i.createdAt) })}</div>
                     </div>
                     <Badge>{memberRole(tr, i.role)}</Badge>
@@ -310,7 +313,7 @@ export function BusinessDetailPage() {
             <Field label={tr("biz.f.name")} className="span-all">
               <TextInput value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
             </Field>
-            <Field label={tr("biz.f.trn")}>
+            <Field label={tr("biz.f.taxId")}>
               <TextInput value={edit.trn} onChange={(e) => setEdit({ ...edit, trn: e.target.value })} />
             </Field>
             <Field label={tr("biz.f.billingEmail")}>
@@ -329,8 +332,8 @@ export function BusinessDetailPage() {
             <Field label={tr("biz.site.name")}>
               <TextInput value={site.name} placeholder={tr("biz.site.namePlaceholder")} onChange={(e) => setSite({ ...site, name: e.target.value })} />
             </Field>
-            <Field label={tr("biz.site.areaM2")}>
-              <TextInput type="number" min={1} value={site.areaM2} onChange={(e) => setSite({ ...site, areaM2: e.target.value })} />
+            <Field label={tr("biz.site.sqft")}>
+              <TextInput type="number" min={1} value={site.sqft} onChange={(e) => setSite({ ...site, sqft: e.target.value })} />
             </Field>
             <Field label={tr("biz.site.line1")} className="span-all">
               <TextInput value={site.line1} placeholder={tr("biz.site.line1Placeholder")} onChange={(e) => setSite({ ...site, line1: e.target.value })} />
@@ -348,7 +351,7 @@ export function BusinessDetailPage() {
               <TextInput value={site.contactName} onChange={(e) => setSite({ ...site, contactName: e.target.value })} />
             </Field>
             <Field label={tr("biz.site.contactPhone")}>
-              <TextInput type="tel" value={site.contactPhone} onChange={(e) => setSite({ ...site, contactPhone: e.target.value })} />
+              <TextInput type="tel" value={site.contactPhone} placeholder="(310) 555-0123" onChange={(e) => setSite({ ...site, contactPhone: e.target.value })} />
             </Field>
           </FormGrid>
         )}
@@ -392,7 +395,7 @@ export function BusinessDetailPage() {
         {dialog === "member" && (
           <>
             <Field label={tr("c.phone")}>
-              <TextInput type="tel" value={mem.phone} placeholder="+971 50 123 4567" onChange={(e) => setMem({ ...mem, phone: e.target.value })} />
+              <TextInput type="tel" value={mem.phone} placeholder="(310) 555-0123" onChange={(e) => setMem({ ...mem, phone: e.target.value })} />
             </Field>
             <Field label={tr("biz.col.role")} hint={tr("biz.roleHint")}>
               <Select value={mem.role} onChange={(e) => setMem({ ...mem, role: e.target.value })} options={["owner", "site_manager", "billing"].map((r) => ({ value: r, label: memberRole(tr, r) }))} />

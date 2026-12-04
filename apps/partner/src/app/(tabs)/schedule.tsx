@@ -6,7 +6,8 @@ import { useT } from "../../lib/i18n";
 import { usePartner } from "../../lib/partner";
 import { useWork } from "../../lib/work";
 import { useApi } from "../../hooks/useApi";
-import { addDays, dateAtNoon, dubaiDate, weekday } from "../../lib/dates";
+import { TIME_ZONE } from "@petals/shared";
+import { addDays, clockTime, dateAtNoon, localDate, weekday } from "../../lib/dates";
 import type { JobListItem, TimeOff } from "../../lib/types";
 import { Loader, SosButton } from "../../components/common";
 import { EmptyState } from "../../components/EmptyState";
@@ -19,7 +20,7 @@ export default function Schedule() {
   const theme = useTheme();
   const { me } = usePartner();
   const work = useWork();
-  const today = dubaiDate();
+  const today = localDate();
   const [view, setView] = useState<"day" | "week">("day");
   const [day, setDay] = useState(today);
   const [weekStart, setWeekStart] = useState(today);
@@ -37,8 +38,8 @@ export default function Schedule() {
     (avail && !avail.days.includes(weekday(d))) || (timeOff.data ?? []).some((o) => o.fromDate <= d && o.toDate >= d);
   const list = (jobs.data ?? []).filter((j) => j.status !== "cancelled");
   const label = (d: string) => (d === today ? t("schedule.today", { date: tx.dt(dateAtNoon(d), { time: false }) }) : tx.dt(dateAtNoon(d), { time: false }));
-  const loc = tx.locale === "es" ? "es-ES" : "en-GB";
-  const dayName = (d: string) => new Intl.DateTimeFormat(loc, { weekday: "short", timeZone: "Asia/Dubai" }).format(dateAtNoon(d));
+  const loc = tx.locale === "es" ? "es-US" : "en-US";
+  const dayName = (d: string) => new Intl.DateTimeFormat(loc, { weekday: "short", timeZone: TIME_ZONE }).format(dateAtNoon(d));
 
   const arrows = (onPrev: () => void, onNext: () => void, title: string) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -117,7 +118,7 @@ export default function Schedule() {
                 {avail && !isOff(day) && list.length ? (
                   <Card style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: theme.primarySoft }}>
                     <IconBadge name="time-outline" />
-                    <T variant="bodyS" style={{ flex: 1 }}>{t("schedule.openUntil", { time: avail.to })}</T>
+                    <T variant="bodyS" style={{ flex: 1 }}>{t("schedule.openUntil", { time: clockTime(avail.to, tx.locale) })}</T>
                   </Card>
                 ) : null}
               </View>
@@ -128,7 +129,7 @@ export default function Schedule() {
                   <StatTile icon="cash-outline" tone="success" label={t("schedule.expected")} value={tx.money(expected)} />
                 </View>
                 {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((d) => {
-                  const dayJobs = list.filter((j) => dubaiDate(j.startAt) === d);
+                  const dayJobs = list.filter((j) => localDate(j.startAt) === d);
                   return (
                     <Card key={d} onPress={() => { setDay(d); setView("day"); }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

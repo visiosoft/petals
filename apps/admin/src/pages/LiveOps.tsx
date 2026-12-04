@@ -8,7 +8,7 @@ import { MapView, type MapPoint } from "../components/MapView";
 import { Modal } from "../components/Modal";
 import { ServiceSelect, ZoneSelect, useNames } from "../components/pickers";
 import { Badge, Card, ErrorText, Loading, PageHeader } from "../components/ui";
-import { dubaiToday, useFmt } from "../format";
+import { localToday, useFmt } from "../format";
 import { qs, useAction, useApi, useInterval } from "../hooks";
 import { useLocale } from "../locale";
 import { useRealtime } from "../realtime";
@@ -119,7 +119,7 @@ export function LiveOpsPage() {
   const alerts = data?.alerts ?? [];
   const sosAlerts = alerts.filter((a) => a.type === "sos");
   const otherAlerts = alerts.filter((a) => a.type !== "sos");
-  const today = dubaiToday();
+  const today = localToday();
 
   async function resolveSos() {
     const id = sos?.meta?.sosId;

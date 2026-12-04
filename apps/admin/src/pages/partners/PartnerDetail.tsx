@@ -1,7 +1,7 @@
 import { Icon } from "../../components/Icon";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import type { PartnerDetail } from "../../api/types";
+import type { BankDetails, PartnerDetail } from "../../api/types";
 import { api } from "../../auth";
 import { Field, MoneyInput, Radio, TextArea, TextInput } from "../../components/Field";
 import { Modal } from "../../components/Modal";
@@ -30,7 +30,7 @@ export function PartnerDetailPage() {
   const [kind, setKind] = useState<"bonus" | "deduction">("bonus");
   const [amount, setAmount] = useState("");
   const [bookingRef, setBookingRef] = useState("");
-  const [iban, setIban] = useState<{ holderName: string; iban: string; bankName: string | null } | null>(null);
+  const [bank, setBank] = useState<BankDetails | null>(null);
   const act = useAction();
   const reveal = useAction();
 
@@ -101,7 +101,7 @@ export function PartnerDetailPage() {
             <PartnerStatusBadge status={p.status ?? "active"} application={p.applicationStatus} online={p.online} />
             <Badge tone="brand">{tierLabel(tr, p.tier)}</Badge>
             <span>{p.code}</span>
-            {p.phone && <span>· {p.phone}</span>}
+            {p.phone && <span>· {fmt.phone(p.phone)}</span>}
             {p.profile.skills.length > 0 && <span>· {p.profile.skills.join(", ")}</span>}
             {p.profile.zoneIds.length > 0 && <span>· {p.profile.zoneIds.map((z) => zone(z)).join(", ")}</span>}
           </span>
@@ -161,14 +161,21 @@ export function PartnerDetailPage() {
                 <div>
                   <div className="strong">{p.bank.bankName ?? "—"}</div>
                   <div className="small">{p.bank.holderName}</div>
-                  <div className="mono">{iban ? iban.iban : `•••• ${p.bank.last4}`}</div>
+                  {bank ? (
+                    <div className="mono">
+                      <div>{tr("pt.routingNumber")}: {bank.routingNumber}</div>
+                      <div>{tr("pt.accountNumber")}: {bank.accountNumber}</div>
+                    </div>
+                  ) : (
+                    <div className="mono">•••• {p.bank.last4}</div>
+                  )}
                 </div>
-                {canBank && !iban && (
-                  <button className="btn secondary small" disabled={reveal.busy} onClick={() => void reveal.run(() => api.get<{ holderName: string; iban: string; bankName: string | null }>(`/v1/admin/partners/${id}/bank`), (r) => setIban(r))}>
-                    {tr("pt.revealIban")}
+                {canBank && !bank && (
+                  <button className="btn secondary small" disabled={reveal.busy} onClick={() => void reveal.run(() => api.get<BankDetails>(`/v1/admin/partners/${id}/bank`), (r) => setBank(r))}>
+                    {tr("pt.revealBank")}
                   </button>
                 )}
-                {iban && <p className="hint">{tr("pt.ibanLogged")}</p>}
+                {bank && <p className="hint">{tr("pt.bankLogged")}</p>}
                 <ErrorText error={reveal.error} />
               </div>
             ) : (
@@ -220,7 +227,7 @@ export function PartnerDetailPage() {
               <Radio name="adj" checked={kind === "bonus"} onChange={() => setKind("bonus")} label={tr("pt.adj.bonus")} />
               <Radio name="adj" checked={kind === "deduction"} onChange={() => setKind("deduction")} label={tr("pt.adj.deduction")} />
             </div>
-            <Field label={tr("c.amountAed")}>
+            <Field label={tr("c.amountUsd")}>
               <MoneyInput value={amount} onChange={setAmount} required />
             </Field>
             {kind === "deduction" && (

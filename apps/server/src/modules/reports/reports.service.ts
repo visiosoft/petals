@@ -14,7 +14,7 @@ import {
 } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { enqueue } from "../../lib/queue";
-import { addMinutes, dubaiDayStart, dubaiParts, fromDubai } from "../../lib/time";
+import { TIME_ZONE, addMinutes, localDayOffset, localDayStart, localParts, fromLocal } from "../../lib/time";
 import { notify } from "../notifications/notify";
 import { shortName } from "../bookings/booking.state";
 
@@ -62,7 +62,7 @@ async function bookingRows(ctx: AppContext, from: Date, to: Date, zoneId?: strin
   });
 }
 
-/** Paid extra charges per booking (amount before VAT, and VAT), for revenue figures. */
+/** Paid extra charges per booking (amount before tax, and tax), for revenue figures. */
 async function paidExtras(ctx: AppContext, bookingIds: string[]) {
   const rows = bookingIds.length ? await ctx.db.select().from(extraCharges).where(and(inArray(extraCharges.bookingId, bookingIds), eq(extraCharges.status, "paid"))) : [];
   const byBooking = new Map<string, { amountFils: number; vatFils: number }>();
@@ -76,9 +76,9 @@ async function paidExtras(ctx: AppContext, bookingIds: string[]) {
 /** Admin › Overview. */
 export async function overview(ctx: AppContext, zoneId?: string) {
   const now = ctx.now();
-  const today = dubaiDayStart(now);
-  const lastWeekSameDay = addMinutes(today, -7 * 1440);
-  const [todayRows, lastWeekRows] = await Promise.all([bookingRows(ctx, today, addMinutes(today, 1440), zoneId), bookingRows(ctx, lastWeekSameDay, addMinutes(lastWeekSameDay, 1440), zoneId)]);
+  const today = localDayStart(now);
+  const lastWeekSameDay = localDayOffset(now, -7);
+  const [todayRows, lastWeekRows] = await Promise.all([bookingRows(ctx, today, localDayOffset(now, 1), zoneId), bookingRows(ctx, lastWeekSameDay, localDayOffset(now, -6), zoneId)]);
   const notCancelled = (r: { status: string }) => r.status !== "cancelled";
   const extras = await paidExtras(ctx, [...todayRows, ...lastWeekRows].map((r) => r.id));
   const withExtras = (r: { id: string; totalFils: number }) => r.totalFils + (extras.get(r.id)?.amountFils ?? 0) + (extras.get(r.id)?.vatFils ?? 0);
@@ -95,7 +95,7 @@ export async function overview(ctx: AppContext, zoneId?: string) {
   const byHour = (rs: typeof todayRows) => {
     const h: Record<string, number> = {};
     for (const r of rs.filter(notCancelled)) {
-      const hour = dubaiParts(r.startAt).time.slice(0, 2);
+      const hour = localParts(r.startAt).time.slice(0, 2);
       h[hour] = (h[hour] ?? 0) + 1;
     }
     return h;
@@ -103,7 +103,7 @@ export async function overview(ctx: AppContext, zoneId?: string) {
   const late = todayRows.filter((r) => (r.lateMinutes ?? 0) > 0 && notCancelled(r));
   const done = finished?.n ?? 0;
   return {
-    date: dubaiParts(now).date,
+    date: localParts(now).date,
     bookingsToday: todayRows.filter(notCancelled).length,
     bookingsLastWeek: lastWeekRows.filter(notCancelled).length,
     liveJobs: todayRows.filter((r) => LIVE.includes(r.status as (typeof LIVE)[number])).length,
@@ -125,8 +125,8 @@ export async function overview(ctx: AppContext, zoneId?: string) {
 
 /** Admin › Live operations: today's jobs by status, partners online, alerts. Refreshed by websocket events. */
 export async function liveBoard(ctx: AppContext, zoneId?: string) {
-  const today = dubaiDayStart(ctx.now());
-  const rows = await bookingRows(ctx, today, addMinutes(today, 1440), zoneId);
+  const today = localDayStart(ctx.now());
+  const rows = await bookingRows(ctx, today, localDayOffset(ctx.now(), 1), zoneId);
   const unassigned = rows.filter((r) => ["confirmed", "rescheduled"].includes(r.status));
   const columns = {
     unassigned,
@@ -152,6 +152,8 @@ export async function liveBoard(ctx: AppContext, zoneId?: string) {
   };
 }
 
+const clockTime = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(d);
+
 /** Everything ops should look at now (design: Alerts panel). */
 export async function liveAlerts(ctx: AppContext) {
   const now = ctx.now();
@@ -165,7 +167,7 @@ export async function liveAlerts(ctx: AppContext) {
     .select()
     .from(bookings)
     .where(and(inArray(bookings.status, ["confirmed", "rescheduled"]), lt(bookings.startAt, soon), gte(bookings.startAt, addMinutes(now, -60))));
-  for (const b of unassigned) alerts.push({ type: "unassigned", bookingId: b.id, ref: b.ref, message: `${b.ref} · ${(b.addressSnapshot as { area?: string }).area ?? ""} · starts ${dubaiParts(b.startAt).time}`, at: b.startAt, severity: "high" });
+  for (const b of unassigned) alerts.push({ type: "unassigned", bookingId: b.id, ref: b.ref, message: `${b.ref} · ${(b.addressSnapshot as { area?: string }).area ?? ""} · starts ${clockTime(b.startAt)}`, at: b.startAt, severity: "high" });
 
   const late = await ctx.db
     .select()
@@ -251,14 +253,14 @@ export async function adminBookingList(
 
 export async function reports(ctx: AppContext, opts: { months?: number; zoneId?: string } = {}) {
   const months = opts.months ?? 6;
-  const now = dubaiParts(ctx.now()).date;
+  const now = localParts(ctx.now()).date;
   const [y, m] = now.split("-").map(Number) as [number, number];
   const monthKeys = Array.from({ length: months }, (_, i) => {
     const d = new Date(Date.UTC(y, m - 1 - (months - 1 - i), 1));
     return d.toISOString().slice(0, 7);
   });
-  const from = fromDubai(`${monthKeys[0]}-01`);
-  const to = addMinutes(dubaiDayStart(ctx.now()), 1440);
+  const from = fromLocal(`${monthKeys[0]}-01`);
+  const to = localDayOffset(ctx.now(), 1);
   const zone = opts.zoneId ? [eq(bookings.zoneId, opts.zoneId)] : [];
   const rows = await ctx.db
     .select({ b: bookings, serviceEn: services.nameEn })
@@ -266,7 +268,7 @@ export async function reports(ctx: AppContext, opts: { months?: number; zoneId?:
     .innerJoin(services, eq(services.id, bookings.serviceId))
     .where(and(gte(bookings.startAt, from), lt(bookings.startAt, to), ...zone));
 
-  const monthOf = (d: Date) => dubaiParts(d).date.slice(0, 7);
+  const monthOf = (d: Date) => localParts(d).date.slice(0, 7);
   const done = rows.filter((r) => ["completed", "closed", "disputed"].includes(r.b.status));
   const extras = await paidExtras(ctx, done.map((r) => r.b.id));
   const revenueByMonth = monthKeys.map((k) => ({ month: k, revenueFils: done.filter((r) => monthOf(r.b.startAt) === k).reduce((s, r) => s + r.b.subtotalFils + (extras.get(r.b.id)?.amountFils ?? 0), 0), bookings: done.filter((r) => monthOf(r.b.startAt) === k).length }));

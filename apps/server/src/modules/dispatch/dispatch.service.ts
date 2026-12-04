@@ -4,7 +4,7 @@ import { bookings, customerFavourites, jobAssignments, jobOffers, partnerProfile
 import { AppError } from "../../lib/errors";
 import { distanceKm, etaMinutes } from "../../lib/geo";
 import { cancelJob, enqueue } from "../../lib/queue";
-import { addMinutes, dubaiDayStart, dubaiParts } from "../../lib/time";
+import { addMinutes, localDayOffset, localDayStart, localParts } from "../../lib/time";
 import { busyPartnerIds, eligiblePartners, worksAt, type Availability } from "../catalog/availability.service";
 import { activePartnerIds, getBooking, logEvent, transition, broadcastBooking, shortName } from "../bookings/booking.state";
 import { notify } from "../notifications/notify";
@@ -30,7 +30,7 @@ export interface Candidate {
 export async function rankCandidates(ctx: AppContext, b: Booking, opts: { includeDeclined?: boolean } = {}): Promise<Candidate[]> {
   const [cfg, service] = await Promise.all([getSetting(ctx, "dispatch"), ctx.db.query.services.findFirst({ where: eq(services.id, b.serviceId) })]);
   if (!service) return [];
-  const date = dubaiParts(b.startAt).date;
+  const date = localParts(b.startAt).date;
   const pool = (await eligiblePartners(ctx, service.slug, date)).filter((p) => worksAt(p, b.startAt, b.durationMin, b.zoneId));
   if (!pool.length) return [];
   const busy = await busyPartnerIds(ctx, pool.map((p) => p.userId), b.startAt, b.endAt, 30, b.id);
@@ -42,12 +42,12 @@ export async function rankCandidates(ctx: AppContext, b: Booking, opts: { includ
   );
   if (b.preferredPartnerId) favourites.add(b.preferredPartnerId);
 
-  const dayStart = dubaiDayStart(b.startAt);
+  const dayStart = localDayStart(b.startAt);
   const perDay = await ctx.db
     .select({ partnerId: jobAssignments.partnerId, n: count() })
     .from(jobAssignments)
     .innerJoin(bookings, eq(bookings.id, jobAssignments.bookingId))
-    .where(and(inArray(jobAssignments.partnerId, pool.map((p) => p.userId)), eq(jobAssignments.active, true), gte(bookings.startAt, dayStart), lt(bookings.startAt, addMinutes(dayStart, 1440))))
+    .where(and(inArray(jobAssignments.partnerId, pool.map((p) => p.userId)), eq(jobAssignments.active, true), gte(bookings.startAt, dayStart), lt(bookings.startAt, localDayOffset(b.startAt, 1))))
     .groupBy(jobAssignments.partnerId);
   const names = await ctx.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, pool.map((p) => p.userId)));
 
@@ -158,7 +158,7 @@ async function sendOffer(ctx: AppContext, b: Booking, slot: number, c: Candidate
   const partner = await ctx.db.query.partnerProfiles.findFirst({ where: eq(partnerProfiles.userId, c.partnerId) });
   const view = await offerView(ctx, offer!);
   ctx.bus.emit(`user:${c.partnerId}`, "offer.new", view);
-  await notify(ctx, c.partnerId, "new_offer", { payout: { aed: b.partnerPayFils }, service: view.serviceEn, area: view.area, when: b.startAt }, { offerId: offer!.id, bookingId: b.id });
+  await notify(ctx, c.partnerId, "new_offer", { payout: { usd: b.partnerPayFils }, service: view.serviceEn, area: view.area, when: b.startAt }, { offerId: offer!.id, bookingId: b.id });
   if ((partner?.availability as Availability | undefined)?.autoAccept) await acceptOffer(ctx, c.partnerId, offer!.id);
   return offer!;
 }
@@ -283,7 +283,7 @@ export async function assignPartner(ctx: AppContext, bookingId: string, partnerI
     message: `${shortName((await ctx.db.query.users.findFirst({ where: eq(users.id, partnerId) }))?.name)} assigned (${opts.by})`,
     meta: { partnerId, slot, score: opts.score },
   });
-  await notify(ctx, partnerId, "job_assigned", { service: service?.nameEn ?? "", area: (b.addressSnapshot as { area?: string }).area ?? "", when: b.startAt, payout: { aed: b.partnerPayFils } }, { bookingId: b.id });
+  await notify(ctx, partnerId, "job_assigned", { service: service?.nameEn ?? "", area: (b.addressSnapshot as { area?: string }).area ?? "", when: b.startAt, payout: { usd: b.partnerPayFils } }, { bookingId: b.id });
   ctx.bus.emit(`user:${partnerId}`, "job.assigned", { bookingId: b.id });
 
   const remaining = await openSlots(ctx, b);

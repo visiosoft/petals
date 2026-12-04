@@ -82,7 +82,7 @@ async function applyBookingPayment(ctx: AppContext, bookingId: string, amountFil
   } else if (b.paymentStatus === "unpaid" && b.holdExpiresAt) {
     // Money has arrived, so the slot is no longer released on the hold timer.
     await ctx.db.update(bookings).set({ holdExpiresAt: null }).where(eq(bookings.id, bookingId));
-    await logEvent(ctx, bookingId, "note", actor, { message: `Part payment received · booking kept, AED ${((b.totalFils - towardsPrice) / 100).toFixed(2)} still to pay` });
+    await logEvent(ctx, bookingId, "note", actor, { message: `Part payment received · booking kept, $${((b.totalFils - towardsPrice) / 100).toFixed(2)} still to pay` });
     broadcastBooking(ctx, b);
   }
 }
@@ -233,7 +233,7 @@ export async function markPaid(
 /**
  * Refunds part or all of what was paid. Card payments go back to the card;
  * wallet, cash and bank payments go to the wallet unless `destination` says otherwise.
- * Admin refunds are capped by role (Ops ≤ AED 200, Support ≤ AED 500).
+ * Admin refunds are capped by role (Ops ≤ $100, Support ≤ $250).
  */
 export async function refundBooking(
   ctx: AppContext,
@@ -245,12 +245,12 @@ export async function refundBooking(
   if (opts.actor.role === "admin") {
     if (!opts.actor.adminRole || !adminCan(opts.actor.adminRole, "payments.refund")) throw new AppError(403, "forbidden", "Not allowed");
     const limit = REFUND_LIMIT_FILS[opts.actor.adminRole];
-    if (limit !== null && amountFils > limit) throw new AppError(403, "refund_over_limit", `Your role can refund up to AED ${(limit / 100).toFixed(0)}`);
+    if (limit !== null && amountFils > limit) throw new AppError(403, "refund_over_limit", `Your role can refund up to $${(limit / 100).toFixed(0)}`);
   }
   const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
   if (!b) throw new AppError(404, "not_found", "Booking not found");
   const refundable = b.paidFils - b.refundedFils;
-  if (amountFils > refundable) throw new AppError(400, "refund_too_large", `At most AED ${(refundable / 100).toFixed(2)} can be refunded`);
+  if (amountFils > refundable) throw new AppError(400, "refund_too_large", `At most $${(refundable / 100).toFixed(2)} can be refunded`);
 
   let remaining = amountFils;
   let destination: "card" | "wallet" = "wallet";
@@ -306,10 +306,10 @@ export async function refundBooking(
     .set({ refundedFils: refunded, paymentStatus: refunded >= b.paidFils ? "refunded" : "partially_refunded" })
     .where(eq(bookings.id, bookingId));
   await logEvent(ctx, bookingId, "refund", { id: opts.actor.id, role: opts.actor.role === "customer" ? "customer" : opts.actor.role }, {
-    message: `Refund AED ${(amountFils / 100).toFixed(2)} · ${opts.reason}`,
+    message: `Refund $${(amountFils / 100).toFixed(2)} · ${opts.reason}`,
     meta: { amountFils, destination },
   });
-  await notify(ctx, b.customerId, "refund_issued", { amount: { aed: amountFils }, destination: destination === "card" ? "your card (3–5 days)" : "your Petals wallet" }, { bookingId });
+  await notify(ctx, b.customerId, "refund_issued", { amount: { usd: amountFils }, destination: destination === "card" ? "your card (3–5 days)" : "your Petals wallet" }, { bookingId });
   return { refundedFils: amountFils, destination };
 }
 
@@ -326,7 +326,7 @@ async function payTip(ctx: AppContext, bookingId: string, tipFils: number) {
   const customer = await ctx.db.query.users.findFirst({ where: eq(users.id, b.customerId), columns: { name: true } });
   for (const { partnerId } of partners) {
     await post(ctx, { account: "partner_earnings", ownerId: partnerId, amountFils: each, kind: "tip", bookingId, note: b.ref });
-    await notify(ctx, partnerId, "tip_received", { amount: { aed: each }, customer: customer?.name?.split(" ")[0] ?? "your customer" }, { bookingId });
+    await notify(ctx, partnerId, "tip_received", { amount: { usd: each }, customer: customer?.name?.split(" ")[0] ?? "your customer" }, { bookingId });
   }
   await ctx.db.update(ratings).set({ tipFils }).where(eq(ratings.bookingId, bookingId));
 }

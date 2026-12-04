@@ -55,7 +55,7 @@ export class StripePaymentProvider implements PaymentProvider {
     const session = await this.stripe.checkout.sessions.create({
       mode: "payment",
       client_reference_id: input.paymentId,
-      line_items: [{ quantity: 1, price_data: { currency: "aed", unit_amount: input.amountFils, product_data: { name: input.description } } }],
+      line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: input.amountFils, product_data: { name: input.description } } }],
       ...(input.providerCustomerId ? { customer: input.providerCustomerId } : { customer_creation: "always" as const }),
       ...(input.customerEmail && !input.providerCustomerId && { customer_email: input.customerEmail }),
       payment_intent_data: {
@@ -73,7 +73,7 @@ export class StripePaymentProvider implements PaymentProvider {
     try {
       const pi = await this.stripe.paymentIntents.create({
         amount: input.amountFils,
-        currency: "aed",
+        currency: "usd",
         customer: input.providerCustomerId,
         payment_method: input.providerMethodId,
         off_session: true,

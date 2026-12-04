@@ -1,3 +1,4 @@
+import { isValidAccountNumber, isValidRoutingNumber, normalizeDigits } from "@petals/shared";
 import { and, asc, count, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
@@ -21,22 +22,29 @@ import {
 import { decrypt, encrypt } from "../../lib/crypto";
 import { AppError } from "../../lib/errors";
 import { nextPartnerCode } from "../../lib/refs";
-import { addDays, dubaiDayStart, dubaiParts, fromDubai } from "../../lib/time";
+import { addDays, localDayStart, localParts, fromLocal } from "../../lib/time";
 import { REQUIRED_DOCUMENTS } from "../catalog/availability.service";
 import { notify } from "../notifications/notify";
 import { audit } from "../auth/admin.service";
 import { balance, entries, post } from "../money/ledger.service";
 
-export const DOCUMENT_TYPES = ["emirates_id_front", "emirates_id_back", "visa", "health_card", "selfie", "driving_licence", "training"] as const;
+export const DOCUMENT_TYPES = ["id_front", "id_back", "work_authorization", "selfie", "driving_licence", "training"] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 const DOC_NAMES: Record<string, string> = {
-  emirates_id_front: "Emirates ID",
-  emirates_id_back: "Emirates ID",
-  visa: "Residence visa",
-  health_card: "Health card",
-  driving_licence: "Driving licence",
+  id_front: "Driver's license or state ID",
+  id_back: "Driver's license or state ID",
+  work_authorization: "Work authorization",
+  driving_licence: "Driver's license",
   selfie: "Selfie",
   training: "Training certificate",
+};
+const DOC_NAMES_ES: Record<string, string> = {
+  id_front: "licencia de conducir o identificación estatal",
+  id_back: "licencia de conducir o identificación estatal",
+  work_authorization: "autorización de trabajo",
+  driving_licence: "licencia de conducir",
+  selfie: "selfie",
+  training: "certificado de formación",
 };
 
 /** Training quiz (design: 5 questions). Answers are option indexes. */
@@ -64,7 +72,7 @@ export async function partnerMe(ctx: AppContext, userId: string) {
   const docs = await ctx.db.select().from(partnerDocuments).where(eq(partnerDocuments.partnerId, userId)).orderBy(desc(partnerDocuments.createdAt));
   const latestDocs = DOCUMENT_TYPES.map((t) => docs.find((d) => d.type === t)).filter(Boolean) as typeof docs;
   const bank = await ctx.db.query.partnerBankAccounts.findFirst({ where: eq(partnerBankAccounts.partnerId, userId) });
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   const steps = {
     about: !!(p.fullName && p.dateOfBirth && p.nationality && p.homeArea),
     documents: REQUIRED_DOCUMENTS.every((t) => latestDocs.some((d) => d.type === t && d.status !== "rejected")),
@@ -139,8 +147,8 @@ export async function updatePartnerProfile(
 export async function addDocument(ctx: AppContext, userId: string, input: { type: DocumentType; fileKey: string; expiresOn?: string | null }) {
   const upload = await ctx.db.query.uploads.findFirst({ where: eq(uploads.key, input.fileKey) });
   if (!upload || upload.ownerId !== userId) throw new AppError(400, "invalid_upload", "Upload the photo first");
-  if (["emirates_id_back", "visa", "health_card"].includes(input.type) && !input.expiresOn) throw new AppError(400, "expiry_required", "Enter the expiry date");
-  const today = dubaiParts(ctx.now()).date;
+  if (input.type === "id_back" && !input.expiresOn) throw new AppError(400, "expiry_required", "Enter the expiry date");
+  const today = localParts(ctx.now()).date;
   if (input.expiresOn && input.expiresOn < today) throw new AppError(400, "document_expired", "This document has expired");
   await ctx.db.insert(partnerDocuments).values({ partnerId: userId, type: input.type, fileKey: input.fileKey, expiresOn: input.expiresOn ?? null, createdAt: ctx.now() });
   const p = await ctx.db.query.partnerProfiles.findFirst({ where: eq(partnerProfiles.userId, userId) });
@@ -148,44 +156,25 @@ export async function addDocument(ctx: AppContext, userId: string, input: { type
   return partnerMe(ctx, userId);
 }
 
-/** UAE IBAN: "AE" + 2 check digits + 19 digits, ISO 13616 mod-97 check. */
-export function validIban(raw: string): string | null {
-  const iban = raw.replace(/\s+/g, "").toUpperCase();
-  if (!/^AE\d{21}$/.test(iban)) return null;
-  const rearranged = iban.slice(4) + iban.slice(0, 4);
-  const numeric = rearranged.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
-  let rem = 0;
-  for (const ch of numeric) rem = (rem * 10 + Number(ch)) % 97;
-  return rem === 1 ? iban : null;
-}
-
-const UAE_BANKS: Record<string, string> = {
-  "033": "Mashreq",
-  "026": "Emirates NBD",
-  "035": "First Abu Dhabi Bank",
-  "030": "Abu Dhabi Commercial Bank",
-  "023": "Dubai Islamic Bank",
-  "046": "Commercial Bank of Dubai",
-  "050": "RAKBANK",
-  "024": "Emirates Islamic",
-};
-
-export async function setBankAccount(ctx: AppContext, userId: string, input: { holderName: string; iban: string }) {
-  const iban = validIban(input.iban);
-  if (!iban) throw new AppError(400, "invalid_iban", "That IBAN isn't valid");
-  const bankName = UAE_BANKS[iban.slice(4, 7)] ?? null;
-  const values = { holderName: input.holderName.trim(), ibanEnc: encrypt(iban, ctx.config.dataEncryptionKey), ibanLast4: iban.slice(-4), bankName };
+export async function setBankAccount(ctx: AppContext, userId: string, input: { holderName: string; routingNumber: string; accountNumber: string }) {
+  if (!isValidRoutingNumber(input.routingNumber)) throw new AppError(400, "invalid_routing_number", "That routing number isn't valid");
+  if (!isValidAccountNumber(input.accountNumber)) throw new AppError(400, "invalid_account_number", "That account number isn't valid");
+  const routing = normalizeDigits(input.routingNumber);
+  const account = normalizeDigits(input.accountNumber);
+  // The "iban" columns hold the encrypted routing and account numbers, and the account's last 4 digits.
+  const values = { holderName: input.holderName.trim(), ibanEnc: encrypt(`${routing}:${account}`, ctx.config.dataEncryptionKey), ibanLast4: account.slice(-4), bankName: null };
   await ctx.db.insert(partnerBankAccounts).values({ partnerId: userId, ...values }).onConflictDoUpdate({ target: partnerBankAccounts.partnerId, set: values });
-  return { holderName: values.holderName, last4: values.ibanLast4, bankName };
+  return { holderName: values.holderName, last4: values.ibanLast4, bankName: values.bankName };
 }
 
-/** Full IBAN for Finance when paying out (audited). */
-export async function revealIban(ctx: AppContext, partnerId: string, admin: { id: string; adminRole: AdminRole }) {
+/** Full bank details for Finance when paying out (audited). */
+export async function revealBankAccount(ctx: AppContext, partnerId: string, admin: { id: string; adminRole: AdminRole }) {
   if (!["finance", "super_admin"].includes(admin.adminRole)) throw new AppError(403, "forbidden", "Only Finance can see bank details");
   const bank = await ctx.db.query.partnerBankAccounts.findFirst({ where: eq(partnerBankAccounts.partnerId, partnerId) });
   if (!bank) throw new AppError(404, "not_found", "No bank account");
-  await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "partner.iban_viewed", entity: "partner", entityId: partnerId });
-  return { holderName: bank.holderName, iban: decrypt(bank.ibanEnc, ctx.config.dataEncryptionKey), bankName: bank.bankName };
+  await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "partner.bank_viewed", entity: "partner", entityId: partnerId });
+  const [routingNumber, accountNumber] = decrypt(bank.ibanEnc, ctx.config.dataEncryptionKey).split(":") as [string, string];
+  return { holderName: bank.holderName, routingNumber, accountNumber, bankName: bank.bankName };
 }
 
 export async function submitQuiz(ctx: AppContext, userId: string, answers: number[]) {
@@ -238,7 +227,7 @@ export async function setOnline(ctx: AppContext, userId: string, online: boolean
   const p = await ensurePartnerProfile(ctx, userId);
   if (online) {
     if (p.applicationStatus !== "approved") throw new AppError(403, "not_approved", "You can go online once you're approved");
-    const today = dubaiParts(ctx.now()).date;
+    const today = localParts(ctx.now()).date;
     const expired = await ctx.db
       .select({ type: partnerDocuments.type })
       .from(partnerDocuments)
@@ -271,7 +260,7 @@ export async function addTimeOff(ctx: AppContext, userId: string, input: { fromD
 }
 
 export async function listTimeOff(ctx: AppContext, userId: string) {
-  return ctx.db.select().from(partnerTimeOff).where(and(eq(partnerTimeOff.partnerId, userId), gte(partnerTimeOff.toDate, dubaiParts(ctx.now()).date))).orderBy(asc(partnerTimeOff.fromDate));
+  return ctx.db.select().from(partnerTimeOff).where(and(eq(partnerTimeOff.partnerId, userId), gte(partnerTimeOff.toDate, localParts(ctx.now()).date))).orderBy(asc(partnerTimeOff.fromDate));
 }
 
 export async function removeTimeOff(ctx: AppContext, userId: string, id: string) {
@@ -295,17 +284,17 @@ export async function partnerStats(ctx: AppContext, userId: string) {
 
 export async function earningsSummary(ctx: AppContext, userId: string, period: "today" | "week" | "month") {
   const now = ctx.now();
-  const todayStart = dubaiDayStart(now);
-  const local = dubaiParts(now);
+  const todayStart = localDayStart(now);
+  const local = localParts(now);
   const from =
-    period === "today" ? todayStart : period === "week" ? fromDubai(addDays(local.date, -local.dow)) : fromDubai(`${local.date.slice(0, 8)}01`);
+    period === "today" ? todayStart : period === "week" ? fromLocal(addDays(local.date, -local.dow)) : fromLocal(`${local.date.slice(0, 8)}01`);
   const rows = await entries(ctx, "partner_earnings", userId, { from });
   const by = (kind: string) => rows.filter((r) => r.kind === kind).reduce((s, r) => s + r.amountFils, 0);
   const jobs = rows.filter((r) => r.kind === "job_pay").length;
   const days: Record<string, number> = {};
   for (const r of rows) {
     if (r.kind === "payout") continue;
-    const d = dubaiParts(r.createdAt).date;
+    const d = localParts(r.createdAt).date;
     days[d] = (days[d] ?? 0) + r.amountFils;
   }
   const cashHeld = await balance(ctx, "partner_cash", userId);
@@ -341,7 +330,7 @@ export async function recentRatings(ctx: AppContext, userId: string) {
 // ── Documents expiry (daily job) ─────────────────────────────────────────────
 
 export async function documentExpiryJob(ctx: AppContext) {
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   const docs = await ctx.db
     .select()
     .from(partnerDocuments)
@@ -353,7 +342,8 @@ export async function documentExpiryJob(ctx: AppContext) {
   for (const d of docs) {
     if (newest.get(`${d.partnerId}:${d.type}`)?.id !== d.id || !d.expiresOn) continue;
     const daysLeft = Math.round((Date.parse(d.expiresOn) - Date.parse(today)) / 86_400_000);
-    const name = DOC_NAMES[d.type] ?? d.type;
+    const owner = await ctx.db.query.users.findFirst({ where: eq(users.id, d.partnerId), columns: { locale: true } });
+    const name = (owner?.locale === "es" ? DOC_NAMES_ES : DOC_NAMES)[d.type] ?? d.type;
     if (daysLeft < 0) {
       if (!d.remindersSent.includes(0)) {
         await ctx.db.update(partnerDocuments).set({ remindersSent: [...d.remindersSent, 0] }).where(eq(partnerDocuments.id, d.id));
@@ -400,7 +390,7 @@ export async function adminPartnerList(ctx: AppContext, filter: "all" | "queue" 
     .from(partnerProfiles)
     .innerJoin(users, eq(users.id, partnerProfiles.userId))
     .orderBy(asc(partnerProfiles.createdAt));
-  const today = dubaiParts(ctx.now()).date;
+  const today = localParts(ctx.now()).date;
   const expiring = await ctx.db
     .select({ partnerId: partnerDocuments.partnerId, type: partnerDocuments.type, expiresOn: partnerDocuments.expiresOn })
     .from(partnerDocuments)
@@ -446,7 +436,7 @@ export async function adminPartnerDetail(ctx: AppContext, partnerId: string) {
     .where(eq(jobAssignments.partnerId, partnerId))
     .orderBy(desc(bookings.startAt))
     .limit(20);
-  const monthStart = fromDubai(`${dubaiParts(ctx.now()).date.slice(0, 8)}01`);
+  const monthStart = fromLocal(`${localParts(ctx.now()).date.slice(0, 8)}01`);
   const [earned] = await ctx.db
     .select({ total: sql<string>`coalesce(sum(${ledgerEntries.amountFils}), 0)` })
     .from(ledgerEntries)

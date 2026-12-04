@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { T, useAuth, useTheme } from "@petals/mobile";
 import { Async, Card, Empty, LinkBtn, Page } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
-import { dubaiDate } from "../../lib/dates";
+import { localDate } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import type { AppNotification } from "../../lib/types";
 
@@ -22,8 +22,8 @@ export default function Notifications() {
     else if (n.data?.issueId) router.push({ pathname: "/issues/[id]", params: { id: n.data.issueId } });
   }
 
-  const today = dubaiDate();
-  const isToday = (iso: string) => dubaiDate(0, new Date(iso)) === today;
+  const today = localDate();
+  const isToday = (iso: string) => localDate(0, new Date(iso)) === today;
 
   return (
     <Page

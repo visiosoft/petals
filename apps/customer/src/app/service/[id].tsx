@@ -10,7 +10,7 @@ import { useT } from "../../lib/i18n";
 import { bookHref } from "../../lib/nav";
 import { serviceIcon } from "../../lib/serviceIcon";
 
-/** Service detail: hero (swap the icon block for a photo later), services included, about, then a sticky "From AED X · Book now". */
+/** Service detail: hero (swap the icon block for a photo later), services included, about, then a sticky "From $X · Book now". */
 export default function ServiceDetail() {
   const { id, businessId, siteId } = useLocalSearchParams<{ id: string; businessId?: string; siteId?: string }>();
   const theme = useTheme();

@@ -5,9 +5,9 @@ import { api } from "../auth";
 import { useAction, useApi, usePermission, qs } from "../hooks";
 import { useLocale } from "../locale";
 import { useT } from "../strings";
-import { addMonths, dubaiMonth, filsToInput, toFils, useFmt } from "../format";
-import type { BusinessListRow, FinanceSummary, Invoice, PartnerBalance, PayoutRow, TransactionRow } from "../api/types";
-import { Badge, Card, ErrorText, Kpi, Money, Notice, PageHeader, Tabs } from "../components/ui";
+import { addMonths, filsToInput, localMonth, localToday, toFils, useFmt } from "../format";
+import type { BankDetails, BusinessListRow, FinanceSummary, Invoice, PartnerBalance, PayoutRow, TransactionRow } from "../api/types";
+import { Badge, Card, ErrorText, KV, Kpi, Money, Notice, PageHeader, Tabs } from "../components/ui";
 import { Table, type Column } from "../components/Table";
 import { Modal } from "../components/Modal";
 import { Field, FormGrid, MoneyInput, Radio, TextArea, TextInput } from "../components/Field";
@@ -22,11 +22,11 @@ export function FinancePage() {
   const fmt = useFmt();
   const { err } = useLocale();
   const [params, setParams] = useSearchParams();
-  const month = params.get("month") ?? dubaiMonth();
+  const month = params.get("month") ?? localMonth();
   const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) ?? "payouts");
   const [exportError, setExportError] = useState<string | null>(null);
   const summary = useApi<FinanceSummary>(`/v1/admin/finance/summary${qs({ month })}`);
-  const thisMonth = dubaiMonth();
+  const thisMonth = localMonth();
 
   const setMonth = (m: string) => {
     const p = new URLSearchParams(params);
@@ -76,7 +76,7 @@ export function FinancePage() {
       <ErrorText error={summary.error} onRetry={() => void summary.reload()} />
       <section className="grid kpis" aria-label={tr("fin.summary")}>
         <Kpi label={tr("fin.gross")} value={s ? fmt.money(s.grossFils) : "…"} hint={s ? tr("fin.bookingsCount", { n: s.bookings }) : undefined} />
-        <Kpi label={tr("fin.vat")} value={s ? fmt.money(s.vatFils) : "…"} />
+        {!!s?.vatFils && <Kpi label={tr("fin.tax")} value={fmt.money(s.vatFils)} />}
         <Kpi label={tr("fin.commission")} value={s ? fmt.money(s.netCommissionFils) : "…"} hint={tr("fin.commissionHint")} />
         <Kpi label={tr("fin.payoutsDue")} value={s ? fmt.money(s.payoutsDueFils) : "…"} hint={tr("fin.payoutsDueHint")} tone="warn" />
         <Kpi label={tr("fin.refunds")} value={s ? fmt.money(s.refundsFils) : "…"} tone="bad" hint={tr("fin.refundsHint")} />
@@ -107,9 +107,9 @@ function PayoutsTab({ month, onChanged }: { month: string; onChanged: () => void
   const balances = useApi<PartnerBalance[]>("/v1/admin/finance/balances");
   const payouts = useApi<PayoutRow[]>(`/v1/admin/finance/payouts${qs({ month })}`);
   const [paying, setPaying] = useState<PartnerBalance | null>(null);
-  const [iban, setIban] = useState<PartnerBalance | null>(null);
+  const [bankOf, setBankOf] = useState<PartnerBalance | null>(null);
   const canRecord = can("payouts.record");
-  const canSeeIban = role === "finance" || role === "super_admin";
+  const canSeeBank = role === "finance" || role === "super_admin";
 
   const held = (balances.data ?? []).flatMap((b) => b.heldForDisputes.map((h) => ({ ...h, name: b.name })));
 
@@ -160,9 +160,9 @@ function PayoutsTab({ month, onChanged }: { month: string; onChanged: () => void
       align: "right",
       render: (b) => (
         <div className="row gap8" style={{ justifyContent: "flex-end" }}>
-          {canSeeIban && b.bank && (
-            <button className="btn ghost xs" onClick={() => setIban(b)}>
-              {tr("fin.revealIban")}
+          {canSeeBank && b.bank && (
+            <button className="btn ghost xs" onClick={() => setBankOf(b)}>
+              {tr("fin.revealBank")}
             </button>
           )}
           {canRecord && (
@@ -222,7 +222,7 @@ function PayoutsTab({ month, onChanged }: { month: string; onChanged: () => void
           }}
         />
       )}
-      {iban && <IbanDialog balance={iban} onClose={() => setIban(null)} />}
+      {bankOf && <BankDialog balance={bankOf} onClose={() => setBankOf(null)} />}
     </>
   );
 }
@@ -307,13 +307,13 @@ function RecordPayoutDialog({ balance, onClose, onDone }: { balance: PartnerBala
   );
 }
 
-function IbanDialog({ balance, onClose }: { balance: PartnerBalance; onClose: () => void }) {
+function BankDialog({ balance, onClose }: { balance: PartnerBalance; onClose: () => void }) {
   const tr = useT();
-  const bank = useApi<{ holderName: string; iban: string; bankName: string | null }>(`/v1/admin/partners/${balance.partnerId}/bank`);
+  const bank = useApi<BankDetails>(`/v1/admin/partners/${balance.partnerId}/bank`);
   return (
     <Modal
       open
-      title={tr("fin.ibanTitle", { name: balance.name ?? "" })}
+      title={tr("fin.bankTitle", { name: balance.name ?? "" })}
       onClose={onClose}
       footer={
         <button className="btn primary" onClick={onClose}>
@@ -326,9 +326,14 @@ function IbanDialog({ balance, onClose }: { balance: PartnerBalance; onClose: ()
       {bank.data && (
         <div className="stack gap8">
           <span className="label">{bank.data.holderName}</span>
-          <div className="secret-box">{bank.data.iban.replace(/(.{4})/g, "$1 ").trim()}</div>
+          <KV
+            items={[
+              [tr("fin.routingNumber"), <span className="mono">{bank.data.routingNumber}</span>],
+              [tr("fin.accountNumber"), <span className="mono">{bank.data.accountNumber}</span>],
+            ]}
+          />
           <span className="hint">{bank.data.bankName ?? ""}</span>
-          <span className="hint">{tr("fin.ibanAudit")}</span>
+          <span className="hint">{tr("fin.bankAudit")}</span>
         </div>
       )}
     </Modal>
@@ -406,7 +411,7 @@ function InvoicesTab({ month }: { month: string }) {
   const [paying, setPaying] = useState<Invoice | null>(null);
   const canRecord = can("payouts.record");
   const bizName = (id: string | null) => (id ? businesses.data?.find((b) => b.id === id)?.name ?? "—" : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
 
   async function generate() {
     setGenerated(null);
@@ -425,7 +430,7 @@ function InvoicesTab({ month }: { month: string }) {
     { key: "period", header: tr("fin.col.period"), render: (i) => `${fmt.plainDate(i.periodStart)} – ${fmt.plainDate(i.periodEnd)}` },
     { key: "lines", header: tr("fin.col.lines"), wrap: true, render: (i) => <span className="small">{i.lines.map((l) => l.label).join(" · ")}</span> },
     { key: "sub", header: tr("fin.col.subtotal"), align: "right", render: (i) => <Money fils={i.subtotalFils} /> },
-    { key: "vat", header: tr("fin.col.vat"), align: "right", render: (i) => <Money fils={i.vatFils} /> },
+    ...(invoices.data?.some((i) => i.vatFils !== 0) ? [{ key: "tax", header: tr("fin.col.tax"), align: "right" as const, render: (i: Invoice) => <Money fils={i.vatFils} /> }] : []),
     { key: "total", header: tr("c.total"), align: "right", render: (i) => <Money fils={i.totalFils} strong /> },
     { key: "due", header: tr("fin.col.due"), render: (i) => fmt.plainDate(i.dueOn) },
     {

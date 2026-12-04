@@ -4,7 +4,7 @@ import type { Config } from "../config";
 
 /**
  * Every SMS goes through this interface, so Quo can be swapped for another
- * provider (Twilio, Unifonic…) without touching the rest of the code.
+ * provider (Twilio…) without touching the rest of the code.
  */
 export interface SmsProvider {
   readonly name: string;
@@ -98,6 +98,6 @@ export function createSmsProvider(config: Config, logger: Logger): SmsProvider {
 
 export function otpMessage(code: string, locale: "en" | "es"): string {
   return locale === "es"
-    ? `Tu código de Petals es ${code}. Caduca en 5 minutos. No lo compartas con nadie.`
+    ? `Tu código de Petals es ${code}. Vence en 5 minutos. No lo compartas con nadie.`
     : `Your Petals code is ${code}. It expires in 5 minutes. Don't share it with anyone.`;
 }

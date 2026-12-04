@@ -3,11 +3,11 @@ import { api } from "../../auth";
 import type { SettingsKey, SettingsMap } from "../../api/types";
 import { Field, FormGrid, MoneyInput, TextInput } from "../../components/Field";
 import { ErrorText } from "../../components/ui";
-import { filsToInput, bpsToPct, pctToBps, toFils } from "../../format";
+import { filsToInput, bpsToPct, feetToMeters, metersToFeet, pctToBps, toFils } from "../../format";
 import { useAction } from "../../hooks";
 import { useT } from "../../strings";
 
-export type SettingKind = "int" | "aed" | "pct" | "text" | "time";
+export type SettingKind = "int" | "money" | "feet" | "pct" | "text" | "time";
 
 export interface SettingField {
   name: string;
@@ -17,17 +17,19 @@ export interface SettingField {
 }
 
 function toInput(kind: SettingKind, v: unknown): string {
-  if (kind === "aed") return filsToInput(typeof v === "number" ? v : null);
+  if (kind === "money") return filsToInput(typeof v === "number" ? v : null);
+  if (kind === "feet") return typeof v === "number" ? String(metersToFeet(v)) : "";
   if (kind === "pct") return bpsToPct(typeof v === "number" ? v : null);
   return v == null ? "" : String(v);
 }
 
 function fromInput(kind: SettingKind, s: string): unknown {
-  if (kind === "aed") return toFils(s);
+  if (kind === "money") return toFils(s);
   if (kind === "pct") return pctToBps(s);
-  if (kind === "int") {
+  if (kind === "int" || kind === "feet") {
     const n = Number(s);
-    return s.trim() !== "" && Number.isFinite(n) ? n : null;
+    if (s.trim() === "" || !Number.isFinite(n)) return null;
+    return kind === "feet" ? feetToMeters(n) : n;
   }
   if (kind === "time") return /^\d\d:\d\d$/.test(s) ? s : null;
   return s;
@@ -94,12 +96,12 @@ export function SettingsForm<K extends SettingsKey>({
       <FormGrid cols={cols}>
         {fields.map((f) => (
           <Field key={f.name} label={f.label} hint={f.hint}>
-            {f.kind === "aed" ? (
+            {f.kind === "money" ? (
               <MoneyInput value={form[f.name] ?? ""} onChange={(v) => setForm((s) => ({ ...s, [f.name]: v }))} disabled={!canEdit} />
             ) : (
               <TextInput
                 type={f.kind === "time" ? "time" : "text"}
-                inputMode={f.kind === "int" || f.kind === "pct" ? "decimal" : undefined}
+                inputMode={f.kind === "int" || f.kind === "feet" || f.kind === "pct" ? "decimal" : undefined}
                 value={form[f.name] ?? ""}
                 onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))}
                 disabled={!canEdit}

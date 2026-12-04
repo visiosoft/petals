@@ -5,8 +5,8 @@ export type { LatLng };
 import { T, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 
-/** Dubai Marina — where the map opens when we know nothing better. */
-export const DUBAI: LatLng = { latitude: 25.0805, longitude: 55.1403 };
+/** Central Los Angeles — where the map opens when we know nothing better. */
+export const DEFAULT_CENTER: LatLng = { latitude: 34.05, longitude: -118.35 };
 
 /** Home pin + the cleaner's live position; keeps both in view. */
 export function TrackingMap({ home, partner, height = 260 }: { home: LatLng; partner?: LatLng | null; height?: number }) {

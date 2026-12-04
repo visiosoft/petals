@@ -7,7 +7,7 @@ import { BookingCard } from "../../components/booking";
 import { Btn, Card, ErrorState, Inline, LoadingBlock, Page, ServiceThumb } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
-import { dubaiHour, hoursLabel } from "../../lib/dates";
+import { localHour, hoursLabel } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import { bannerCleaner, cardImage, subscribeArt } from "../../lib/images";
 import { bookHref } from "../../lib/nav";
@@ -40,7 +40,7 @@ export default function Home() {
   const unread = notes.data?.filter((n) => !n.readAt).length ?? 0;
   const active = upcoming.data?.find((b) => ["on_the_way", "arrived", "in_progress"].includes(b.status)) ?? upcoming.data?.find((b) => b.status === "requested" && b.paymentStatus === "unpaid");
 
-  const hour = dubaiHour();
+  const hour = localHour();
   const greeting = hour < 12 ? t("home.morning") : hour < 18 ? t("home.afternoon") : t("home.evening");
   const firstName = user?.name?.split(" ")[0] ?? t("home.there");
   const services = useMemo(() => (catalog?.services ?? []).filter((s) => s.category === cat), [catalog, cat]);

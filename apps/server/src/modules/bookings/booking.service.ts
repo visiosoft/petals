@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { normalizePhone, type JobStatus } from "@petals/shared";
+import { VAT_RATE_BPS, normalizePhone, percentOf, type JobStatus } from "@petals/shared";
 import type { AppContext } from "../../context";
 import {
   addresses,
@@ -121,7 +121,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
   let lines = q.lines;
   if (input.fixedSubtotalFils != null) {
     subtotalFils = input.fixedSubtotalFils;
-    vatFils = Math.round(subtotalFils * 0.05);
+    vatFils = percentOf(subtotalFils, VAT_RATE_BPS);
     totalFils = subtotalFils + vatFils;
     lines = [{ label: "Contract visit", amountFils: subtotalFils, kind: "item" }];
   }
@@ -187,7 +187,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     await ctx.db.update(promotions).set({ usedCount: sql`${promotions.usedCount} + 1` }).where(eq(promotions.id, q.promotionId));
   }
   await logEvent(ctx, booking.id, "created", input.createdBy, { message: input.createdBy.role === "admin" ? "Created by phone booking" : "Created in the app", toStatus: "requested" });
-  if (input.manualDiscountFils) await logEvent(ctx, booking.id, "note", input.createdBy, { message: `Manual discount AED ${(input.manualDiscountFils / 100).toFixed(2)}: ${input.manualDiscountReason ?? ""}` });
+  if (input.manualDiscountFils) await logEvent(ctx, booking.id, "note", input.createdBy, { message: `Manual discount $${(input.manualDiscountFils / 100).toFixed(2)}: ${input.manualDiscountReason ?? ""}` });
 
   // ── Payment ──
   let checkoutUrl: string | null = null;
@@ -210,7 +210,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     paymentId = p.id;
     await enqueue(ctx, "booking.hold_expire", { bookingId: booking.id }, { runAt: holdExpiresAt!, dedupeKey: `hold:${booking.id}` });
     if (input.payment === "link" && customer.phone) {
-      await ctx.sms.send(customer.phone, `Petals: pay AED ${(totalFils / 100).toFixed(2)} for booking ${ref} here: ${checkoutUrl} (held for 30 minutes)`);
+      await ctx.sms.send(customer.phone, `Petals: pay $${(totalFils / 100).toFixed(2)} for booking ${ref} here: ${checkoutUrl} (held for 30 minutes)`);
       await logEvent(ctx, booking.id, "payment_link_sent", input.createdBy, { message: "Payment link sent by SMS" });
     }
   }
@@ -296,7 +296,7 @@ export async function cancelBooking(ctx: AppContext, b: Booking, actor: Actor & 
   }
   await notify(ctx, b.customerId, "booking_cancelled", {
     ref: b.ref,
-    refundLine: refund > 0 ? `AED ${(refund / 100).toFixed(2)} will be refunded.` : fee > 0 ? `A AED ${(fee / 100).toFixed(2)} fee applied.` : "",
+    refundLine: refund > 0 ? `$${(refund / 100).toFixed(2)} will be refunded.` : fee > 0 ? `A $${(fee / 100).toFixed(2)} fee applied.` : "",
   }, { bookingId: b.id });
   return { booking: updated, feeFils: fee, refundFils: Math.max(0, refund) };
 }

@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { formatAed } from "@petals/shared";
+import { formatUsd } from "@petals/shared";
 import type { AppContext } from "../context";
 import { payments, uploads } from "../db/schema";
 import { eq } from "drizzle-orm";
@@ -129,11 +129,11 @@ export function publicRoutes(ctx: AppContext): Router {
       const done = p.state !== "pending";
       res.type("html").send(
         page(
-          `Test payment · ${formatAed(p.amountFils)}`,
+          `Test payment · ${formatUsd(p.amountFils)}`,
           done
             ? `This payment is ${p.state}.`
             : `This is the local stand-in for Stripe Checkout. No real money moves.
-               <form method="post" action="/dev/pay/${p.id}/complete"><button class="pay">Pay ${formatAed(p.amountFils)}</button></form>
+               <form method="post" action="/dev/pay/${p.id}/complete"><button class="pay">Pay ${formatUsd(p.amountFils)}</button></form>
                <form method="post" action="/dev/pay/${p.id}/fail"><button class="fail">Simulate a declined card</button></form>`,
         ),
       );

@@ -5,13 +5,15 @@ import { ErrorBanner, Field, Screen, SectionTitle, T, useAuth, useTheme } from "
 import { useT } from "../lib/i18n";
 import { usePartner } from "../lib/partner";
 import { useApi } from "../hooks/useApi";
-import { dateAtNoon, dubaiDate, maskDmy, parseDmy } from "../lib/dates";
+import { KM_PER_MILE, kmToMiles } from "@petals/shared";
+import { clockTime, dateAtNoon, localDate, maskDate, parseMdy } from "../lib/dates";
 import type { Availability, PartnerMe, TimeOff } from "../lib/types";
 import { Banner, OutlineButton, ProfileLoading, Stepper, TopBar, confirm } from "../components/common";
 import { Card, PillButton, Row } from "../components/ui";
 
 const DAY_KEYS = ["day.sun", "day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat"] as const;
-const ORDER = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as in the design
+const ORDER = [0, 1, 2, 3, 4, 5, 6]; // Sunday first, as on US calendars
+const MAX_KM = 50; // server limit
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const toHhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
@@ -62,11 +64,11 @@ function AvailabilityForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe)
 
   const addOff = async () => {
     setOffError(null);
-    const fromDate = parseDmy(offFrom);
-    const toDate = parseDmy(offTo || offFrom);
+    const fromDate = parseMdy(offFrom);
+    const toDate = parseMdy(offTo || offFrom);
     if (!fromDate || !toDate) return setOffError(t("docs.expiryInvalid"));
     if (toDate < fromDate) return setOffError(t("err.invalid_dates"));
-    if (toDate < dubaiDate()) return setOffError(t("timeoff.past"));
+    if (toDate < localDate()) return setOffError(t("timeoff.past"));
     setOffBusy(true);
     try {
       await api.post("/v1/partner/time-off", { fromDate, toDate, ...(offNote.trim() && { note: offNote.trim() }) });
@@ -117,11 +119,11 @@ function AvailabilityForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe)
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <T style={{ flex: 1 }}>{t("avail.from")}</T>
-          <Stepper value={toMin(a.from)} onChange={(v) => set({ from: toHhmm(v) })} min={0} max={23 * 60} step={30} format={toHhmm} />
+          <Stepper value={toMin(a.from)} onChange={(v) => set({ from: toHhmm(v) })} min={0} max={23 * 60} step={30} format={(v) => clockTime(toHhmm(v), tx.locale)} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <T style={{ flex: 1 }}>{t("avail.to")}</T>
-          <Stepper value={toMin(a.to)} onChange={(v) => set({ to: toHhmm(v) })} min={30} max={23 * 60 + 30} step={30} format={toHhmm} />
+          <Stepper value={toMin(a.to)} onChange={(v) => set({ to: toHhmm(v) })} min={30} max={23 * 60 + 30} step={30} format={(v) => clockTime(toHhmm(v), tx.locale)} />
         </View>
       </Card>
       <Card>
@@ -131,7 +133,7 @@ function AvailabilityForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe)
         </View>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <T style={{ flex: 1 }}>{t("avail.maxKm")}</T>
-          <Stepper value={a.maxKm} onChange={(v) => set({ maxKm: v })} min={1} max={50} format={(v) => `${v} km`} />
+          <Stepper value={Math.round(kmToMiles(a.maxKm))} onChange={(v) => set({ maxKm: Math.round(v * KM_PER_MILE * 100) / 100 })} min={1} max={Math.floor(kmToMiles(MAX_KM))} format={(v) => `${v} mi`} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <T style={{ flex: 1 }}>{t("avail.break")}</T>
@@ -168,8 +170,8 @@ function AvailabilityForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe)
       )}
       <Card>
         <T variant="h4" style={{ fontWeight: "800" }}>{t("timeoff.add")}</T>
-        <Field label={t("timeoff.from")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offFrom} onChangeText={(v) => setOffFrom(maskDmy(v))} maxLength={10} />
-        <Field label={t("timeoff.to")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offTo} onChangeText={(v) => setOffTo(maskDmy(v))} maxLength={10} />
+        <Field label={t("timeoff.from")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offFrom} onChangeText={(v) => setOffFrom(maskDate(v))} maxLength={10} />
+        <Field label={t("timeoff.to")} placeholder={t("fmt.datePlaceholder")} keyboardType="number-pad" value={offTo} onChangeText={(v) => setOffTo(maskDate(v))} maxLength={10} />
         <Field label={t("timeoff.note")} placeholder={t("timeoff.notePlaceholder")} value={offNote} onChangeText={setOffNote} maxLength={200} />
         <ErrorBanner message={offError} />
         <OutlineButton label={t("timeoff.addButton")} onPress={() => void addOff()} loading={offBusy} disabled={!offFrom} />

@@ -7,7 +7,7 @@ import type { QuoteLine } from "./types";
  */
 export function lineLabel(line: QuoteLine, tr: Translate, addons: { nameEn: string; nameEs: string }[] = []): string {
   const { t, locale } = tr;
-  const cleaning = /^Cleaning \((\d+) × ([\d.]+) hrs × AED ([\d.]+)\)$/.exec(line.label);
+  const cleaning = /^Cleaning \((\d+) × ([\d.]+) hrs × \$([\d.]+)\)$/.exec(line.label);
   if (cleaning) return t("price.cleaningLine", { cleaners: cleaning[1]!, hours: cleaning[2]!, rate: tr.money(Math.round(Number(cleaning[3]) * 100)) });
   if (locale === "en") return line.label;
   const fixed: Record<string, Parameters<Translate["t"]>[0]> = {

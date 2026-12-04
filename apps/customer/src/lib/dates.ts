@@ -1,28 +1,27 @@
-import type { Locale } from "@petals/i18n";
+import { formatTime, type Locale } from "@petals/i18n";
+import { TIME_ZONE, addDays, fromLocal, localParts } from "@petals/shared";
 import { intlTag } from "./i18n";
 
-const DUBAI_OFFSET_MS = 4 * 3600_000; // Asia/Dubai has no daylight saving
-
-/** "YYYY-MM-DD" in Dubai, `offsetDays` from today. */
-export function dubaiDate(offsetDays = 0, from: Date = new Date()): string {
-  return new Date(from.getTime() + DUBAI_OFFSET_MS + offsetDays * 86_400_000).toISOString().slice(0, 10);
+/** "YYYY-MM-DD" in California, `offsetDays` from today. */
+export function localDate(offsetDays = 0, from: Date = new Date()): string {
+  return addDays(localParts(from).date, offsetDays);
 }
 
-/** Hour of day (0–23) in Dubai. */
-export function dubaiHour(d: Date = new Date()): number {
-  return new Date(d.getTime() + DUBAI_OFFSET_MS).getUTCHours();
+/** Hour of day (0–23) in California. */
+export function localHour(d: Date = new Date()): number {
+  return Math.floor(localParts(d).minutes / 60);
 }
 
-/** A Dubai wall-clock time as a Date. */
-export function fromDubai(date: string, time: string): Date {
-  return new Date(`${date}T${time}:00+04:00`);
+/** "14:30" (how the API sends times) → "2:30 PM". */
+export function clockTime(hhmm: string, locale: Locale) {
+  return formatTime(fromLocal("2026-01-15", hhmm), locale);
 }
 
-/** Day-strip label for "YYYY-MM-DD": { dow: "Sat", num: "7", month: "Dec" }. */
+/** Day-strip label for "YYYY-MM-DD": { dow: "Sat", num: "7", month: "December" }. */
 export function dayParts(date: string, locale: Locale) {
-  const d = fromDubai(date, "12:00");
+  const d = fromLocal(date, "12:00");
   const tag = intlTag(locale);
-  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { timeZone: "Asia/Dubai", ...o }).format(d);
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { timeZone: TIME_ZONE, ...o }).format(d);
   return { dow: fmt({ weekday: "short" }), num: fmt({ day: "numeric" }), month: fmt({ month: "long" }), year: fmt({ year: "numeric" }) };
 }
 
@@ -33,9 +32,9 @@ export function weekdayName(dow: number, locale: Locale, style: "long" | "short"
   return new Intl.DateTimeFormat(intlTag(locale), { weekday: style, timeZone: "UTC" }).format(d);
 }
 
-/** "1 Dec 2026" for a date-only string. */
+/** "Dec 1, 2026" for a date-only string. */
 export function shortDate(date: string, locale: Locale) {
-  return new Intl.DateTimeFormat(intlTag(locale), { timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric" }).format(fromDubai(date.slice(0, 10), "12:00"));
+  return new Intl.DateTimeFormat(intlTag(locale), { timeZone: TIME_ZONE, day: "numeric", month: "short", year: "numeric" }).format(fromLocal(date.slice(0, 10), "12:00"));
 }
 
 /** "2 hrs" / "2.5 hrs". */

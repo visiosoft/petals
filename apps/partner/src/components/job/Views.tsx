@@ -3,6 +3,7 @@ import { Platform, View } from "react-native";
 import { router } from "expo-router";
 import { JobMap } from "./JobMap";
 import { Avatar, ErrorBanner, Icon, RoundButton, T, useAuth, useLiveEvent, useTheme, type IconName } from "@petals/mobile";
+import { kmToMiles } from "@petals/shared";
 import { useT } from "../../lib/i18n";
 import { currentPoint } from "../../lib/device";
 import { openNavigation, rememberedNavApp } from "../../lib/navigation";
@@ -16,6 +17,9 @@ import { JobFrame } from "./JobFrame";
 import { GapsBanner, RoomCard, jobRooms } from "./RoomCard";
 
 type Apply = (res: JobAction<unknown>) => unknown;
+
+/** The API measures check-in distance in meters; show feet. */
+const feet = (meters: number) => Math.round(meters * 3.28084);
 
 function Address({ job }: { job: JobDetail }) {
   const theme = useTheme();
@@ -204,7 +208,7 @@ export function OnTheWayView({ job, apply }: { job: JobDetail; apply: Apply }) {
         <JobMap lat={job.address.lat} lng={job.address.lng} title={job.address.line1 ?? job.ref} />
       </View>
       <Card>
-        <T variant="h1" style={{ fontWeight: "800" }}>{eta ? `${t("fmt.min", { n: eta.etaMin })} · ${eta.distanceKm.toFixed(1)} km` : t("trip.etaPending")}</T>
+        <T variant="h1" style={{ fontWeight: "800" }}>{eta ? `${t("fmt.min", { n: eta.etaMin })} · ${kmToMiles(eta.distanceKm).toFixed(1)} mi` : t("trip.etaPending")}</T>
         {arrival && diff != null ? (
           <T muted>
             {t("trip.arrive", { time: tx.time(arrival) })} · {diff >= 0 ? t("trip.early", { n: diff }) : t("trip.late", { n: -diff })}
@@ -222,7 +226,7 @@ export function OnTheWayView({ job, apply }: { job: JobDetail; apply: Apply }) {
         </View>
       </Card>
       {!work.sharingLocation ? <Banner tone="warning" text={t("trip.locationOff")} /> : null}
-      {mismatch ? <Banner tone="warning" text={t("checkin.mismatch", { n: mismatch.meters })} /> : null}
+      {mismatch ? <Banner tone="warning" text={t("checkin.mismatch", { n: feet(mismatch.meters) })} /> : null}
       <ErrorBanner message={error} />
       <T variant="caption" muted style={{ textAlign: "center" }}>{t("trip.privacy", { name: job.customer.name })}</T>
     </JobFrame>
@@ -245,8 +249,8 @@ function CheckInCard({ job }: { job: JobDetail }) {
           <T variant="h4" style={{ fontWeight: "800" }}>{flagged ? t("checkin.flaggedTitle") : t("checkin.okTitle")}</T>
           <T variant="bodyS" muted>
             {flagged
-              ? t("checkin.flaggedBody", { n: mine?.checkInDistanceM ?? 0 })
-              : t("checkin.okBody", { n: mine?.checkInDistanceM ?? 0, time: tx.time(job.myAssignment.checkedInAt) })}
+              ? t("checkin.flaggedBody", { n: feet(mine?.checkInDistanceM ?? 0) })
+              : t("checkin.okBody", { n: feet(mine?.checkInDistanceM ?? 0), time: tx.time(job.myAssignment.checkedInAt) })}
           </T>
         </View>
       </View>

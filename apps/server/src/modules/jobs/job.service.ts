@@ -1,3 +1,4 @@
+import { VAT_RATE_BPS, percentOf } from "@petals/shared";
 import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import {
@@ -79,7 +80,7 @@ export async function checkIn(ctx: AppContext, partnerId: string, bookingId: str
   if (!matched) ctx.bus.emit("admin", "alert", { type: "check_in_mismatch", bookingId, ref: b.ref, meters });
   if (b.status === "partner_assigned") b = await transition(ctx, bookingId, "on_the_way", partnerActor(partnerId));
   if (b.status === "on_the_way") {
-    b = await transition(ctx, bookingId, "arrived", partnerActor(partnerId), { message: matched ? `Location matched within ${meters} m` : `Checked in ${meters} m from the address`, meta: { meters, matched } });
+    b = await transition(ctx, bookingId, "arrived", partnerActor(partnerId), { message: matched ? `Location matched within ${feet(meters)} ft` : `Checked in ${feet(meters)} ft from the address`, meta: { meters, matched } });
   }
   return { booking: b, distanceM: meters, matched };
 }
@@ -153,6 +154,9 @@ export async function dropJob(ctx: AppContext, partnerId: string, bookingId: str
   }
 }
 
+/** Distances are stored in metres and written in feet. */
+const feet = (meters: number) => Math.round(meters * 3.28084);
+
 // ── Extra charges (technician finds extra work) ──────────────────────────────
 
 export async function requestExtraCharge(ctx: AppContext, partnerId: string, bookingId: string, input: { addonId: string; quantity?: number; note?: string; photoKey: string }) {
@@ -165,7 +169,7 @@ export async function requestExtraCharge(ctx: AppContext, partnerId: string, boo
   if (!upload || upload.ownerId !== partnerId) throw new AppError(400, "photo_required", "A photo is required");
   const qty = Math.max(1, Math.floor(input.quantity ?? 1));
   const amount = item.priceFils * qty;
-  const vat = Math.round(amount * 0.05);
+  const vat = percentOf(amount, VAT_RATE_BPS);
   const [row] = await ctx.db
     .insert(extraCharges)
     .values({
@@ -182,8 +186,8 @@ export async function requestExtraCharge(ctx: AppContext, partnerId: string, boo
     })
     .returning();
   const name = shortName((await ctx.db.query.users.findFirst({ where: eq(users.id, partnerId) }))?.name);
-  await notify(ctx, b.customerId, "extra_charge_requested", { partner: name, item: row!.description, amount: { aed: amount + vat } }, { bookingId, extraChargeId: row!.id });
-  await logEvent(ctx, bookingId, "extra_charge", partnerActor(partnerId), { message: `Requested ${row!.description} · AED ${((amount + vat) / 100).toFixed(2)}` });
+  await notify(ctx, b.customerId, "extra_charge_requested", { partner: name, item: row!.description, amount: { usd: amount + vat } }, { bookingId, extraChargeId: row!.id });
+  await logEvent(ctx, bookingId, "extra_charge", partnerActor(partnerId), { message: `Requested ${row!.description} · $${((amount + vat) / 100).toFixed(2)}` });
   broadcastBooking(ctx, b, { extraChargeId: row!.id });
   ctx.bus.emit("admin", "alert", { type: "approval", bookingId, ref: b.ref, extraChargeId: row!.id });
   return row!;

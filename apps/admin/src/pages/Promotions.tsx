@@ -8,7 +8,7 @@ import { Table, type Column } from "../components/Table";
 import { useNames } from "../components/pickers";
 import { Icon } from "../components/Icon";
 import { Badge, Card, ErrorText, Notice, PageHeader, type Tone } from "../components/ui";
-import { addDays, bpsToPct, dubaiIso, dubaiParts, dubaiToday, filsToInput, pctToBps, toFils, useFmt } from "../format";
+import { addDays, bpsToPct, localIso, localParts, localToday, filsToInput, pctToBps, toFils, useFmt } from "../format";
 import { useAction, useApi, useCatalog, usePermission } from "../hooks";
 import { useLocale } from "../locale";
 import { useT, type StringKey } from "../strings";
@@ -126,8 +126,8 @@ function CouponDialog({ promo, onClose, onSaved }: { promo: Promotion | null; on
     firstBookingOnly: promo?.firstBookingOnly ?? false,
     perCustomerLimit: String(promo?.perCustomerLimit ?? 1),
     totalLimit: promo?.totalLimit != null ? String(promo.totalLimit) : "",
-    validFrom: promo?.validFrom ? dubaiParts(promo.validFrom).date : "",
-    validTo: promo?.validTo ? dubaiParts(promo.validTo).date : "",
+    validFrom: promo?.validFrom ? localParts(promo.validFrom).date : "",
+    validTo: promo?.validTo ? localParts(promo.validTo).date : "",
     active: promo?.active ?? true,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -154,8 +154,8 @@ function CouponDialog({ promo, onClose, onSaved }: { promo: Promotion | null; on
       firstBookingOnly: f.firstBookingOnly,
       perCustomerLimit,
       totalLimit,
-      validFrom: f.validFrom ? dubaiIso(f.validFrom, "00:00") : null,
-      validTo: f.validTo ? dubaiIso(f.validTo, "23:59") : null,
+      validFrom: f.validFrom ? localIso(f.validFrom, "00:00") : null,
+      validTo: f.validTo ? localIso(f.validTo, "23:59") : null,
       active: f.active,
     };
     await act.run(
@@ -230,7 +230,7 @@ function Broadcasts({ canEdit }: { canEdit: boolean }) {
   const [msgEn, setMsgEn] = useState("");
   const [msgEs, setMsgEs] = useState("");
   const [later, setLater] = useState(false);
-  const [date, setDate] = useState(addDays(dubaiToday(), 1));
+  const [date, setDate] = useState(addDays(localToday(), 1));
   const [time, setTime] = useState("10:00");
   const [count, setCount] = useState<number | null>(null);
   const [countErr, setCountErr] = useState<string | null>(null);
@@ -266,7 +266,7 @@ function Broadcasts({ canEdit }: { canEdit: boolean }) {
       ...(channel === "push" && title.trim() ? { title: title.trim() } : {}),
       messageEn: msgEn.trim(),
       messageEs: msgEs.trim(),
-      ...(later ? { scheduledAt: dubaiIso(date, time) } : {}),
+      ...(later ? { scheduledAt: localIso(date, time) } : {}),
     };
     await act.run(
       () => api.post<Broadcast>("/v1/admin/broadcasts", body),
@@ -365,7 +365,7 @@ function Broadcasts({ canEdit }: { canEdit: boolean }) {
         </Card>
         <Card title={tr("promo.bc.preview")}>
           <div className="lock-screen">
-            <div className="lock-time">{later ? time : "10:00"}</div>
+            <div className="lock-time">{fmt.clock(later && time ? time : "10:00")}</div>
             {[
               ["EN", msgEn],
               ["ES", msgEs],

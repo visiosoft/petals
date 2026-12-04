@@ -3,11 +3,13 @@
 Reported by the screen builders on 1 Dec 2026. None blocks the main flows; each is a decision or a small server addition.
 
 ## Needs a business decision
-- **Wallet top-up, saved cards list, individual VAT invoices/PDFs** for customers (no endpoints yet).
+- **Wallet top-up, saved cards list, individual invoices/PDFs** for customers (no endpoints yet).
 - **Partner payout batches and a refund-approval queue** (design shows both; today Finance records each payout and refunds are limited by role instead).
 - **Cash reconciliation tab** (partners who collected cash).
 - **Contract renewal / change requests** for business accounts.
 - **Waitlist** for fully booked slots; **auto-rebook** when a partner cancels.
+
+- **Sales tax** is set to zero (`VAT_RATE_BPS` in `packages/shared`); confirm with an accountant.
 
 ## Small server additions
 - Spanish text for server-generated labels: checklist rooms/tasks, price-line labels, zone names, quiz questions, alert messages.
@@ -26,4 +28,4 @@ Reported by the screen builders on 1 Dec 2026. None blocks the main flows; each 
 
 ## Not tested yet
 - The mobile apps on a real phone (they build for Android and iOS and pass Expo's checks, but no one has tapped through them yet).
-- Quo delivery to UAE numbers (`pnpm sms:test`).
+- Quo delivery to US numbers (`pnpm sms:test`).

@@ -31,7 +31,7 @@ export const users = pgTable(
     locale: localeEnum().notNull().default("en"),
     status: userStatus().notNull().default("active"),
     lastLoginAt: timestamp({ withTimezone: true }),
-    /** Customers: their share code (e.g. MARIAM25) and who referred them. */
+    /** Customers: their share code (e.g. MARIA25) and who referred them. */
     referralCode: text(),
     referredById: uuid(),
     ...timestamps,

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
 import type { AppContext } from "../context";
 import { addons, messages, sosEvents } from "../db/schema";
-import { addMinutes, dubaiDayStart, fromDubai } from "../lib/time";
+import { localDayOffset, localDayStart, fromLocal } from "../lib/time";
 import { requireAuth } from "../modules/auth/middleware";
 import { bookingDetail } from "../modules/bookings/booking.service";
 import { getBooking } from "../modules/bookings/booking.state";
@@ -77,7 +77,7 @@ export function partnerRoutes(ctx: AppContext): Router {
     res.status(201).json(await addDocument(ctx, me(req), input));
   });
   r.put("/v1/partner/bank", auth, async (req, res) => {
-    const input = z.object({ holderName: z.string().trim().min(2).max(120), iban: z.string().trim().min(15).max(40) }).parse(req.body);
+    const input = z.object({ holderName: z.string().trim().min(2).max(120), routingNumber: z.string().trim().min(9).max(15), accountNumber: z.string().trim().min(4).max(25) }).parse(req.body);
     res.json(await setBankAccount(ctx, me(req), input));
   });
   r.get("/v1/partner/quiz", auth, (_req, res) => {
@@ -137,8 +137,8 @@ export function partnerRoutes(ctx: AppContext): Router {
   // ── Jobs ──
   r.get("/v1/partner/jobs", auth, async (req, res) => {
     const q = z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), days: z.coerce.number().int().min(1).max(31).default(7) }).parse(req.query);
-    const from = q.from ? fromDubai(q.from) : dubaiDayStart(ctx.now());
-    res.json(await partnerJobs(ctx, me(req), from, addMinutes(from, q.days * 1440)));
+    const from = q.from ? fromLocal(q.from) : localDayStart(ctx.now());
+    res.json(await partnerJobs(ctx, me(req), from, localDayOffset(from, q.days)));
   });
   r.get("/v1/partner/jobs/:id", auth, async (req, res) => {
     const b = await getBooking(ctx, req.params.id);

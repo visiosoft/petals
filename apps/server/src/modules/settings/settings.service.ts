@@ -40,11 +40,11 @@ export type SettingsKey = keyof typeof settingsSchemas;
 export type Settings<K extends SettingsKey> = z.infer<(typeof settingsSchemas)[K]>;
 
 export const SETTINGS_DEFAULTS: { [K in SettingsKey]: Settings<K> } = {
-  cancellation: { freeHoursBefore: 24, lateFeeFils: 30_00, onTheWayPercentBps: 5000, partnerLateMinutes: 30, partnerLateCreditFils: 20_00 },
+  cancellation: { freeHoursBefore: 24, lateFeeFils: 20_00, onTheWayPercentBps: 5000, partnerLateMinutes: 30, partnerLateCreditFils: 15_00 },
   dispatch: {
     autoAssign: true,
     offerTimeoutSeconds: 30,
-    maxKm: 15,
+    maxKm: 25,
     assignHoursBefore: 24,
     maxOffers: 5,
     weights: { distance: 40, rating: 30, availability: 20, favourite: 10 },
@@ -53,8 +53,8 @@ export const SETTINGS_DEFAULTS: { [K in SettingsKey]: Settings<K> } = {
   slots: { firstStart: "08:00", lastStart: "18:00", stepMinutes: 120 },
   booking: { unpaidHoldMinutes: 15, autoCloseHours: 24, checkInRadiusM: 150, minLeadHours: 2 },
   referral: { friendDiscountFils: 25_00, referrerCreditFils: 25_00, bonusAfter: 5 },
-  partnerPay: { lateDeductionFils: 20_00, lateGraceMinutes: 15 },
-  company: { name: "Petals Cleaning", trn: "", address: "Dubai, United Arab Emirates", supportPhone: "" },
+  partnerPay: { lateDeductionFils: 15_00, lateGraceMinutes: 15 },
+  company: { name: "Petals Cleaning", trn: "", address: "Los Angeles, CA", supportPhone: "" },
 };
 
 export async function getSetting<K extends SettingsKey>(ctx: AppContext, key: K): Promise<Settings<K>> {

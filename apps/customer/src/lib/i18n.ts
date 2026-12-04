@@ -1,13 +1,13 @@
 import { useCallback, useMemo } from "react";
 import { useLocale } from "@petals/mobile";
 import { formatDateTime, formatTime, type Locale } from "@petals/i18n";
-import { formatAed } from "@petals/shared";
+import { formatUsd } from "@petals/shared";
 import { hasKey, tx, type StringKey } from "../strings";
 
 type Vars = Record<string, string | number>;
 
-/** "en-GB" / "es-ES" tag for Intl, always in Dubai time. */
-export const intlTag = (l: Locale) => (l === "es" ? "es-ES" : "en-GB");
+/** US English / US Spanish tag for Intl. */
+export const intlTag = (l: Locale) => (l === "es" ? "es-US" : "en-US");
 
 /**
  * This app's translator plus formatting helpers bound to the current language.
@@ -38,7 +38,7 @@ export function useT() {
       toggle,
       t,
       err,
-      money: (fils: number) => formatAed(fils, locale),
+      money: (fils: number) => formatUsd(fils, locale),
       date: (d: string | Date, opts?: { weekday?: boolean; time?: boolean; year?: boolean }) => formatDateTime(d, locale, opts),
       time: (d: string | Date) => formatTime(d, locale),
       /** Picks nameEn / nameEs (or any *En / *Es pair). */

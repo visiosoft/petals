@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import { fromLocal } from "@petals/shared";
 import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { DateStrip, PriceLines, SlotGrid } from "../../components/booking";
 import { Banner, Btn, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
-import { dubaiDate, hoursLabel } from "../../lib/dates";
+import { hoursLabel, localDate } from "../../lib/dates";
 import { serviceImage, surprisedHelper } from "../../lib/images";
 import { useT } from "../../lib/i18n";
 import { openCheckout } from "../../lib/pay";
@@ -135,7 +136,7 @@ export default function BookFlow() {
           serviceId: service.id,
           ...(perUnit ? { units } : { cleaners, durationMin, bringSupplies: supplies }),
           addonIds,
-          startAt: startAt ?? `${dubaiDate(1)}T10:00:00+04:00`,
+          startAt: startAt ?? fromLocal(localDate(1), "10:00").toISOString(),
           frequency,
           promoCode: promo,
         });
@@ -200,7 +201,7 @@ export default function BookFlow() {
   }
 
   const stepTitles = [t("book.step.property"), perUnit ? t("book.step.units") : t("book.step.size"), t("book.step.extras"), t("book.step.when"), t("book.step.often"), t("book.step.address"), t("book.step.review")];
-  // Cleaning price incl. VAT, for the amounts on time badges. Other percentage discounts would change them, so then the percentage shows.
+  // Cleaning price incl. any tax, for the amounts on time badges. Other percentage discounts would change them, so then the percentage shows.
   const slotBaseFils = quote && quote.subtotalFils > 0 && frequency === "once" && !promo ? Math.round((quote.lines[0]?.amountFils ?? 0) * (1 + quote.vatFils / quote.subtotalFils)) : null;
   const walletShort = quote && wallet.data ? quote.totalFils - wallet.data.balanceFils : 0;
   const canNext =
@@ -227,7 +228,7 @@ export default function BookFlow() {
           <ErrorBanner message={submitError} />
           <Inline gap={16}>
             <View style={{ minWidth: 96 }}>
-              <T variant="caption" muted>{t("book.totalVat")}</T>
+              <T variant="caption" muted>{t("book.totalDue")}</T>
               <T variant="h3" style={{ color: theme.primary }}>{quote ? tr.money(quote.totalFils) : "—"}</T>
             </View>
             <Btn

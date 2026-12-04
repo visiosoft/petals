@@ -29,8 +29,8 @@ export function adminCan(role: AdminRole, permission: AdminPermission): boolean 
 
 /** Largest refund each role may issue, in fils. null = no limit. */
 export const REFUND_LIMIT_FILS: Record<AdminRole, number | null> = {
-  ops: 200_00,
-  support: 500_00,
+  ops: 100_00,
+  support: 250_00,
   finance: null,
   super_admin: null,
 };

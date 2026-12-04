@@ -557,6 +557,14 @@ export interface PartnerDetail {
   recentJobs: { bookingId: string; ref: string; startAt: Iso; status: JobStatus; durationMin: number; area: string | undefined; payoutFils: number; active: boolean; stars: number | null }[];
 }
 
+/** GET /v1/admin/partners/:id/bank (audited). */
+export interface BankDetails {
+  holderName: string;
+  routingNumber: string;
+  accountNumber: string;
+  bankName: string | null;
+}
+
 // ── Finance ──────────────────────────────────────────────────────────────────
 export interface FinanceSummary {
   month: string;

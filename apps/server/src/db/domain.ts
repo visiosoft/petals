@@ -1,6 +1,6 @@
 /**
  * Business tables for Phases 1–5 (ARCHITECTURE.md §9).
- * Money: integer fils (1 AED = 100 fils). Times: timestamptz (UTC), shown in Asia/Dubai.
+ * Money: integer cents (columns are named *_fils from the first build). Times: timestamptz (UTC), shown in America/Los_Angeles.
  * Coordinates: plain latitude/longitude columns; distances are computed in code
  * (fine for one city — switch to PostGIS if the partner count grows large).
  */
@@ -51,7 +51,7 @@ export const invoiceRefSeq = pgSequence("invoice_ref_seq", { startWith: 1 });
 export const contractRefSeq = pgSequence("contract_ref_seq", { startWith: 101 });
 export const partnerRefSeq = pgSequence("partner_ref_seq", { startWith: 301 });
 
-// ── Settings (cancellation policy, dispatch rules, plans, VAT, slots…) ───────
+// ── Settings (cancellation policy, dispatch rules, plans, slots…) ───────
 export const settings = pgTable("settings", {
   key: text().primaryKey(),
   value: jsonb().notNull(),
@@ -140,7 +140,7 @@ export const addresses = pgTable(
     label: text().notNull().default("Home"),
     line1: text().notNull(),
     area: text().notNull(),
-    city: text().notNull().default("Dubai"),
+    city: text().notNull().default("Los Angeles"),
     zoneId: uuid().references(() => zones.id),
     lat: doublePrecision().notNull(),
     lng: doublePrecision().notNull(),
@@ -265,7 +265,7 @@ export const partnerDocuments = pgTable(
   {
     id: uuid().primaryKey().defaultRandom(),
     partnerId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
-    type: text().notNull(), // emirates_id_front | emirates_id_back | visa | health_card | selfie | driving_licence | training
+    type: text().notNull(), // id_front | id_back | work_authorization | selfie | driving_licence | training
     fileKey: text().notNull(),
     expiresOn: date(),
     status: documentStatus().notNull().default("pending"),
@@ -379,7 +379,7 @@ export const bookings = pgTable(
     notes: text(),
     status: jobStatus().notNull().default("requested"),
     preferredPartnerId: uuid(),
-    /** Full price breakdown (lines, discounts, VAT) as charged. */
+    /** Full price breakdown (lines, discounts, tax) as charged. */
     price: jsonb().notNull(),
     subtotalFils: integer().notNull(),
     vatFils: integer().notNull(),

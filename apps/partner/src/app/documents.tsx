@@ -6,7 +6,7 @@ import { Banner, TopBar } from "../components/common";
 import { DocumentCard } from "../components/DocumentCard";
 import type { DocumentType } from "../lib/types";
 
-const TYPES: DocumentType[] = ["emirates_id_front", "emirates_id_back", "visa", "health_card"];
+const TYPES: DocumentType[] = ["id_front", "id_back", "work_authorization"];
 
 /** Documents with expiry and reminders; upload a new one any time. */
 export default function Documents() {

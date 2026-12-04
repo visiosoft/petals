@@ -8,7 +8,7 @@ import { Icon } from "../components/Icon";
 import { Card, Empty, ErrorText, Kpi, Money, PageHeader, StatusBadge } from "../components/ui";
 import { Skeleton } from "../components/Skeleton";
 import { ZoneSelect, useNames } from "../components/pickers";
-import { dubaiParts, useFmt, type Fmt } from "../format";
+import { clock, localParts, useFmt, type Fmt } from "../format";
 import { qs, useApi, useInterval } from "../hooks";
 import { useRealtime } from "../realtime";
 import { useT, type Tr } from "../strings";
@@ -32,6 +32,7 @@ export function etaText(r: LiveRow, tr: Tr, fmt: Fmt): string {
 
 function HourChart({ today, lastWeek }: { today: Record<string, number>; lastWeek: Record<string, number> }) {
   const tr = useT();
+  const { locale } = useLocale();
   const hours = Array.from({ length: 17 }, (_, i) => String(i + 6).padStart(2, "0"));
   const max = Math.max(4, ...hours.map((h) => Math.max(today[h] ?? 0, lastWeek[h] ?? 0)));
   const step = Math.ceil(max / 4);
@@ -59,14 +60,14 @@ function HourChart({ today, lastWeek }: { today: Record<string, number>; lastWee
           return (
             <g key={h}>
               <rect x={x} y={y(b)} width={bw} height={y(0) - y(b)} rx={2} fill="var(--color-gray-300)">
-                <title>{`${h}:00 · ${tr("ov.lastWeek")}: ${b}`}</title>
+                <title>{`${clock(h, locale)} · ${tr("ov.lastWeek")}: ${b}`}</title>
               </rect>
               <rect x={x + bw + 2} y={y(a)} width={bw} height={y(0) - y(a)} rx={2} fill="var(--color-primary-700)">
-                <title>{`${h}:00 · ${tr("ov.today")}: ${a}`}</title>
+                <title>{`${clock(h, locale)} · ${tr("ov.today")}: ${a}`}</title>
               </rect>
               {i % 2 === 0 && (
                 <text x={L + i * gw + gw / 2} y={H - 6} textAnchor="middle">
-                  {h}:00
+                  {clock(h, locale, { minutes: false })}
                 </text>
               )}
             </g>
@@ -99,7 +100,7 @@ export function OverviewPage() {
   useInterval(() => void reload(), 45_000);
   useRealtime({ "booking.updated": () => void reload(), alert: () => void reload(), "alert.resolved": () => void reload() });
 
-  const hour = Number(dubaiParts(new Date()).time.slice(0, 2));
+  const hour = Number(localParts(new Date()).time.slice(0, 2));
   const first = (user?.name ?? "").split(/\s+/)[0] ?? "";
   const greet = tr(hour < 12 ? "ov.morning" : hour < 18 ? "ov.afternoon" : "ov.evening", { name: first });
 

@@ -14,7 +14,7 @@ afterEach(async () => {
   await t.handle.close();
 });
 
-const PHONE = "+971501234567";
+const PHONE = "+13105550123";
 
 interface SessionBody {
   user: { id: string; isNew: boolean; status: string; role: string; phone: string };
@@ -27,7 +27,7 @@ const verifyCode = (code: string, role: "customer" | "partner" = "customer") =>
   request(t.app).post("/v1/auth/otp/verify").send({ phone: PHONE, role, code });
 
 async function signIn(role: "customer" | "partner" = "customer"): Promise<SessionBody> {
-  await requestCode(role, "050 123 4567").expect(200);
+  await requestCode(role, "(310) 555-0123").expect(200);
   const res = await verifyCode(lastCode(t.ctx.sms), role).expect(200);
   return res.body as SessionBody;
 }
@@ -41,7 +41,7 @@ describe("health", () => {
 
 describe("phone + OTP sign-in", () => {
   it("sends a code, creates the account, and returns tokens", async () => {
-    const res = await requestCode("customer", "050 123 4567").expect(200);
+    const res = await requestCode("customer", "(310) 555-0123").expect(200);
     expect(res.body).toMatchObject({ sent: true, expiresInSeconds: 300, resendInSeconds: 60 });
     expect(res.body.devCode).toMatch(/^\d{6}$/); // console provider outside production shows the code
 
@@ -235,18 +235,18 @@ describe("refresh tokens", () => {
     const res = await request(t.app)
       .patch("/v1/me")
       .set("Authorization", `Bearer ${tokens.accessToken}`)
-      .send({ name: "Ahmed", locale: "es" })
+      .send({ name: "James", locale: "es" })
       .expect(200);
-    expect(res.body.user).toMatchObject({ name: "Ahmed", locale: "es" });
+    expect(res.body.user).toMatchObject({ name: "James", locale: "es" });
   });
 });
 
 describe("admin sign-in with 2FA", () => {
-  const EMAIL = "layla@petals.test";
+  const EMAIL = "dana@petals.test";
   const PASSWORD = "a-long-test-password";
 
   beforeEach(async () => {
-    await createAdmin(t.ctx, { email: EMAIL, name: "Layla", password: PASSWORD, adminRole: "super_admin" });
+    await createAdmin(t.ctx, { email: EMAIL, name: "Dana", password: PASSWORD, adminRole: "super_admin" });
   });
 
   it("first sign-in sets up the authenticator, then uses it", async () => {
@@ -329,7 +329,7 @@ describe("demo mode without 2FA", () => {
     await demo.handle.close();
     const { loadConfig } = await import("../src/config");
     expect(() =>
-      loadConfig({ NODE_ENV: "production", ADMIN_REQUIRE_2FA: "false", DATABASE_URL: "postgres://x", JWT_ACCESS_SECRET: "a".repeat(32), OTP_PEPPER: "b".repeat(32), DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"), STRIPE_SECRET_KEY: "sk", STRIPE_WEBHOOK_SECRET: "wh", PUBLIC_URL: "https://x.ae", SMS_PROVIDER: "quo", QUO_API_KEY: "k", QUO_FROM: "+1555" }),
+      loadConfig({ NODE_ENV: "production", ADMIN_REQUIRE_2FA: "false", DATABASE_URL: "postgres://x", JWT_ACCESS_SECRET: "a".repeat(32), OTP_PEPPER: "b".repeat(32), DATA_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"), STRIPE_SECRET_KEY: "sk", STRIPE_WEBHOOK_SECRET: "wh", PUBLIC_URL: "https://x.example", SMS_PROVIDER: "quo", QUO_API_KEY: "k", QUO_FROM: "+1555" }),
     ).toThrow(/not allowed in production/);
   });
 });

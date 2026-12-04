@@ -370,7 +370,7 @@ function ExtraChargeCard({ e, b, partnerName, busy, onDecide, onPay }: { e: Extr
       {e.photoUrl ? <Image source={{ uri: e.photoUrl }} style={{ width: "100%", height: 160, borderRadius: 12 }} resizeMode="cover" accessibilityLabel={t("extra.photo")} /> : null}
       <KV label={t("extra.booked")} value={tr.money(b.totalFils)} />
       <KV label={e.description} value={tr.money(e.amountFils)} />
-      <KV label={t("price.vat")} value={tr.money(e.vatFils)} />
+      {e.vatFils ? <KV label={t("price.vat")} value={tr.money(e.vatFils)} /> : null}
       <KV label={t("extra.newTotal")} value={tr.money(b.totalFils + total)} strong />
       <T variant="bodyS" muted>{t("extra.note")}</T>
       <Inline gap={8}>

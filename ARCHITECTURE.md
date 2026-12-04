@@ -1,6 +1,6 @@
 # Petals Cleaning — System Architecture (Draft v0.1)
 
-_Source: "Petals Cleaning App Design" canvas + its Engineering Handoff (v1, 29 Nov 2026). Prices, limits and percentages below come from the designs and are still **to be confirmed** by the business._
+_Source: "Petals Cleaning App Design" canvas + its Engineering Handoff (v1, 29 Nov 2026). Prices, limits and percentages below come from the designs and are still **to be confirmed** by the business. The designs were drawn for the UAE; the product now targets Los Angeles and Orange County, and this document reflects that._
 
 ---
 
@@ -25,10 +25,10 @@ You're right that location needs more than plain REST, but **RabbitMQ isn't the 
 | Need | Right tool | Why |
 |---|---|---|
 | Live GPS → customer map / admin map | **WebSockets (Socket.IO) + Redis pub/sub** | Data is high-frequency and disposable. Only the latest point matters. A durable queue adds latency and stores millions of messages nobody needs. |
-| "Which partners are online and near this job?" | **Redis GEO** (live) + **PostGIS** (history, zones) | `GEOSEARCH` returns partners within 15 km in about a millisecond. |
+| "Which partners are online and near this job?" | **Redis GEO** (live) + **PostGIS** (history, zones) | `GEOSEARCH` returns partners within 25 km (about 15 miles) in about a millisecond. |
 | Durable background work: 30 s offer timeouts, auto-close after 24 h, doc-expiry reminders, push/SMS/WhatsApp, payouts | **A job queue** | It must not be lost and needs retries and delays. |
 
-**Recommendation for v1: Redis + BullMQ for the job queue, not RabbitMQ.** Redis is already needed for sockets and GEO. BullMQ adds delayed jobs (offer timeout, auto-close) and retries with no extra infrastructure. At Dubai launch scale (the designs show about 40 partners online and roughly 70 jobs a day), one Redis is plenty.
+**Recommendation for v1: Redis + BullMQ for the job queue, not RabbitMQ.** Redis is already needed for sockets and GEO. BullMQ adds delayed jobs (offer timeout, auto-close) and retries with no extra infrastructure. At Los Angeles launch scale (the designs show about 40 partners online and roughly 70 jobs a day), one Redis is plenty.
 
 **When to add RabbitMQ (or SQS, or Kafka):** when you split into separate services that need fan-out events between teams, or you pass about 5,000 concurrent partners. The design below emits domain events through an **outbox table**, so swapping BullMQ for RabbitMQ later is a change to the transport layer, not a rewrite.
 
@@ -129,8 +129,8 @@ Suggested libraries: **TypeScript** everywhere, **Zod** for validation, **Prisma
 | **dispatch** | Auto-assign ranking, sequential offers with timeout, manual assign, broadcast, Unassigned queue + alert | Dispatch, Job offer, Live ops |
 | **tracking** | Partner online/offline, live location, ETA, geofence check-in, late detection | Customer tracking, Partner trip, Live ops map |
 | **job execution** | Checklist by room, before/after photos, extra-charge requests + customer approval, mark complete, auto-close after 24 h | Partner on job, Completion flow |
-| **payments** | **Pay in advance.** Two ways to pay: Stripe online (card, Apple Pay, Google Pay, 3DS) or admin **Mark as paid** (cash or bank transfer). Unpaid bookings expire; refunds with role limits; invoices for business accounts; VAT 5% | Checkout, Phone booking, Booking detail, Finance |
-| **wallet & promotions** | Credits (e.g. AED 20 lateness credit), promo codes, rewards, referral | Wallet, Promotions |
+| **payments** | **Pay in advance.** Two ways to pay: Stripe online (card, Apple Pay, Google Pay, 3DS) or admin **Mark as paid** (cash or bank transfer). Unpaid bookings expire; refunds with role limits; invoices for business accounts; no sales tax | Checkout, Phone booking, Booking detail, Finance |
+| **wallet & promotions** | Credits (e.g. $15 lateness credit), promo codes, rewards, referral | Wallet, Promotions |
 | **partners** | Sign-up, document KYC, approval queue, document expiry (reminders at 30/14/3 days, pause on expiry), availability, tiers (Silver/Gold) | Partner sign-up, Approval queue, Partner detail |
 | **payouts** | Earnings ledger (job pay + 100% of tips). **Admin pays cleaners manually** from the Finance screen: sees each cleaner's balance, transfers the money outside the system, then records the payout with its bank reference. No automatic payouts | Earnings (partner sees balance + payout history), Finance |
 | **support** | Issues, disputes, evidence, SOS events, ratings | Issues, Support & disputes |
@@ -189,7 +189,7 @@ Every event is written first to an **`outbox`** table in the same DB transaction
 The settings come from the Admin › Dispatch screen and are stored in the `dispatch_rules` table, editable by admins.
 
 1. **Trigger:** the booking reaches **Confirmed** and `start_time − now ≤ assign_window` (24 h), or ops presses Auto-assign.
-2. **Candidates:** Redis `GEOSEARCH partners:online` within 15 km (for future jobs, use the partners' home or base location from PostGIS). Then filter by skills, documents valid, not suspended, and calendar free for the whole slot plus travel time.
+2. **Candidates:** Redis `GEOSEARCH partners:online` within 25 km (about 15 miles) (for future jobs, use the partners' home or base location from PostGIS). Then filter by skills, documents valid, not suspended, and calendar free for the whole slot plus travel time.
 3. **Score** = 0.40·distance + 0.30·rating + 0.20·availability fit + 0.10·customer favourite. Each part is normalised to 0–1.
 4. **Offer** to the top 1 partner. A BullMQ **delayed job** fires after 30 s. If it is not accepted, mark the offer expired and offer the next partner.
 5. After **5 declines or expiries**, the job goes to the **Unassigned** column and an `ops.alert` is raised.
@@ -230,21 +230,21 @@ The 24 h auto-close is a BullMQ delayed job scheduled when the booking reaches C
 
 ## 9. Database (PostgreSQL + PostGIS)
 
-**Conventions:** UUID primary keys; money stored as **integer fils** (AED × 100) in `bigint` columns, never floats; `timestamptz` everywhere, stored in UTC and shown in Asia/Dubai; customer-facing text stored in both languages as `name_en` / `name_es` columns; soft delete only where needed for audit.
+**Conventions:** UUID primary keys; money stored as **integer US cents** (columns are still named `*_fils`) in `bigint` columns, never floats; `timestamptz` everywhere, stored in UTC and shown in America/Los_Angeles; customer-facing text stored in both languages as `name_en` / `name_es` columns; soft delete only where needed for audit.
 
 ### Core tables
 
 ```
 users                (id, role[customer|partner|admin], phone, email, name, locale, status)
 customer_profiles    (user_id, default_address_id, wallet_balance_fils, tier)
-business_accounts    (id, name, trn_vat_no, billing_terms, credit_limit_fils)
+business_accounts    (id, name, tax_id_ein, billing_terms, credit_limit_fils)
 business_members     (business_id, user_id, role)
 addresses            (id, user_id, label, building, street, area, zone_id, location GEOGRAPHY(Point), notes, gate_code_enc)
-zones                (id, name_en, name_es, boundary GEOGRAPHY(Polygon))   -- Dubai Marina, JVC, Business Bay...
+zones                (id, name_en, name_es, boundary GEOGRAPHY(Polygon))   -- Santa Monica, Pasadena, Irvine...
 
 partners             (user_id, type[cleaner|technician], tier, rating_avg, jobs_done, status[pending|approved|suspended], home_location GEOGRAPHY)
 partner_skills       (partner_id, service_id)
-partner_documents    (id, partner_id, type[emirates_id|visa|passport|...], file_key, expires_on, status)
+partner_documents    (id, partner_id, type[id_front|id_back|work_authorization|...], file_key, expires_on, status)
 partner_availability (partner_id, weekday, start_time, end_time) + partner_time_off
 
 services             (id, category[home|business], name_en, name_es, rate_fils_per_hr, supplies_fils_per_hr, min_hrs, max_hrs, partner_pay_fils_per_hr, active)
@@ -274,8 +274,8 @@ payments             (id, booking_id, extra_charge_id, method[stripe|cash|bank_t
                       manual_reference, proof_file_key, recorded_by_admin_id, note, raw JSONB, created_at)
 payment_methods      (id, user_id, stripe_customer_id, stripe_payment_method_id, brand, last4, exp)   -- saved cards
 invoices             (id, business_id, period, total_fils, vat_fils, status, pdf_key)
-ledger_entries       (id, account[customer_wallet|partner_earnings|platform_revenue|vat_payable|...], owner_id, booking_id, amount_fils, direction, created_at)  -- double-entry
-partner_bank_accounts(partner_id, account_name, iban_enc, bank_name, verified_by, verified_at)
+ledger_entries       (id, account[customer_wallet|partner_earnings|platform_revenue|tax_payable|...], owner_id, booking_id, amount_fils, direction, created_at)  -- double-entry
+partner_bank_accounts(partner_id, account_name, routing_account_enc, bank_name, verified_by, verified_at)
 payouts              (id, partner_id, amount_fils, covers_from, covers_to, method[bank_transfer|cash], bank_reference,
                       proof_file_key, paid_by_admin_id, paid_at, note)         -- recorded manually by admin
 payout_items         (payout_id, ledger_entry_id)                               -- which earnings this payout settled
@@ -284,7 +284,7 @@ ratings              (booking_id, partner_id, stars, comment, tip_fils)
 issues               (id, booking_id, type, description, status, resolution, refund_fils, assigned_to)
 sos_events           (id, partner_id, booking_id, point, status, handled_by)
 notifications        (id, user_id, channel, template, payload, status, sent_at)
-message_templates    (id, key, channel, body_en, body_ar)
+message_templates    (id, key, channel, body_en, body_es)
 admin_roles / permissions, refund_limits (role, max_fils)
 dispatch_rules       (offer_timeout_s, offers_at_once, max_km, assign_window_h, weights JSONB, max_offers)
 audit_log            (id, actor_id, action, entity, entity_id, before JSONB, after JSONB, ip, at)
@@ -308,7 +308,7 @@ sequenceDiagram
   participant S as Stripe
   C->>API: POST /bookings (service, slot, add-ons, promo)
   API->>API: price with shared calculator · hold slot · status Requested
-  API->>S: create PaymentIntent (amount = total, currency aed, metadata.booking_id, capture now)
+  API->>S: create PaymentIntent (amount = total, currency usd, metadata.booking_id, capture now)
   API-->>C: client_secret + booking id
   C->>S: Stripe PaymentSheet (card / Apple Pay / Google Pay, 3DS if asked)
   S-->>API: webhook payment_intent.succeeded
@@ -333,26 +333,26 @@ For phone bookings, cash, bank transfer and business accounts.
 ### 10.3 Extra charges, refunds and cancellations
 
 - **Extra charges** (e.g. an AC gas top-up) must be **paid before the work starts**. The partner requests it, the customer approves it in the app and pays it with the saved card or a new PaymentSheet, or an admin marks it paid.
-- **Refunds:** Stripe payments are refunded through the Stripe Refund API. Cash and bank-transfer payments are refunded by hand and recorded with a reference. Refunds are capped by role: Ops ≤ AED 200, Support ≤ AED 500, Finance and Super admin unlimited.
+- **Refunds:** Stripe payments are refunded through the Stripe Refund API. Cash and bank-transfer payments are refunded by hand and recorded with a reference. Refunds are capped by role: Ops ≤ $100, Support ≤ $250, Finance and Super admin unlimited.
 - **Cancellation fees** are deducted from the advance payment, and the rest is refunded automatically. You no longer have to chase the customer for a fee.
 
 ### 10.4 SMS with Quo
 
 - `SmsProvider` interface → `QuoSmsProvider` (REST `POST /v1/messages` with an API key, from a Quo number in your workspace). Used for OTP codes, booking confirmations, "cleaner on the way", and reminders.
-- ⚠️ **Check UAE delivery before building on it.** Quo is a US/Canada-first business phone service. It supports international SMS at extra cost, but its docs do not confirm UAE delivery, the sender name customers will see, or whether replies work. The UAE also requires registered sender IDs. **First task:** send test OTPs to a few UAE numbers (du and Etisalat/e&) from the Quo API. If delivery is poor, swap in a UAE-registered provider (Twilio, Unifonic) behind the same interface, with no other code changes.
+- ⚠️ **Register before going live.** US carriers block business texts from unregistered numbers (A2P 10DLC). **First task:** complete the registration in Quo and send test OTPs to numbers on several carriers. If delivery is poor, swap in another provider (such as Twilio) behind the same interface, with no other code changes.
 
 ### 10.5 Paying cleaners (manual, by admin)
 
 - When a job is **Closed**, the ledger credits the cleaner: hourly pay × hours + add-on share + 100% of tips. Cancellation compensation, if any, is credited too.
-- **Admin › Finance › Partner payouts** lists each cleaner's unpaid balance and the jobs it covers. The admin sends the bank transfer outside the system, then clicks **Record payout**: amount, IBAN on file, bank reference, optional proof file. This closes those ledger entries and notifies the cleaner by push and SMS.
+- **Admin › Finance › Partner payouts** lists each cleaner's unpaid balance and the jobs it covers. The admin sends the bank transfer outside the system, then clicks **Record payout**: amount, bank account on file, bank reference, optional proof file. This closes those ledger entries and notifies the cleaner by push and SMS.
 - The cleaner's **Earnings** screen shows completed jobs, unpaid balance and payout history. The "instant payout" button in the design is **removed** for now.
-- Bank details (IBAN) are encrypted, and only Finance and Super admin can view or record payouts.
+- Bank details (routing and account numbers) are encrypted, and only Finance and Super admin can view or record payouts.
 
 ### 10.6 Price formula and ledger
 
-- **Price formula** (shared package): `rate × cleaners × hours + supplies × hours + add-ons − discounts`, then **VAT 5%** on the discounted total. Discounts apply to the cleaning rate only. Round once, at the end.
+- **Price formula** (shared package): `rate × cleaners × hours + supplies × hours + add-ons − discounts`, then tax on the discounted total (`VAT_RATE_BPS`, currently zero: cleaning services are generally not subject to California sales tax). Discounts apply to the cleaning rate only. Round once, at the end.
 - **Webhooks** are idempotent (keyed on the provider event id) and drive payment status. Never trust the client's word that a payment succeeded.
-- **Ledger:** every money movement (charge, VAT, partner earning, tip, cancellation fee, credit, payout) is a double-entry `ledger_entries` row. Balances are derived from it, which keeps finance reports and payouts auditable.
+- **Ledger:** every money movement (charge, tax, partner earning, tip, cancellation fee, credit, payout) is a double-entry `ledger_entries` row. Balances are derived from it, which keeps finance reports and payouts auditable.
 
 ---
 
@@ -363,7 +363,7 @@ For phone bookings, cash, bank transfer and business accounts.
 - Phone numbers are masked between customer and partner (proxy calling). Gate codes and access notes are encrypted at rest and shown to the partner only once assigned and within a time window.
 - Photos and documents go into private storage with **presigned upload/download URLs** that expire in minutes.
 - Rate limits on OTP and login; device binding for partners.
-- **UAE PDPL:** host in a UAE region (e.g. AWS `me-central-1`, Azure UAE North) and set retention for location data and documents.
+- **California privacy (CCPA/CPRA):** host in a US region (e.g. AWS `us-west-1` or `us-west-2`) and set retention for location data and documents.
 - SOS: a high-priority alert to ops through socket, push and SMS, with the partner's current location attached.
 
 ---
@@ -385,13 +385,13 @@ For phone bookings, cash, bank transfer and business accounts.
 **Decided (1 Dec 2026):** payment in advance through Stripe, or an admin marks it as paid · SMS through Quo · cleaners paid manually by admin.
 
 Still open:
-1. Cancellation fees: AED 30 within 24 h; 50% once the partner is on the way; free + AED 20 credit if the partner is 30+ min late. Confirm.
-2. Partner pay: AED 42/hr home cleaning. How often does admin pay out (weekly)? Is there a minimum balance?
+1. Cancellation fees: $20 within 24 h; 50% once the partner is on the way; free + $15 credit if the partner is 30+ min late. Confirm.
+2. Partner pay: $28/hr home cleaning (check against California wage and worker-classification rules). How often does admin pay out (weekly)? Is there a minimum balance?
 3. Can business accounts book on credit and pay by invoice, or must they also pay first?
 4. Who may **Mark as paid**: Finance + Super admin only, or Ops too?
-5. Quo: does it deliver to UAE numbers with an acceptable sender ID? (Test first, see §10.4.)
+5. Quo: is the number registered for A2P 10DLC and delivering reliably? (Test first, see §10.4.)
 6. Should dispatch use live position for jobs starting within 2 h and home base for later jobs? (Assumed yes.)
-7. Launch zones: Dubai only (Marina, JVC, Business Bay, Al Quoz, Al Barsha)?
+7. Launch zones: the 14 seeded Los Angeles and Orange County zones, or fewer?
 
 ---
 
@@ -399,7 +399,7 @@ Still open:
 
 | Phase | Scope | Outcome |
 |---|---|---|
-| **0 · Foundation** (1–2 wks) | Monorepo, tokens, English + Spanish, **Quo SMS UAE delivery test**, auth (OTP via Quo + admin 2FA), CI, docker-compose, DB schema v1 | Everyone can log in on all 3 apps |
+| **0 · Foundation** (1–2 wks) | Monorepo, tokens, English + Spanish, **Quo SMS delivery test**, auth (OTP via Quo + admin 2FA), CI, docker-compose, DB schema v1 | Everyone can log in on all 3 apps |
 | **1 · Book it** | Catalog + pricing engine, address + zones, booking flow, **Stripe PaymentSheet + webhooks**, **admin Mark as paid**, unpaid-hold expiry, admin bookings table + phone booking | A customer can book and pay in advance |
 | **2 · Do it** | Partner sign-up + documents + approval, manual dispatch, job offers, status machine, checklist + photos, completion, auto-close | A job can be done end to end |
 | **3 · Live** | Socket.IO, live location, customer tracking, check-in geofence, admin live ops board, alerts, auto-dispatch engine, SOS | Real-time operations |

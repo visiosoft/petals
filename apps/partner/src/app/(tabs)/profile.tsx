@@ -6,6 +6,7 @@ import { Avatar, Icon, T, useAuth, useTheme } from "@petals/mobile";
 import { useT } from "../../lib/i18n";
 import { usePartner } from "../../lib/partner";
 import { useWork } from "../../lib/work";
+import { clockTime } from "../../lib/dates";
 import { SosButton, confirm } from "../../components/common";
 import { BrandGradient, Card, PillButton, Row, StatusPill } from "../../components/ui";
 
@@ -60,7 +61,7 @@ export default function Profile() {
         <View style={{ padding: 20, gap: 14 }}>
           <Card>
             <Row icon="document-text-outline" title={t("profile.documents")} subtitle={expiring ? t("profile.expiringCount", { n: expiring }) : t("profile.documentsOk")} onPress={() => router.push("/documents")} right={expiring ? <StatusPill tone="warning" label={String(expiring)} /> : undefined} />
-            <Row icon="calendar-outline" tone="info" title={t("profile.availability")} subtitle={`${days || t("profile.noDays")} · ${a.from}–${a.to}`} onPress={() => router.push("/availability")} />
+            <Row icon="calendar-outline" tone="info" title={t("profile.availability")} subtitle={`${days || t("profile.noDays")} · ${clockTime(a.from, tx.locale)}–${clockTime(a.to, tx.locale)}`} onPress={() => router.push("/availability")} />
             <Row icon="sparkles-outline" title={t("profile.skills")} subtitle={t("profile.skillsCount", { skills: me.profile.skills.length, areas: me.profile.zoneIds.length })} onPress={() => router.push("/skills")} />
             <Row icon="card-outline" tone="success" title={t("profile.bank")} subtitle={me.bank ? `${me.bank.bankName ?? t("bank.bank")} · •••• ${me.bank.last4}` : t("profile.noBank")} onPress={() => router.push("/bank")} />
             <Row icon="language-outline" tone="info" title={t("profile.language")} subtitle={tx.locale === "es" ? "Español" : "English"} onPress={tx.toggle} right={<T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{t("common.switchLanguage")}</T>} />

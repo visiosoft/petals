@@ -1,6 +1,6 @@
 # API endpoints
 
-Generated from `apps/server/src/routes/*.ts` and `modules/auth|users/routes.ts`. Request bodies are validated with zod in those files. All amounts are integer **fils** (AED x 100). Times are ISO strings (UTC); show them in Asia/Dubai.
+Generated from `apps/server/src/routes/*.ts` and `modules/auth|users/routes.ts`. Request bodies are validated with zod in those files. All amounts are integer **US cents** (fields are still named `*Fils`). Times are ISO strings (UTC); show them in America/Los_Angeles.
 
 
 ## `src/routes\admin.routes.ts`
@@ -51,7 +51,7 @@ Generated from `apps/server/src/routes/*.ts` and `modules/auth|users/routes.ts`.
 - `POST   /v1/admin/partners/:id/suspend`
 - `POST   /v1/admin/partners/:id/notes`
 - `POST   /v1/admin/partners/:id/adjustments`
-- `GET    /v1/admin/partners/:id/bank`
+- `GET    /v1/admin/partners/:id/bank` → `{holderName, routingNumber, accountNumber, bankName}`
 - `GET    /v1/admin/catalog`
 - `POST   /v1/admin/services`
 - `PUT    /v1/admin/services/:id`
@@ -134,8 +134,8 @@ Generated from `apps/server/src/routes/*.ts` and `modules/auth|users/routes.ts`.
 
 - `GET    /v1/partner/me`
 - `PATCH  /v1/partner/me`
-- `POST   /v1/partner/documents`
-- `PUT    /v1/partner/bank`
+- `POST   /v1/partner/documents` — `type`: `id_front`, `id_back` (expiry required), `work_authorization`, `selfie`, `driving_licence`, `training`
+- `PUT    /v1/partner/bank` — `{holderName, routingNumber, accountNumber}`; errors `invalid_routing_number`, `invalid_account_number`
 - `GET    /v1/partner/quiz`
 - `POST   /v1/partner/quiz`
 - `POST   /v1/partner/submit`

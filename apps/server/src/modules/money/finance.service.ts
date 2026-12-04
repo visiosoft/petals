@@ -3,21 +3,21 @@ import { adminCan, type AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { bookings, extraCharges, issues, jobAssignments, ledgerEntries, partnerBankAccounts, partnerProfiles, payments, payouts, users } from "../../db/schema";
 import { AppError } from "../../lib/errors";
-import { dubaiParts, fromDubai } from "../../lib/time";
+import { localParts, fromLocal } from "../../lib/time";
 import { audit } from "../auth/admin.service";
 import { notify } from "../notifications/notify";
 import { balance, post } from "./ledger.service";
 
-export function monthRange(month?: string) {
-  const m = month ?? dubaiParts(new Date()).date.slice(0, 7); // "2026-11"
+export function monthRange(month?: string, now = new Date()) {
+  const m = month ?? localParts(now).date.slice(0, 7); // "2026-11"
   const [y, mm] = m.split("-").map(Number) as [number, number];
   const next = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`;
-  return { month: m, from: fromDubai(`${m}-01`), to: fromDubai(`${next}-01`) };
+  return { month: m, from: fromLocal(`${m}-01`), to: fromLocal(`${next}-01`) };
 }
 
-/** Top of the Finance page (design: gross bookings · VAT · commission · payouts due · refunds). */
+/** Top of the Finance page (design: gross bookings · tax · commission · payouts due · refunds). */
 export async function financeSummary(ctx: AppContext, month?: string) {
-  const { from, to, month: m } = monthRange(month);
+  const { from, to, month: m } = monthRange(month, ctx.now());
   const done = and(gte(bookings.startAt, from), lt(bookings.startAt, to), inArray(bookings.status, ["completed", "closed", "disputed"]));
   const [gross] = await ctx.db
     .select({
@@ -29,7 +29,7 @@ export async function financeSummary(ctx: AppContext, month?: string) {
     })
     .from(bookings)
     .where(done);
-  // Approved extra charges that were paid are sales too, with their own VAT and partner share.
+  // Approved extra charges that were paid are sales too, with their own tax and partner share.
   const [extra] = await ctx.db
     .select({
       amount: sql<string>`coalesce(sum(${extraCharges.amountFils}), 0)`,
@@ -130,7 +130,7 @@ export async function recordPayout(
   const cash = await balance(ctx, "partner_cash", input.partnerId);
   const settle = Math.min(Math.max(0, input.settleCashFils ?? cash), cash);
   if (input.amountFils + settle > earnings) {
-    throw new AppError(400, "payout_too_large", `At most AED ${((earnings - settle) / 100).toFixed(2)} is owed`);
+    throw new AppError(400, "payout_too_large", `At most $${((earnings - settle) / 100).toFixed(2)} is owed`);
   }
   const [payout] = await ctx.db
     .insert(payouts)
@@ -143,12 +143,12 @@ export async function recordPayout(
     await post(ctx, { account: "partner_cash", ownerId: input.partnerId, amountFils: -settle, kind: "cash_settled", payoutId: payout!.id, createdById: admin.id });
   }
   await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "payout.recorded", entity: "partner", entityId: input.partnerId, meta: { amountFils: input.amountFils, reference: input.bankReference, settleCash: settle } });
-  await notify(ctx, input.partnerId, "payout_sent", { amount: { aed: input.amountFils }, reference: input.bankReference ?? input.method });
+  await notify(ctx, input.partnerId, "payout_sent", { amount: { usd: input.amountFils }, reference: input.bankReference ?? input.method });
   return payout!;
 }
 
 export async function listPayouts(ctx: AppContext, month?: string) {
-  const { from, to } = monthRange(month);
+  const { from, to } = monthRange(month, ctx.now());
   return ctx.db
     .select({ p: payouts, name: users.name })
     .from(payouts)
@@ -158,7 +158,7 @@ export async function listPayouts(ctx: AppContext, month?: string) {
 }
 
 export async function listTransactions(ctx: AppContext, month?: string, kind?: "charge" | "refund") {
-  const { from, to } = monthRange(month);
+  const { from, to } = monthRange(month, ctx.now());
   return ctx.db
     .select({ p: payments, ref: bookings.ref, customer: users.name })
     .from(payments)

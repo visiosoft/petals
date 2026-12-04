@@ -75,7 +75,7 @@ async function rewardReferral(ctx: AppContext, customerId: string) {
   if (!done.length) return;
   await creditWallet(ctx, ref.referrerId, cfg.referrerCreditFils, "referral", { note: "Referral reward", silent: true });
   const friend = await ctx.db.query.users.findFirst({ where: eq(users.id, customerId), columns: { name: true } });
-  await notify(ctx, ref.referrerId, "referral_reward", { friend: friend?.name?.split(" ")[0] ?? "A friend", amount: { aed: cfg.referrerCreditFils } });
+  await notify(ctx, ref.referrerId, "referral_reward", { friend: friend?.name?.split(" ")[0] ?? "A friend", amount: { usd: cfg.referrerCreditFils } });
 }
 
 /** Has this customer booked before (anything not cancelled)? */

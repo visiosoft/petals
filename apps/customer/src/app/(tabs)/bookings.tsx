@@ -5,7 +5,7 @@ import { Pill, Segmented, T } from "@petals/mobile";
 import { BookingCard } from "../../components/booking";
 import { Async, Btn, Card, Empty, Inline, Page } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
-import { weekdayName } from "../../lib/dates";
+import { clockTime, weekdayName } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import type { BookingRow, Subscription } from "../../lib/types";
 
@@ -61,7 +61,7 @@ export default function Bookings() {
                       <Pill label={t(`sub.status.${s.status}`)} tone={s.status === "active" ? (s.pausedUntil ? "warning" : "success") : "neutral"} />
                     </Inline>
                     <T variant="bodyS" muted>
-                      {t(`freq.${s.frequency}`)} · {weekdayName(s.dayOfWeek, tr.locale)} · {s.startTime}
+                      {t(`freq.${s.frequency}`)} · {weekdayName(s.dayOfWeek, tr.locale)} · {clockTime(s.startTime, tr.locale)}
                     </T>
                     {s.upcoming[0] ? <T variant="bodyS">{t("sub.nextVisit", { date: tr.date(s.upcoming[0].startAt) })}</T> : null}
                   </Card>

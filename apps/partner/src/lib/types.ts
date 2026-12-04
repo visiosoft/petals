@@ -2,7 +2,7 @@
 import type { JobStatus } from "@petals/shared";
 
 export type ApplicationStatus = "draft" | "submitted" | "changes_requested" | "approved" | "rejected";
-export type DocumentType = "emirates_id_front" | "emirates_id_back" | "visa" | "health_card" | "selfie" | "driving_licence" | "training";
+export type DocumentType = "id_front" | "id_back" | "work_authorization" | "selfie" | "driving_licence" | "training";
 
 export interface PartnerDocument {
   id: string;

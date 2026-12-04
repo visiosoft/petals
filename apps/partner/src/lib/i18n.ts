@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { createTranslator, formatDateTime, formatTime } from "@petals/i18n";
-import { formatAed } from "@petals/shared";
+import { formatUsd } from "@petals/shared";
 import { useLocale } from "@petals/mobile";
 import { en, es, type StringKey } from "../strings";
 
@@ -40,7 +40,7 @@ export function useT() {
       service,
       hours,
       property,
-      money: (fils: number) => formatAed(fils, locale),
+      money: (fils: number) => formatUsd(fils, locale),
       dt: (d: string | Date, opts?: { weekday?: boolean; time?: boolean; year?: boolean }) => formatDateTime(d, locale, opts),
       time: (d: string | Date) => formatTime(d, locale),
     };

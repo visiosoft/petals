@@ -5,7 +5,7 @@ import { Chip, ErrorBanner, Pill, StatusBadge, T, useAuth } from "@petals/mobile
 import { Btn, Card, ChipRow, ErrorState, Inline, LoadingBlock, Page, Section, Sheet, Stepper, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
-import { dubaiDate, hoursLabel, shortDate, weekdayName } from "../../lib/dates";
+import { clockTime, hoursLabel, localDate, shortDate, weekdayName } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import type { Subscription } from "../../lib/types";
 
@@ -51,7 +51,7 @@ export default function SubscriptionScreen() {
   if (!s) return <Page onBack title=""><T>{t("sub.notFound")}</T></Page>;
 
   const cancelled = s.status === "cancelled";
-  const paused = !!s.pausedUntil && s.pausedUntil >= dubaiDate();
+  const paused = !!s.pausedUntil && s.pausedUntil >= localDate();
   const times = catalog ? timesBetween(catalog.slots.firstStart, catalog.slots.lastStart, catalog.slots.stepMinutes) : timesBetween("08:00", "18:00", 60);
   const patch = (body: object) => api.patch(`/v1/subscriptions/${s.id}`, body);
 
@@ -62,7 +62,7 @@ export default function SubscriptionScreen() {
           <T variant="h3" style={{ flex: 1 }}>{tr.pick(s.serviceEn, s.serviceEs)} · {t(`freq.${s.frequency}`)}</T>
           <Pill label={paused ? t("sub.paused") : t(`sub.status.${s.status}`)} tone={cancelled ? "neutral" : paused ? "warning" : "success"} />
         </Inline>
-        <T muted>{t("sub.schedule", { day: weekdayName(s.dayOfWeek, locale), time: s.startTime, hours: hoursLabel(s.durationMin) })}</T>
+        <T muted>{t("sub.schedule", { day: weekdayName(s.dayOfWeek, locale), time: clockTime(s.startTime, locale), hours: hoursLabel(s.durationMin) })}</T>
         {s.pricePerVisitFils != null ? (
           <T variant="h3">
             {tr.money(s.pricePerVisitFils)}
@@ -155,7 +155,7 @@ export default function SubscriptionScreen() {
         <T style={{ fontWeight: "700" }}>{t("book.startTime")}</T>
         <ChipRow>
           {times.map((x) => (
-            <Chip key={x} label={x} selected={time === x} onPress={() => setTime(x)} />
+            <Chip key={x} label={clockTime(x, locale)} selected={time === x} onPress={() => setTime(x)} />
           ))}
         </ChipRow>
         <Stepper label={t("book.hours")} value={hours} display={hoursLabel(hours * 60)} min={1} max={10} step={0.5} onChange={setHours} />
@@ -166,7 +166,7 @@ export default function SubscriptionScreen() {
         visible={sheet === "pause"}
         onClose={() => setSheet(null)}
         title={t("sub.pause")}
-        footer={<Btn label={t("sub.pauseConfirm", { date: shortDate(dubaiDate(weeks * 7), locale) })} loading={busy === "pause"} onPress={() => act("pause", () => patch({ action: "pause", until: dubaiDate(weeks * 7) }))} />}
+        footer={<Btn label={t("sub.pauseConfirm", { date: shortDate(localDate(weeks * 7), locale) })} loading={busy === "pause"} onPress={() => act("pause", () => patch({ action: "pause", until: localDate(weeks * 7) }))} />}
       >
         <T muted>{t("sub.pauseBody")}</T>
         <ChipRow>
