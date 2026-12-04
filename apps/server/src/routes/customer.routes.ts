@@ -181,7 +181,13 @@ export function customerRoutes(ctx: AppContext): Router {
     const b = await ownBooking(ctx, req.params.id, me(req));
     const { returnTo } = z.object({ returnTo: z.string().url().optional() }).parse(req.body ?? {});
     const ec = await ctx.db.query.extraCharges.findFirst({ where: and(eq(extraCharges.id, req.params.chargeId), eq(extraCharges.bookingId, b.id)) });
-    if (!ec || ec.status !== "approved") throw new AppError(409, "not_payable", "Nothing to pay for this charge");
+    if (!ec || ec.status !== "approved" || b.status === "cancelled") throw new AppError(409, "not_payable", "Nothing to pay for this charge");
+    // Reopen a checkout page that is still valid, so the customer can't end up paying on two pages.
+    const open = await ctx.db.query.payments.findFirst({ where: and(eq(payments.extraChargeId, ec.id), eq(payments.state, "pending")) });
+    if (open?.checkoutUrl && ctx.now().getTime() - open.createdAt.getTime() < 55 * 60_000) {
+      res.json({ checkoutUrl: open.checkoutUrl, paymentId: open.id });
+      return;
+    }
     await ctx.db.update(payments).set({ state: "cancelled" }).where(and(eq(payments.extraChargeId, ec.id), eq(payments.state, "pending")));
     const p = await startCheckout(ctx, { kind: "extra", booking: b, extraChargeId: ec.id }, { amountFils: ec.amountFils + ec.vatFils, expiresAt: new Date(ctx.now().getTime() + 3600_000), returnTo });
     res.json({ checkoutUrl: p.checkoutUrl, paymentId: p.id });

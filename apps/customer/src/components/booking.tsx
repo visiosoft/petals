@@ -166,7 +166,7 @@ export function useStatusTimeline(b: BookingDetail) {
   const items = ORDER.map((s, i) => {
     const at = reached.get(s);
     return {
-      title: s === "confirmed" && b.paidFils > 0 ? tr.t("timeline.confirmedPaid", { amount: tr.money(b.paidFils) }) : tr.t(`status.${s}` as "status.confirmed"),
+      title: s === "confirmed" && b.paidFils > 0 && b.paymentStatus !== "unpaid" ? tr.t("timeline.confirmedPaid", { amount: tr.money(Math.min(b.paidFils, b.totalFils)) }) : tr.t(`status.${s}` as "status.confirmed"),
       at: at ? tr.date(at) : null,
       done: off ? !!at : currentIdx >= i,
       current: currentIdx === i,

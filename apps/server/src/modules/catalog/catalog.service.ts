@@ -17,7 +17,11 @@ export async function getCatalog(ctx: AppContext) {
     getSetting(ctx, "cancellation"),
   ]);
   return {
-    services: svc.map((s) => ({ ...s, addons: add.filter((a) => a.serviceId === s.id && !a.onSiteOnly) })),
+    // This list is public: what cleaners are paid never leaves the server through it.
+    services: svc.map(({ partnerPayFils: _pay, partnerShareBps: _bps, ...s }) => ({
+      ...s,
+      addons: add.filter((a) => a.serviceId === s.id && !a.onSiteOnly).map(({ partnerShareFils: _share, ...a }) => a),
+    })),
     timeRules: rules,
     zones: zns,
     plans,

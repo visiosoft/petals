@@ -222,16 +222,20 @@ export async function retryPayment(ctx: AppContext, b: Booking, returnTo?: strin
   if (b.status !== "requested" || b.paymentStatus !== "unpaid") throw new AppError(409, "not_payable", "This booking doesn't need payment");
   const cfg = await getSetting(ctx, "booking");
   const expiresAt = addMinutes(ctx.now(), cfg.unpaidHoldMinutes);
-  await ctx.db.update(bookings).set({ holdExpiresAt: expiresAt }).where(eq(bookings.id, b.id));
   await ctx.db.update(payments).set({ state: "cancelled" }).where(and(eq(payments.bookingId, b.id), eq(payments.state, "pending")));
-  await enqueue(ctx, "booking.hold_expire", { bookingId: b.id }, { runAt: expiresAt, dedupeKey: `hold:${b.id}` });
+  // The hold timer releases the slot, so it only applies while nothing has been paid.
+  if (b.paidFils === 0) {
+    await ctx.db.update(bookings).set({ holdExpiresAt: expiresAt }).where(eq(bookings.id, b.id));
+    await enqueue(ctx, "booking.hold_expire", { bookingId: b.id }, { runAt: expiresAt, dedupeKey: `hold:${b.id}` });
+  }
   return startCheckout(ctx, { kind: "booking", booking: b }, { amountFils: b.totalFils - b.paidFils, expiresAt, returnTo });
 }
 
 /** Job: an unpaid card booking reached its hold time. */
 export async function holdExpireJob(ctx: AppContext, payload: Record<string, unknown>) {
   const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.id, payload.bookingId as string) });
-  if (!b || b.status !== "requested" || b.paymentStatus !== "unpaid") return;
+  // A part-paid booking is never released automatically: operations collects the rest or cancels (which refunds).
+  if (!b || b.status !== "requested" || b.paymentStatus !== "unpaid" || b.paidFils > 0) return;
   if (b.holdExpiresAt && b.holdExpiresAt > ctx.now()) {
     await enqueue(ctx, "booking.hold_expire", { bookingId: b.id }, { runAt: b.holdExpiresAt, dedupeKey: `hold:${b.id}` });
     return;
@@ -473,6 +477,8 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     paymentStatus: b.paymentStatus,
     holdExpiresAt: b.holdExpiresAt,
     pendingCheckoutUrl: payRows.find((p) => p.state === "pending" && p.checkoutUrl && !p.extraChargeId && !p.tipFils)?.checkoutUrl ?? null,
+    /** State of the newest attempt to pay for the booking itself: tells "declined" apart from "still waiting". */
+    lastPaymentState: payRows.find((p) => p.kind === "charge" && !p.extraChargeId && !p.tipFils)?.state ?? null,
     rating: rating ? { stars: rating.stars, comment: rating.comment, tipFils: rating.tipFils } : null,
     issues: issueRows,
     cancelQuote: await cancelQuote(ctx, b),

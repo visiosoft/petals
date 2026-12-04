@@ -42,6 +42,21 @@ export async function settleBooking(ctx: AppContext, bookingId: string) {
   await rewardReferral(ctx, b.customerId);
 }
 
+/**
+ * An extra charge paid after its booking already closed: settleBooking has run
+ * without it, so the partners get their share now. Before closing, this does nothing.
+ */
+export async function settleLateExtra(ctx: AppContext, bookingId: string, partnerShareFils: number) {
+  if (!partnerShareFils) return;
+  const settled = await ctx.db
+    .select({ partnerId: ledgerEntries.ownerId })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.bookingId, bookingId), eq(ledgerEntries.kind, "job_pay")));
+  for (const { partnerId } of settled) {
+    await post(ctx, { account: "partner_earnings", ownerId: partnerId, amountFils: Math.round(partnerShareFils / settled.length), kind: "extra_share", bookingId, note: "Extra charge paid after the job closed" });
+  }
+}
+
 /** The referrer gets wallet credit once their friend's first booking is done. */
 async function rewardReferral(ctx: AppContext, customerId: string) {
   const ref = await ctx.db.query.referrals.findFirst({ where: and(eq(referrals.refereeId, customerId), eq(referrals.status, "pending")) });

@@ -77,7 +77,7 @@ export async function approvedPartner(t: T, opts: { skills?: string[]; home?: { 
     .where(eq(partnerProfiles.userId, p.id));
   await t.ctx.db.update(users).set({ name: opts.name ?? "Fatima Rahimi", status: "active" }).where(eq(users.id, p.id));
   for (const type of ["emirates_id_front", "emirates_id_back", "visa", "health_card"]) {
-    await t.ctx.db.insert(partnerDocuments).values({ partnerId: p.id, type, fileKey: `doc/${type}`, expiresOn: "2028-01-01", status: "approved" });
+    await t.ctx.db.insert(partnerDocuments).values({ partnerId: p.id, type, fileKey: `doc/${type}`, expiresOn: "2028-01-01", status: "approved", createdAt: new Date(t.clock.now.getTime() - 60_000) });
   }
   await t.ctx.db.insert(partnerBankAccounts).values({ partnerId: p.id, holderName: "Fatima Rahimi", ibanEnc: encrypt("AE070331234567890123456", t.ctx.config.dataEncryptionKey), ibanLast4: "3456", bankName: "Mashreq" });
   return p;

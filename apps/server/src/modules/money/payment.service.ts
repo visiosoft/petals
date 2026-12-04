@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { REFUND_LIMIT_FILS, adminCan, type AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { bookings, extraCharges, invoices, paymentMethods, payments, processedEvents, ratings, users, jobAssignments, type Booking } from "../../db/schema";
@@ -6,6 +6,7 @@ import { AppError } from "../../lib/errors";
 import { logEvent, transition, broadcastBooking } from "../bookings/booking.state";
 import { notify } from "../notifications/notify";
 import { balance, creditWallet, post } from "./ledger.service";
+import { settleLateExtra } from "./settlement";
 import type { PaymentEvent } from "../../payments/provider";
 
 type Purpose = { kind: "booking"; booking: Booking } | { kind: "extra"; booking: Booking; extraChargeId: string } | { kind: "tip"; booking: Booking; tipFils: number };
@@ -51,6 +52,17 @@ export async function startCheckout(ctx: AppContext, purpose: Purpose, opts: { s
   return updated!;
 }
 
+/**
+ * How much of `paidFils` went to the booking price itself. `paidFils` also holds money paid
+ * for extra charges, which must not count towards the price (cash bookings can have both).
+ * Business bookings bill extras without adding them to `paidFils`.
+ */
+async function paidTowardsPrice(ctx: AppContext, b: Booking) {
+  if (b.businessId) return b.paidFils;
+  const extras = await ctx.db.select().from(extraCharges).where(and(eq(extraCharges.bookingId, b.id), eq(extraCharges.status, "paid")));
+  return b.paidFils - extras.reduce((s, e) => s + e.amountFils + e.vatFils, 0);
+}
+
 /** Records money in against a booking and confirms it if fully paid. */
 async function applyBookingPayment(ctx: AppContext, bookingId: string, amountFils: number, actor: { id?: string | null; role: "system" | "admin" }) {
   const [b] = await ctx.db
@@ -59,11 +71,17 @@ async function applyBookingPayment(ctx: AppContext, bookingId: string, amountFil
     .where(eq(bookings.id, bookingId))
     .returning();
   if (!b) return;
-  if (b.paidFils >= b.totalFils && b.paymentStatus === "unpaid") {
+  const towardsPrice = await paidTowardsPrice(ctx, b);
+  if (towardsPrice >= b.totalFils && b.paymentStatus === "unpaid") {
     await ctx.db.update(bookings).set({ paymentStatus: "paid", holdExpiresAt: null }).where(eq(bookings.id, bookingId));
     await logEvent(ctx, bookingId, "paid", actor, { message: `Paid ${(amountFils / 100).toFixed(2)}` });
     if (b.status === "requested") await transition(ctx, bookingId, "confirmed", actor);
     else broadcastBooking(ctx, b);
+  } else if (b.paymentStatus === "unpaid" && b.holdExpiresAt) {
+    // Money has arrived, so the slot is no longer released on the hold timer.
+    await ctx.db.update(bookings).set({ holdExpiresAt: null }).where(eq(bookings.id, bookingId));
+    await logEvent(ctx, bookingId, "note", actor, { message: `Part payment received · booking kept, AED ${((b.totalFils - towardsPrice) / 100).toFixed(2)} still to pay` });
+    broadcastBooking(ctx, b);
   }
 }
 
@@ -92,7 +110,12 @@ export async function paymentSucceeded(ctx: AppContext, paymentId: string, provi
   }
   if (!p.bookingId) return;
   if (p.extraChargeId) {
-    await ctx.db.update(extraCharges).set({ status: "paid" }).where(eq(extraCharges.id, p.extraChargeId));
+    const [newlyPaid] = await ctx.db
+      .update(extraCharges)
+      .set({ status: "paid" })
+      .where(and(eq(extraCharges.id, p.extraChargeId), ne(extraCharges.status, "paid")))
+      .returning();
+    if (newlyPaid) await settleLateExtra(ctx, p.bookingId, newlyPaid.partnerShareFils);
     const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.id, p.bookingId) });
     if (b) {
       await ctx.db.update(bookings).set({ paidFils: sql`${bookings.paidFils} + ${p.amountFils}` }).where(eq(bookings.id, b.id));
@@ -178,7 +201,7 @@ export async function markPaid(
   const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.id, bookingId) });
   if (!b) throw new AppError(404, "not_found", "Booking not found");
   if (b.status === "cancelled") throw new AppError(409, "booking_cancelled", "This booking is cancelled");
-  const amount = input.amountFils ?? b.totalFils - b.paidFils;
+  const amount = input.amountFils ?? b.totalFils - (await paidTowardsPrice(ctx, b));
   if (amount <= 0) throw new AppError(409, "already_paid", "Nothing left to pay");
   if (input.method === "bank_transfer" && !input.reference) throw new AppError(400, "reference_required", "Add the bank reference");
 

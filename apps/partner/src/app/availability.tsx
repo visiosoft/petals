@@ -6,8 +6,8 @@ import { useT } from "../lib/i18n";
 import { usePartner } from "../lib/partner";
 import { useApi } from "../hooks/useApi";
 import { dateAtNoon, dubaiDate, maskDmy, parseDmy } from "../lib/dates";
-import type { Availability, TimeOff } from "../lib/types";
-import { Banner, OutlineButton, Stepper, TopBar, confirm } from "../components/common";
+import type { Availability, PartnerMe, TimeOff } from "../lib/types";
+import { Banner, OutlineButton, ProfileLoading, Stepper, TopBar, confirm } from "../components/common";
 import { Card, PillButton, Row } from "../components/ui";
 
 const DAY_KEYS = ["day.sun", "day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat"] as const;
@@ -17,12 +17,19 @@ const toHhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")
 
 /** Working days and hours, limits, auto-accept, and time off. */
 export default function AvailabilityScreen() {
+  const { t } = useT();
+  const { me, setMe } = usePartner();
+  // Opened directly (or reloaded), the profile arrives after the first render; the form copies it on mount.
+  if (!me?.availability) return <ProfileLoading title={t("avail.title")} />;
+  return <AvailabilityForm me={me} setMe={setMe} />;
+}
+
+function AvailabilityForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe) => void }) {
   const tx = useT();
   const { t } = tx;
   const { api } = useAuth();
   const theme = useTheme();
-  const { me, setMe } = usePartner();
-  const [a, setA] = useState<Availability | null>(me?.availability ?? null);
+  const [a, setA] = useState<Availability>(me.availability);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +40,6 @@ export default function AvailabilityScreen() {
   const [offBusy, setOffBusy] = useState(false);
   const [offError, setOffError] = useState<string | null>(null);
 
-  if (!me || !a) return null;
   const set = (patch: Partial<Availability>) => {
     setSaved(false);
     setA({ ...a, ...patch });

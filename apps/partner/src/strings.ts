@@ -198,6 +198,13 @@ export const en = {
 
   // Home
   "home.hi": "Hi {name}",
+  "home.welcomeShort": "Welcome",
+  "home.viewAll": "View all",
+  "home.banner.lead": "Arrive on time and",
+  "home.banner.mid": "finish every job to get",
+  "home.banner.accent": "more offers.",
+  "home.banner.cta": "Learn more",
+  "home.refresh": "Refresh",
   "welcome.title": "Earn on your schedule",
   "welcome.body": "Clean homes across Dubai, pick your hours and get paid every week.",
   "welcome.cta": "Get started",
@@ -760,6 +767,13 @@ export const es: Record<StringKey, string> = {
   "review.rejectedBody": "Gracias por postularte a Petals. Lamentablemente, por ahora no podemos ofrecerte trabajo.",
 
   "home.hi": "Hola, {name}",
+  "home.welcomeShort": "Te damos la bienvenida",
+  "home.viewAll": "Ver todo",
+  "home.banner.lead": "Llega puntual y",
+  "home.banner.mid": "termina cada trabajo para",
+  "home.banner.accent": "recibir más ofertas.",
+  "home.banner.cta": "Saber más",
+  "home.refresh": "Actualizar",
   "welcome.title": "Gana a tu ritmo",
   "welcome.body": "Limpia hogares en Dubái, elige tus horarios y cobra cada semana.",
   "welcome.cta": "Empezar",

@@ -33,21 +33,21 @@ export interface Theme {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: "#FAFAFF", // almost white: cards, photos and the violet accents carry the colour
+  bg: "#F7F5FE", // pale lavender, so the white cards and violet accents stand out
   surface: "#FFFFFF",
-  raised: "#F0EEFD",
-  text: color.gray[900],
-  textMuted: "#4F4D6A",
-  border: "#E4E1F5",
-  primary: "#6A5AE0", // white text on this is 5.1:1
-  primaryAlt: "#8B7CF6",
+  raised: "#EFEBFD",
+  text: "#140B45", // deep navy
+  textMuted: "#5C5880",
+  border: "#E6E1F8",
+  primary: "#5B27DD", // white text on this is above 7:1
+  primaryAlt: "#8663F2",
   onPrimary: "#FFFFFF",
-  primarySoft: "#EEEBFD",
-  onPrimaryMuted: "#E6E2FF",
+  primarySoft: "#EDE7FE",
+  onPrimaryMuted: "#E8E0FF",
   errorBg: color.error.bg,
   errorText: color.error.ink,
-  heroFrom: "#DAD5FB",
-  heroTo: "#FAFAFF",
+  heroFrom: "#E2D8FF",
+  heroTo: "#F7F5FE",
   accent: "#FF7A59",
   accentSoft: "#FFEDE6",
 };

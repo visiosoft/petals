@@ -62,6 +62,17 @@ async function bookingRows(ctx: AppContext, from: Date, to: Date, zoneId?: strin
   });
 }
 
+/** Paid extra charges per booking (amount before VAT, and VAT), for revenue figures. */
+async function paidExtras(ctx: AppContext, bookingIds: string[]) {
+  const rows = bookingIds.length ? await ctx.db.select().from(extraCharges).where(and(inArray(extraCharges.bookingId, bookingIds), eq(extraCharges.status, "paid"))) : [];
+  const byBooking = new Map<string, { amountFils: number; vatFils: number }>();
+  for (const e of rows) {
+    const sum = byBooking.get(e.bookingId) ?? { amountFils: 0, vatFils: 0 };
+    byBooking.set(e.bookingId, { amountFils: sum.amountFils + e.amountFils, vatFils: sum.vatFils + e.vatFils });
+  }
+  return byBooking;
+}
+
 /** Admin › Overview. */
 export async function overview(ctx: AppContext, zoneId?: string) {
   const now = ctx.now();
@@ -69,7 +80,9 @@ export async function overview(ctx: AppContext, zoneId?: string) {
   const lastWeekSameDay = addMinutes(today, -7 * 1440);
   const [todayRows, lastWeekRows] = await Promise.all([bookingRows(ctx, today, addMinutes(today, 1440), zoneId), bookingRows(ctx, lastWeekSameDay, addMinutes(lastWeekSameDay, 1440), zoneId)]);
   const notCancelled = (r: { status: string }) => r.status !== "cancelled";
-  const revenue = (rs: typeof todayRows) => rs.filter((r) => notCancelled(r) && r.paymentStatus !== "unpaid").reduce((s, r) => s + r.totalFils, 0);
+  const extras = await paidExtras(ctx, [...todayRows, ...lastWeekRows].map((r) => r.id));
+  const withExtras = (r: { id: string; totalFils: number }) => r.totalFils + (extras.get(r.id)?.amountFils ?? 0) + (extras.get(r.id)?.vatFils ?? 0);
+  const revenue = (rs: typeof todayRows) => rs.filter((r) => notCancelled(r) && r.paymentStatus !== "unpaid").reduce((s, r) => s + withExtras(r), 0);
 
   const weekAgo = addMinutes(now, -7 * 1440);
   const [finished] = await ctx.db.select({ n: count() }).from(bookings).where(and(gte(bookings.startAt, weekAgo), lt(bookings.startAt, now), inArray(bookings.status, ["completed", "closed", "disputed"])));
@@ -255,7 +268,8 @@ export async function reports(ctx: AppContext, opts: { months?: number; zoneId?:
 
   const monthOf = (d: Date) => dubaiParts(d).date.slice(0, 7);
   const done = rows.filter((r) => ["completed", "closed", "disputed"].includes(r.b.status));
-  const revenueByMonth = monthKeys.map((k) => ({ month: k, revenueFils: done.filter((r) => monthOf(r.b.startAt) === k).reduce((s, r) => s + r.b.subtotalFils, 0), bookings: done.filter((r) => monthOf(r.b.startAt) === k).length }));
+  const extras = await paidExtras(ctx, done.map((r) => r.b.id));
+  const revenueByMonth = monthKeys.map((k) => ({ month: k, revenueFils: done.filter((r) => monthOf(r.b.startAt) === k).reduce((s, r) => s + r.b.subtotalFils + (extras.get(r.b.id)?.amountFils ?? 0), 0), bookings: done.filter((r) => monthOf(r.b.startAt) === k).length }));
 
   const thisMonth = monthKeys[monthKeys.length - 1]!;
   const mixRows = done.filter((r) => monthOf(r.b.startAt) === thisMonth);

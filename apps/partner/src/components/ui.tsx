@@ -8,13 +8,13 @@ import { SOS_RED } from "./common";
 /** Corner radii used across the partner app. */
 export const R = { card: 22, tile: 20, sheet: 28 } as const;
 
-const shadow = { shadowColor: "#14201F", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
+const shadow = { shadowColor: "#5B27DD", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
 
 /** Soft rounded card (radius 22). */
 export function Card({ children, style, onPress, accent }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accent?: string }) {
   const theme = useTheme();
   const body = (
-    <View style={[{ backgroundColor: theme.surface, borderRadius: R.card, padding: 16, gap: 10, shadowOpacity: theme.dark ? 0 : 0.07, borderWidth: theme.dark ? 1 : 0, borderColor: theme.raised }, shadow, accent ? { borderLeftWidth: 4, borderLeftColor: accent } : null, style]}>
+    <View style={[{ backgroundColor: theme.surface, borderRadius: R.card, padding: 16, gap: 10, ...shadow, shadowOpacity: theme.dark ? 0 : 0.07, borderWidth: theme.dark ? 1 : 0, borderColor: theme.raised }, accent ? { borderLeftWidth: 4, borderLeftColor: accent } : null, style]}>
       {children}
     </View>
   );
@@ -139,7 +139,7 @@ export function TabHeader({ title, subtitle, right, children }: { title: string;
 export function StatTile({ icon, label, value, tone = "primary" }: { icon: IconName; label: string; value: string; tone?: Tone }) {
   const theme = useTheme();
   return (
-    <View style={[{ flex: 1, minWidth: 96, backgroundColor: theme.surface, borderRadius: R.tile, padding: 14, gap: 8, shadowOpacity: theme.dark ? 0 : 0.07, borderWidth: theme.dark ? 1 : 0, borderColor: theme.raised }, shadow]}>
+    <View style={[{ flex: 1, minWidth: 96, backgroundColor: theme.surface, borderRadius: R.tile, padding: 14, gap: 8, ...shadow, shadowOpacity: theme.dark ? 0 : 0.07, borderWidth: theme.dark ? 1 : 0, borderColor: theme.raised }]}>
       <IconBadge name={icon} tone={tone} size={36} />
       <View>
         <T variant="h3" style={{ fontWeight: "800" }} numberOfLines={2}>{value}</T>

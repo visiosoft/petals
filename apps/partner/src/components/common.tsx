@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { router } from "expo-router";
-import { ErrorBanner, GlassButton, Icon, T, useTheme, Button, Loading, type IconName } from "@petals/mobile";
+import { ErrorBanner, GlassButton, Icon, Screen, T, useTheme, Button, Loading, type IconName } from "@petals/mobile";
 import { useT, type Tx } from "../lib/i18n";
+import { usePartner } from "../lib/partner";
 import { EmptyState } from "./EmptyState";
 import type { PhotoSource } from "../lib/device";
 
@@ -53,6 +54,19 @@ export function Loader({ loading, error, onRetry, children, hasData }: { loading
     );
   if (loading) return <Loading />;
   return <>{children}</>;
+}
+
+/** Stand-in for a screen that edits the cleaner's profile, until the profile has arrived. */
+export function ProfileLoading({ title }: { title: string }) {
+  const { error, refresh } = usePartner();
+  return (
+    <Screen>
+      <TopBar title={title} onBack={() => router.back()} sos={false} />
+      <Loader loading={!error} error={error} onRetry={() => void refresh()} hasData={false}>
+        <Loading />
+      </Loader>
+    </Screen>
+  );
 }
 
 /** Small key/value tile. */

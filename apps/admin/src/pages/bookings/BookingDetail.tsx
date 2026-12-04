@@ -13,7 +13,7 @@ import { useRealtime } from "../../realtime";
 import { useFmt } from "../../format";
 import { useLocale } from "../../locale";
 import { useT, type StringKey } from "../../strings";
-import { BookingActionDialog, UnassignDialog, type ActionKind } from "./BookingActions";
+import { BookingActionDialog, UnassignDialog, priceDueFils, type ActionKind } from "./BookingActions";
 
 const KNOWN_EVENTS = ["created", "status_changed", "assigned", "unassigned", "paid", "note", "late", "photo", "extra_charge", "extra_charge_paid", "refund", "rescheduled", "payment_link_sent", "issue", "reclean", "check_in", "offer", "cancelled"];
 
@@ -76,7 +76,9 @@ export function BookingDetailPage() {
   const s = b.status;
   const openSlots = b.cleaners - b.partners.length;
   const refundable = b.paidFils - b.refundedFils;
-  const due = b.totalFils - b.paidFils;
+  const paidExtras = b.extraCharges.filter((e) => e.status === "paid");
+  const paidExtrasFils = paidExtras.reduce((sum, e) => sum + e.amountFils + e.vatFils, 0);
+  const due = priceDueFils(b);
   const serviceName = b.service ? (locale === "es" ? b.service.nameEs : b.service.nameEn) : "—";
   const canEdit = can("bookings.edit");
   const canAssign = can("dispatch.assign");
@@ -133,7 +135,8 @@ export function BookingDetailPage() {
         subtitle={tr("bk.createdBy", { who: tr(b.createdByRole === "admin" ? "bk.createdBy.admin" : b.createdByRole === "system" ? "bk.createdBy.system" : "bk.createdBy.customer") })}
       />
       <ErrorText error={error} onRetry={() => void reload()} />
-      {b.holdExpiresAt && b.paymentStatus === "unpaid" && s === "requested" && <Notice tone="warn">{tr("bk.holdUntil", { time: fmt.dateTime(b.holdExpiresAt) })}</Notice>}
+      {b.holdExpiresAt && b.paymentStatus === "unpaid" && b.paidFils === 0 && s === "requested" && <Notice tone="warn">{tr("bk.holdUntil", { time: fmt.dateTime(b.holdExpiresAt) })}</Notice>}
+      {b.paymentStatus === "unpaid" && b.paidFils > 0 && s === "requested" && <Notice tone="warn">{tr("bk.partPaid", { amount: fmt.money(due) })}</Notice>}
       {s === "cancelled" && (
         <Notice tone="bad">
           {tr("bk.cancelledNotice", { reason: b.cancelReason ?? "—" })} {b.cancelFeeFils > 0 && tr("bk.cancelledFee", { fee: fmt.money(b.cancelFeeFils) })}
@@ -462,9 +465,29 @@ export function BookingDetailPage() {
                         <Money fils={b.totalFils} />
                       </td>
                     </tr>
+                    {paidExtras.map((e) => (
+                      <tr key={e.id}>
+                        <td>
+                          {tr("bk.extraLine", { item: e.description })}
+                        </td>
+                        <td>
+                          <Money fils={e.amountFils + e.vatFils} />
+                        </td>
+                      </tr>
+                    ))}
+                    {paidExtras.length > 0 && (
+                      <tr className="sum">
+                        <td>{tr("bk.totalWithExtras")}</td>
+                        <td>
+                          <Money fils={b.totalFils + paidExtrasFils} />
+                        </td>
+                      </tr>
+                    )}
                     <tr className="paid">
                       <td>
-                        {tr("bk.paid")} · {tr(`pay.${b.paymentMethod}`)}
+                        {tr("bk.paid")}
+                        {/* With paid extras the total mixes payment methods, so none is named. */}
+                        {paidExtras.length ? null : <> · {tr(`pay.${b.paymentMethod}`)}</>}
                       </td>
                       <td>
                         <Money fils={b.paidFils} />

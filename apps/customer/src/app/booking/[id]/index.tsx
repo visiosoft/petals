@@ -72,7 +72,9 @@ export default function BookingScreen() {
   const done = ["completed", "closed", "disputed"].includes(b.status);
   const canReschedule = ["requested", "confirmed", "partner_assigned", "rescheduled"].includes(b.status);
   const unpaid = b.status === "requested" && b.paymentStatus === "unpaid";
-  const pendingExtras = b.extraCharges.filter((e) => e.status === "pending" || (e.status === "approved" && b.paymentMethod !== "invoice"));
+  const pendingExtras = b.status === "cancelled" ? [] : b.extraCharges.filter((e) => e.status === "pending" || (e.status === "approved" && b.paymentMethod !== "invoice"));
+  const paidExtras = b.extraCharges.filter((e) => e.status === "paid");
+  const paidExtrasFils = paidExtras.reduce((s, e) => s + e.amountFils + e.vatFils, 0);
   const doneTasks = b.checklist.filter((c) => c.done).length;
   const startedAt = [...b.timeline].reverse().find((e) => e.to === "in_progress")?.at ?? partner?.checkedInAt ?? null;
   const loc = live ? { latitude: live.lat, longitude: live.lng } : partner?.location ? { latitude: partner.location.lat, longitude: partner.location.lng } : null;
@@ -155,6 +157,13 @@ export default function BookingScreen() {
           b={b}
           partnerName={partner?.name ?? ""}
           busy={busy}
+          onPay={() =>
+            act(`extra-${e.id}-pay`, async () => {
+              const res = await api.post<{ checkoutUrl: string | null }>(`/v1/bookings/${b.id}/extra-charges/${e.id}/pay`);
+              if (res.checkoutUrl) await openCheckout(res.checkoutUrl);
+              await q.reload(true);
+            })
+          }
           onDecide={(approve) =>
             act(`extra-${e.id}-${approve}`, async () => {
               const res = await api.post<{ status: string; checkoutUrl?: string }>(`/v1/bookings/${b.id}/extra-charges/${e.id}`, { approve });
@@ -276,14 +285,18 @@ export default function BookingScreen() {
           ) : (
             <KV label={t("price.total")} value={tr.money(b.totalFils)} strong />
           )}
+          {paidExtras.length ? (
+            <>
+              <Divider />
+              {paidExtras.map((e) => (
+                <KV key={e.id} label={e.description} value={tr.money(e.amountFils + e.vatFils)} />
+              ))}
+              <KV label={t("price.totalWithExtras")} value={tr.money(b.totalFils + paidExtrasFils)} strong />
+            </>
+          ) : null}
           <Divider />
           <KV label={t(`pay.method.${b.paymentMethod}`)} value={b.paymentStatus === "unpaid" ? t("detail.notPaid") : t("detail.paidAmount", { amount: tr.money(b.paidFils) })} />
           {b.refundedFils ? <KV label={t("detail.refund")} value={tr.money(b.refundedFils)} /> : null}
-          {b.extraCharges
-            .filter((e) => e.status === "paid")
-            .map((e) => (
-              <KV key={e.id} label={e.description} value={tr.money(e.amountFils + e.vatFils)} />
-            ))}
         </Card>
       </Section>
 
@@ -326,15 +339,16 @@ function StatusTimeline({ b }: { b: BookingDetail }) {
 }
 
 /** Design CustIssues 5: the technician asks for an extra; nothing changes unless approved. */
-function ExtraChargeCard({ e, b, partnerName, busy, onDecide }: { e: ExtraCharge; b: BookingDetail; partnerName: string; busy: string | null; onDecide: (approve: boolean) => void }) {
+function ExtraChargeCard({ e, b, partnerName, busy, onDecide, onPay }: { e: ExtraCharge; b: BookingDetail; partnerName: string; busy: string | null; onDecide: (approve: boolean) => void; onPay: () => void }) {
   const tr = useT();
   const { t } = tr;
   const total = e.amountFils + e.vatFils;
   if (e.status === "approved") {
     return (
-      // Approved but the checkout page was closed. The API has no way to reopen it (see API gaps),
-      // so point the customer at support rather than offering a button that would fail.
-      <Banner tone="warning" title={t("extra.awaitingPayment", { item: e.description })} body={t("extra.payHelp", { amount: tr.money(total) })} />
+      // Approved but not paid yet: the checkout page was closed or the card was declined.
+      <Banner tone="warning" title={t("extra.awaitingPayment", { item: e.description })} body={t("extra.payHelp", { amount: tr.money(total) })}>
+        <Btn small label={t("book.pay", { amount: tr.money(total) })} loading={busy === `extra-${e.id}-pay`} onPress={onPay} />
+      </Banner>
     );
   }
   return (

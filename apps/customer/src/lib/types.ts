@@ -170,6 +170,7 @@ export interface BookingDetail {
   paymentStatus: "unpaid" | "paid" | "partially_refunded" | "refunded";
   holdExpiresAt: string | null;
   pendingCheckoutUrl: string | null;
+  lastPaymentState: "pending" | "succeeded" | "failed" | "cancelled" | null;
   rating: { stars: number; comment: string | null; tipFils: number | null } | null;
   issues: { id: string; ref: string; status: IssueStatus; type: string }[];
   cancelQuote: CancelQuote;

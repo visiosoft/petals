@@ -4,7 +4,13 @@ export const cleanerHero = require("../../assets/images/cleaner-hero.webp");
 // Friendly surprised helper with cleaning bottles: empty, error and "sorry" states.
 export const surprisedHelper = require("../../assets/images/surprised-helper.webp");
 
-// Stock photos per service (Pexels, see assets/images/services/CREDITS.md).
+// Artwork from the design mockup (see assets/images/mockup/README.md).
+export const bannerCleaner = require("../../assets/images/mockup/home-banner-cleaner.webp");
+export const subscribeArt = require("../../assets/images/mockup/subscribe-art.webp");
+const HOME_CLEANING = require("../../assets/images/mockup/card-home-cleaning.webp");
+const DEEP_CARD = require("../../assets/images/mockup/card-deep-cleaning.webp");
+
+// Photos per service (Pexels, see assets/images/services/CREDITS.md).
 const SERVICE_PHOTOS = {
   deep: require("../../assets/images/services/deep-cleaning.jpg"),
   move: require("../../assets/images/services/move-in-out.jpg"),
@@ -19,7 +25,7 @@ export const homeHero = require("../../assets/images/services/home-hero.jpg");
 
 /**
  * Photo for a service. Pass the slug ("deep-cleaning") or, where only the name is known, the English name.
- * home-cleaning returns null (it keeps the cut-out / icon); unknown services return undefined.
+ * Unknown services return undefined.
  */
 export function serviceImage(slugOrName: string | null | undefined) {
   const s = (slugOrName ?? "").toLowerCase();
@@ -31,6 +37,11 @@ export function serviceImage(slugOrName: string | null | undefined) {
   if (s.includes("disinfect") || s.includes("sanit")) return SERVICE_PHOTOS.disinfect;
   if (s.includes("office") || s.includes("commercial")) return SERVICE_PHOTOS.office;
   if (s.includes("construct")) return SERVICE_PHOTOS.construct;
-  if (s.includes("home")) return null;
+  if (s.includes("home")) return HOME_CLEANING;
   return undefined;
+}
+
+/** Photo for the cards on Home, which use the mockup's own picture where it has one. */
+export function cardImage(slug: string) {
+  return slug.includes("deep") ? DEEP_CARD : serviceImage(slug);
 }

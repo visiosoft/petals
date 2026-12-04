@@ -11,7 +11,7 @@ import { openCheckout } from "../../lib/pay";
 import type { BookingDetail } from "../../lib/types";
 
 /**
- * After checkout: "You're booked" (design BookingFlow last screen), or the payment-failed
+ * After checkout: "You're booked" (design BookingFlow last screen), or the waiting / payment-failed
  * state with the slot hold countdown and a retry (design CustIssues 6).
  */
 export default function BookingResult() {
@@ -71,6 +71,8 @@ export default function BookingResult() {
   }
 
   if (!paid) {
+    // Only call it a failure once the provider says so; until then the payment may still be on its way.
+    const failed = b.lastPaymentState === "failed";
     const left = b.holdExpiresAt ? new Date(b.holdExpiresAt).getTime() - now : 0;
     return (
       <Page
@@ -87,7 +89,7 @@ export default function BookingResult() {
         <View style={{ alignItems: "center" }}>
           <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 170, height: 170 }} />
         </View>
-        <Banner tone="error" title={t("result.notPaidTitle")} body={t("result.notPaidBody")} />
+        <Banner tone={failed ? "error" : "warning"} title={t(failed ? "result.notPaidTitle" : "result.waitingTitle")} body={t(failed ? "result.notPaidBody" : "result.waitingBody")} />
         {left > 0 ? (
           <Card style={{ alignItems: "center" }}>
             <T muted>{t("result.holding", { time: tr.date(b.startAt) })}</T>

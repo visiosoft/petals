@@ -10,4 +10,5 @@ export { Card, Chip, Divider, Empty, Header, Loading, Money, Pill, PriceLine, Ro
 export { RealtimeProvider, useBookingRoom, useLiveEvent, useRealtime } from "./realtime";
 export { textStyle, radius, space } from "./theme";
 export { secureStorage } from "./storage";
+export { FloatingTabBar } from "./components/tabbar";
 export { FAMILY, FontGate, useAppFonts, withFont } from "./fonts";

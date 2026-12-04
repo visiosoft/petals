@@ -5,22 +5,28 @@ import { Chip, ErrorBanner, Screen, SectionTitle, T, useAuth } from "@petals/mob
 import { useT } from "../lib/i18n";
 import { usePartner } from "../lib/partner";
 import type { PartnerMe } from "../lib/types";
-import { Banner, TopBar } from "../components/common";
+import { Banner, ProfileLoading, TopBar } from "../components/common";
 import { PillButton } from "../components/ui";
 import { SkillsPicker, ZonesPicker } from "../components/SignupSteps";
 
 /** Skills and service areas (can change any time). */
 export default function Skills() {
+  const { t } = useT();
+  const { me, setMe } = usePartner();
+  // Never show an empty form before the profile arrives: saving it would erase the cleaner's choices.
+  if (!me) return <ProfileLoading title={t("profile.skills")} />;
+  return <SkillsForm me={me} setMe={setMe} />;
+}
+
+function SkillsForm({ me, setMe }: { me: PartnerMe; setMe: (me: PartnerMe) => void }) {
   const { t, err } = useT();
   const { api } = useAuth();
-  const { me, setMe } = usePartner();
-  const [skills, setSkills] = useState<string[]>(me?.profile.skills ?? []);
-  const [zoneIds, setZoneIds] = useState<string[]>(me?.profile.zoneIds ?? []);
-  const [transport, setTransport] = useState(me?.profile.hasTransport ?? false);
+  const [skills, setSkills] = useState<string[]>(me.profile.skills);
+  const [zoneIds, setZoneIds] = useState<string[]>(me.profile.zoneIds);
+  const [transport, setTransport] = useState(me.profile.hasTransport);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!me) return null;
 
   const save = async () => {
     setSaving(true);

@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { adminCan, type AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
-import { bookings, issues, jobAssignments, ledgerEntries, partnerBankAccounts, partnerProfiles, payments, payouts, users } from "../../db/schema";
+import { bookings, extraCharges, issues, jobAssignments, ledgerEntries, partnerBankAccounts, partnerProfiles, payments, payouts, users } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { dubaiParts, fromDubai } from "../../lib/time";
 import { audit } from "../auth/admin.service";
@@ -18,6 +18,7 @@ export function monthRange(month?: string) {
 /** Top of the Finance page (design: gross bookings · VAT · commission · payouts due · refunds). */
 export async function financeSummary(ctx: AppContext, month?: string) {
   const { from, to, month: m } = monthRange(month);
+  const done = and(gte(bookings.startAt, from), lt(bookings.startAt, to), inArray(bookings.status, ["completed", "closed", "disputed"]));
   const [gross] = await ctx.db
     .select({
       total: sql<string>`coalesce(sum(${bookings.totalFils}), 0)`,
@@ -27,19 +28,31 @@ export async function financeSummary(ctx: AppContext, month?: string) {
       n: sql<string>`count(*)`,
     })
     .from(bookings)
-    .where(and(gte(bookings.startAt, from), lt(bookings.startAt, to), inArray(bookings.status, ["completed", "closed", "disputed"])));
+    .where(done);
+  // Approved extra charges that were paid are sales too, with their own VAT and partner share.
+  const [extra] = await ctx.db
+    .select({
+      amount: sql<string>`coalesce(sum(${extraCharges.amountFils}), 0)`,
+      vat: sql<string>`coalesce(sum(${extraCharges.vatFils}), 0)`,
+      partnerShare: sql<string>`coalesce(sum(${extraCharges.partnerShareFils}), 0)`,
+    })
+    .from(extraCharges)
+    .innerJoin(bookings, eq(bookings.id, extraCharges.bookingId))
+    .where(and(eq(extraCharges.status, "paid"), done));
   const [refunds] = await ctx.db
     .select({ total: sql<string>`coalesce(sum(${payments.amountFils}), 0)` })
     .from(payments)
     .where(and(eq(payments.kind, "refund"), eq(payments.state, "succeeded"), gte(payments.createdAt, from), lt(payments.createdAt, to)));
   const balances = await partnerBalances(ctx);
-  const subtotal = Number(gross?.subtotal ?? 0);
-  const partnerPay = Number(gross?.partnerPay ?? 0);
+  const extraAmount = Number(extra?.amount ?? 0);
+  const extraVat = Number(extra?.vat ?? 0);
+  const subtotal = Number(gross?.subtotal ?? 0) + extraAmount;
+  const partnerPay = Number(gross?.partnerPay ?? 0) + Number(extra?.partnerShare ?? 0);
   return {
     month: m,
     bookings: Number(gross?.n ?? 0),
-    grossFils: Number(gross?.total ?? 0),
-    vatFils: Number(gross?.vat ?? 0),
+    grossFils: Number(gross?.total ?? 0) + extraAmount + extraVat,
+    vatFils: Number(gross?.vat ?? 0) + extraVat,
     netCommissionFils: subtotal - partnerPay,
     refundsFils: Number(refunds?.total ?? 0),
     payoutsDueFils: balances.reduce((s, b) => s + Math.max(0, b.payableFils), 0),

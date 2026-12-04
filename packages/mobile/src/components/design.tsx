@@ -91,26 +91,26 @@ export function PromoBanner({ title, body, cta, onPress, art }: { title: string;
   );
 }
 
-/** Icon tile for a service category or quick action. */
+/** Soft lavender tile for a service category or quick action. */
 export function CategoryTile({ icon, label, selected, onPress, width = 76 }: { icon: IconName; label: string; selected?: boolean; onPress?: () => void; width?: number }) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width, alignItems: "center", gap: 6 }}>
-      <View style={[styles.tile, { backgroundColor: selected ? theme.primary : theme.surface, borderColor: selected ? theme.primary : theme.border }]}>
-        <Icon name={icon} size={26} color={selected ? theme.onPrimary : theme.primary} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width, alignItems: "center", gap: 8 }}>
+      <View style={[styles.tile, { width, backgroundColor: selected ? theme.primary : theme.primarySoft }]}>
+        <Icon name={icon} size={30} color={selected ? theme.onPrimary : theme.primary} />
       </View>
-      <T variant="caption" numberOfLines={2} style={{ textAlign: "center", fontWeight: "600" }}>{label}</T>
+      <T variant="caption" numberOfLines={2} style={{ textAlign: "center", fontWeight: "700" }}>{label}</T>
     </Pressable>
   );
 }
 
-/** Service card: a photo (or, without one, a gradient with an icon), title, rating and price. */
+/** Service card: a photo (or, without one, a gradient with an icon), title, short text, price pill and arrow. */
 export function ServiceCard({ title, subtitle, icon, image, imageFit = "cover", rating, price, onPress, width = 220 }: { title: string; subtitle?: string; icon: IconName; image?: ImageSourcePropType; /** "contain" keeps a cut-out (transparent photo) whole on the gradient; "cover" fills the area. */ imageFit?: "cover" | "contain"; rating?: number | null; price?: string; onPress?: () => void; width?: number }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={[styles.serviceCard, { width, backgroundColor: theme.surface }]}>
-      <LinearGradient colors={[theme.heroFrom, theme.raised]} style={styles.serviceArt}>
-        {image ? <Image source={image} style={imageFit === "contain" ? { position: "absolute", bottom: 0, height: "100%", width: "100%" } : StyleSheet.absoluteFill} resizeMode={imageFit} accessibilityIgnoresInvertColors /> : <Icon name={icon} size={44} color={theme.primary} />}
+      <LinearGradient colors={[theme.heroFrom, theme.raised]} style={[styles.serviceArt, { height: Math.round(width * 0.68) }]}>
+        {image ? <Image source={image} style={{ position: "absolute", bottom: 0, height: "100%", width: "100%" }} resizeMode={imageFit} accessibilityIgnoresInvertColors /> : <Icon name={icon} size={44} color={theme.primary} />}
         {rating ? (
           <View style={[styles.ratingPill, { backgroundColor: theme.surface }]}>
             <Ionicons name="star" size={12} color="#F59E0B" />
@@ -118,10 +118,19 @@ export function ServiceCard({ title, subtitle, icon, image, imageFit = "cover", 
           </View>
         ) : null}
       </LinearGradient>
-      <View style={{ padding: 12, gap: 2 }}>
-        <T variant="bodyM" style={{ fontWeight: "700" }} numberOfLines={1}>{title}</T>
-        {subtitle ? <T variant="bodyS" muted numberOfLines={1}>{subtitle}</T> : null}
-        {price ? <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{price}</T> : null}
+      <View style={{ padding: 10, gap: 4 }}>
+        <T variant="bodyM" style={{ fontWeight: "800" }} numberOfLines={1}>{title}</T>
+        {subtitle ? <T variant="caption" muted numberOfLines={1}>{subtitle}</T> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, marginTop: 4 }}>
+          {price ? (
+            <View style={[styles.pricePill, { backgroundColor: theme.primarySoft }]}>
+              <T variant="caption" numberOfLines={1} style={{ color: theme.primary, fontWeight: "800", fontSize: 11 }}>{price}</T>
+            </View>
+          ) : <View />}
+          <View style={[styles.arrow, { backgroundColor: theme.primary }]}>
+            <Ionicons name="arrow-forward" size={15} color={theme.onPrimary} />
+          </View>
+        </View>
       </View>
     </Pressable>
   );
@@ -198,10 +207,13 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
   const theme = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-      <T variant="h4">{title}</T>
+      <T variant="h3" style={{ fontWeight: "800" }}>{title}</T>
       {action ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10}>
-          <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{action}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{action}</T>
+            <Ionicons name="arrow-forward" size={15} color={theme.primary} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -224,9 +236,11 @@ const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: round.input, borderWidth: 1, paddingHorizontal: 14 },
   promo: { flexDirection: "row", borderRadius: round.card, padding: 18, gap: 8, overflow: "hidden" },
   promoBtn: { alignSelf: "flex-start", backgroundColor: "#fff", minHeight: 40, borderRadius: 999, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", marginTop: 6 },
-  tile: { width: 64, height: 64, borderRadius: round.tile, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#14201F", shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
-  serviceArt: { height: 120, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  tile: { height: 68, borderRadius: round.tile, alignItems: "center", justifyContent: "center", shadowColor: "#5B27DD", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#5B27DD", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  pricePill: { flexShrink: 1, borderRadius: 99, paddingHorizontal: 7, height: 28, justifyContent: "center" },
+  arrow: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  serviceArt: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
   ratingPill: { position: "absolute", top: 10, right: 10, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 8, height: 24, borderRadius: 99 },
   provider: { flexDirection: "row", alignItems: "center", gap: 12 },
   cta: { shadowColor: "#14201F", shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: -6 }, elevation: 12, borderTopLeftRadius: round.sheet, borderTopRightRadius: round.sheet },

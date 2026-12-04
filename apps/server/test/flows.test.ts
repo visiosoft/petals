@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { bookings, jobOffers, ledgerEntries, partnerProfiles } from "../src/db/schema";
 import { runDueJobs } from "../src/lib/queue";
 import { balance } from "../src/modules/money/ledger.service";
+import { paymentFailed } from "../src/modules/money/payment.service";
 import { transition } from "../src/modules/bookings/booking.state";
 import { addMinutes, fromDubai } from "../src/lib/time";
 import type { RecordingBus } from "../src/lib/bus";
@@ -93,6 +94,43 @@ describe("Phase 1 · catalog, quote, booking and payment", () => {
     t.advance(16 * 60);
     await runJobs();
     expect(await statusOf(res.body.booking.id)).toBe("cancelled");
+  });
+
+  it("keeps a part-paid booking when the hold time passes", async () => {
+    const c = await signIn(t, "customer");
+    const addressId = await addAddress(t, c.auth);
+    const res = await request(t.app)
+      .post("/v1/bookings")
+      .set(c.auth)
+      .send({ serviceId: await serviceId(t.ctx, "home-cleaning"), addressId, startAt: THU("10:00").toISOString(), durationMin: 120, payment: "card" })
+      .expect(201);
+    const id = res.body.booking.id as string;
+    const fin = await adminSession(t, "finance");
+    await request(t.app).post(`/v1/admin/bookings/${id}/mark-paid`).set(fin.auth).send({ method: "cash", amountFils: 50_00 }).expect(200);
+    t.advance(60 * 60);
+    await runJobs();
+    const b = await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) });
+    expect(b).toMatchObject({ status: "requested", paymentStatus: "unpaid", paidFils: 50_00, holdExpiresAt: null });
+  });
+
+  it("never sends cleaner pay in the public price list", async () => {
+    const res = await request(t.app).get("/v1/catalog").expect(200);
+    expect(res.body.services[0].addons.length).toBeGreaterThan(0);
+    expect(JSON.stringify(res.body)).not.toMatch(/partnerPay|partnerShare/);
+  });
+
+  it("reports a declined card as failed, and an untouched checkout as pending", async () => {
+    const c = await signIn(t, "customer");
+    const addressId = await addAddress(t, c.auth);
+    const res = await request(t.app)
+      .post("/v1/bookings")
+      .set(c.auth)
+      .send({ serviceId: await serviceId(t.ctx, "home-cleaning"), addressId, startAt: THU("10:00").toISOString(), durationMin: 120, payment: "card" })
+      .expect(201);
+    const url = `/v1/bookings/${res.body.booking.id}`;
+    expect((await request(t.app).get(url).set(c.auth).expect(200)).body.lastPaymentState).toBe("pending");
+    await paymentFailed(t.ctx, res.body.checkoutUrl.split("/dev/pay/")[1], "Declined");
+    expect((await request(t.app).get(url).set(c.auth).expect(200)).body.lastPaymentState).toBe("failed");
   });
 
   it("refuses bookings sooner than 2 hours and wallet bookings the wallet can't cover", async () => {
@@ -384,6 +422,62 @@ describe("Phase 4 · money and care", () => {
     await transition(t.ctx, id, "closed", { id: c.id, role: "customer" });
     // AC: 60% of 3 × AED 110 = AED 198, plus AED 72 gas share
     expect(await balance(t.ctx, "partner_earnings", p.id)).toBe(198_00 + 72_00);
+  });
+
+  it("extra charge paid by card after the job closed: pay page reopens, finance and partner pay include it", async () => {
+    const p = await approvedPartner(t, { autoAccept: true });
+    const c = await signIn(t, "customer");
+    const id = await bookPaid(c, { slug: "ac-cleaning", body: { units: 3, durationMin: undefined, bringSupplies: false } });
+    t.setNow(addMinutes(THU("10:00"), -24 * 60).toISOString());
+    await runJobs();
+    for (const to of ["on_the_way", "arrived"] as const) await transition(t.ctx, id, to, { id: p.id, role: "partner" });
+    const job = await request(t.app).get(`/v1/partner/jobs/${id}`).set(p.auth).expect(200);
+    const gas = job.body.priceList.find((a: { nameEn: string }) => a.nameEn.startsWith("Gas"));
+    const photo = await uploadPhoto(t, p.auth, "extra_charge");
+    const req = await request(t.app).post(`/v1/partner/jobs/${id}/extra-charges`).set(p.auth).send({ addonId: gas.id, photoKey: photo }).expect(201);
+    const charge = `/v1/bookings/${id}/extra-charges/${req.body.result.id}`;
+    const approved = await request(t.app).post(charge).set(c.auth).send({ approve: true }).expect(200);
+    const again = await request(t.app).post(`${charge}/pay`).set(c.auth).send({}).expect(200);
+    expect(again.body.checkoutUrl).toBe(approved.body.checkoutUrl);
+    for (const to of ["in_progress", "completed"] as const) await transition(t.ctx, id, to, { id: p.id, role: "partner" });
+    await transition(t.ctx, id, "closed", { id: c.id, role: "customer" });
+    expect(await balance(t.ctx, "partner_earnings", p.id)).toBe(198_00);
+
+    const fin = await adminSession(t, "finance");
+    const before = (await request(t.app).get("/v1/admin/finance/summary?month=2026-12").set(fin.auth).expect(200)).body;
+    await payDev(t, again.body.checkoutUrl);
+    const after = (await request(t.app).get("/v1/admin/finance/summary?month=2026-12").set(fin.auth).expect(200)).body;
+    expect(after.grossFils - before.grossFils).toBe(126_00); // AED 120 + 5% VAT
+    expect(after.vatFils - before.vatFils).toBe(6_00);
+    expect(after.netCommissionFils - before.netCommissionFils).toBe(120_00 - 72_00);
+    expect(await balance(t.ctx, "partner_earnings", p.id)).toBe(198_00 + 72_00);
+  });
+
+  it("cash booking: money for an extra doesn't pay off the booking price", async () => {
+    const p = await approvedPartner(t, { autoAccept: true });
+    const c = await signIn(t, "customer");
+    const addressId = await addAddress(t, c.auth);
+    const fin = await adminSession(t, "super_admin");
+    const created = await request(t.app)
+      .post("/v1/admin/bookings")
+      .set(fin.auth)
+      .send({ customer: { phone: c.phone }, addressId, serviceId: await serviceId(t.ctx, "ac-cleaning"), startAt: THU("10:00").toISOString(), units: 3, payment: "cash" })
+      .expect(201);
+    const id = (created.body.booking?.id ?? created.body.id) as string;
+    const price = (await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) }))!.totalFils;
+    t.setNow(addMinutes(THU("10:00"), -24 * 60).toISOString());
+    await runJobs();
+    for (const to of ["on_the_way", "arrived"] as const) await transition(t.ctx, id, to, { id: p.id, role: "partner" });
+    const job = await request(t.app).get(`/v1/partner/jobs/${id}`).set(p.auth).expect(200);
+    const gas = job.body.priceList.find((a: { nameEn: string }) => a.nameEn.startsWith("Gas"));
+    const photo = await uploadPhoto(t, p.auth, "extra_charge");
+    const req = await request(t.app).post(`/v1/partner/jobs/${id}/extra-charges`).set(p.auth).send({ addonId: gas.id, photoKey: photo }).expect(201);
+    const approved = await request(t.app).post(`/v1/bookings/${id}/extra-charges/${req.body.result.id}`).set(c.auth).send({ approve: true }).expect(200);
+    await payDev(t, approved.body.checkoutUrl);
+    const admin = await adminSession(t, "finance");
+    await request(t.app).post(`/v1/admin/bookings/${id}/mark-paid`).set(admin.auth).send({ method: "cash" }).expect(200);
+    const b = await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) });
+    expect(b).toMatchObject({ paymentStatus: "paid", paidFils: price + 126_00 });
   });
 
   it("referral: friend's first booking is discounted; referrer is credited when it's done", async () => {

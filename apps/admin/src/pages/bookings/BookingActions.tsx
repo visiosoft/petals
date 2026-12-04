@@ -343,10 +343,16 @@ function RefundDialog({ booking, onClose, onDone }: Props) {
   );
 }
 
+/** What is still owed on the booking price. Money paid for extra charges doesn't count; business bookings bill extras separately. */
+export function priceDueFils(b: BookingDetail) {
+  const paidExtras = b.businessId ? 0 : b.extraCharges.filter((e) => e.status === "paid").reduce((sum, e) => sum + e.amountFils + e.vatFils, 0);
+  return b.totalFils - b.paidFils + paidExtras;
+}
+
 function MarkPaidDialog({ booking, onClose, onDone }: Props) {
   const tr = useT();
   const act = useAction();
-  const due = Math.max(0, booking.totalFils - booking.paidFils);
+  const due = Math.max(0, priceDueFils(booking));
   const [method, setMethod] = useState<"cash" | "bank_transfer" | "invoice">(booking.paymentMethod === "invoice" ? "invoice" : booking.paymentMethod === "bank_transfer" ? "bank_transfer" : "cash");
   const [amount, setAmount] = useState(filsToInput(due));
   const [reference, setReference] = useState("");
