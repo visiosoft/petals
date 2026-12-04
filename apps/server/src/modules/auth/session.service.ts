@@ -14,6 +14,8 @@ export interface AccessClaims {
 }
 
 const ISSUER = "petals";
+/** How long a just-spent refresh token may be sent again (see rotateRefreshToken). */
+const REFRESH_RETRY_WINDOW_MS = 10_000;
 const key = (ctx: AppContext) => new TextEncoder().encode(ctx.config.jwtAccessSecret);
 
 export async function signAccessToken(ctx: AppContext, claims: AccessClaims): Promise<{ token: string; expiresAt: Date }> {
@@ -111,32 +113,51 @@ export async function issueSession(
 /**
  * Exchanges a refresh token for a new pair. A spent token being used again
  * means it was probably stolen: the whole family (that sign-in) is revoked.
+ *
+ * One exception, so that a page reload or dropped connection doesn't sign people
+ * out: the client may never have received the new token. For 10 seconds after a
+ * token is spent, it works again as long as its replacement is still unused; that
+ * replacement is cancelled. Not for admins.
  */
 export async function rotateRefreshToken(ctx: AppContext, presented: string, opts: IssueOpts = {}) {
   const row = await ctx.db.query.refreshTokens.findFirst({ where: eq(refreshTokens.tokenHash, sha256(presented)) });
   if (!row) throw new AppError(401, "invalid_refresh_token", "Sign in again");
 
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.id, row.userId) });
+
+  // The token to cancel in exchange for the new one: normally the presented one, on a retry its replacement.
+  let spendId = row.id;
   if (row.revokedAt) {
-    await ctx.db.update(refreshTokens).set({ revokedAt: ctx.now() }).where(and(eq(refreshTokens.familyId, row.familyId), isNull(refreshTokens.revokedAt)));
-    ctx.logger.warn({ userId: row.userId, familyId: row.familyId }, "refresh token reuse detected; family revoked");
-    throw new AppError(401, "invalid_refresh_token", "Sign in again");
+    const withinWindow = ctx.now().getTime() - row.revokedAt.getTime() <= REFRESH_RETRY_WINDOW_MS;
+    const unused =
+      withinWindow && row.replacedById && user?.role !== "admin"
+        ? await ctx.db.query.refreshTokens.findFirst({ where: and(eq(refreshTokens.id, row.replacedById), isNull(refreshTokens.revokedAt)) })
+        : undefined;
+    if (!unused) {
+      await ctx.db.update(refreshTokens).set({ revokedAt: ctx.now() }).where(and(eq(refreshTokens.familyId, row.familyId), isNull(refreshTokens.revokedAt)));
+      ctx.logger.warn({ userId: row.userId, familyId: row.familyId }, "refresh token reuse detected; family revoked");
+      throw new AppError(401, "invalid_refresh_token", "Sign in again");
+    }
+    spendId = unused.id;
   }
   if (row.expiresAt <= ctx.now()) throw new AppError(401, "invalid_refresh_token", "Sign in again");
-
-  const user = await ctx.db.query.users.findFirst({ where: eq(users.id, row.userId) });
   if (!user || user.status === "suspended") throw new AppError(403, "account_suspended", "Account is suspended");
 
-  // Revoke the old token only if nobody else spent it in the meantime.
-  const spent = await ctx.db
-    .update(refreshTokens)
-    .set({ revokedAt: ctx.now() })
-    .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
-    .returning({ id: refreshTokens.id });
-  if (spent.length === 0) throw new AppError(401, "invalid_refresh_token", "Sign in again");
+  // All or nothing, so another request never sees a spent token without its replacement.
+  return ctx.db.transaction(async (tx) => {
+    // Revoke only if nobody else spent it in the meantime.
+    const spent = await tx
+      .update(refreshTokens)
+      .set({ revokedAt: ctx.now() })
+      .where(and(eq(refreshTokens.id, spendId), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id });
+    if (spent.length === 0) throw new AppError(401, "invalid_refresh_token", "Sign in again");
 
-  const session = await issueSession(ctx, user, { ...opts, familyId: row.familyId });
-  await ctx.db.update(refreshTokens).set({ replacedById: session.refreshTokenId }).where(eq(refreshTokens.id, row.id));
-  return session;
+    const session = await issueSession({ ...ctx, db: tx }, user, { ...opts, familyId: row.familyId });
+    // The window stays measured from the first use: a retry doesn't move the presented token's revokedAt.
+    await tx.update(refreshTokens).set({ replacedById: session.refreshTokenId }).where(eq(refreshTokens.id, row.id));
+    return session;
+  });
 }
 
 export async function revokeRefreshToken(ctx: AppContext, presented: string): Promise<void> {

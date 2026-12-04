@@ -7,6 +7,7 @@ import type {
   OtpVerify,
   PublicUser,
 } from "@petals/shared";
+import { tokenForRetry } from "./session";
 
 /** Thrown for any non-2xx response. `code` matches the server's error codes and the i18n `error.*` keys. */
 export class ApiRequestError extends Error {
@@ -75,7 +76,7 @@ export function createApiClient(opts: ApiClientOptions) {
     }
 
     if (res.status === 401 && retry && opts.onUnauthorized && !path.startsWith("/v1/auth/") && !path.startsWith("/v1/admin/auth/")) {
-      const fresh = await opts.onUnauthorized();
+      const fresh = await tokenForRetry(token, () => opts.getAccessToken?.(), opts.onUnauthorized);
       if (fresh) return request<T>(method, path, body, false);
     }
 
@@ -129,3 +130,4 @@ export function createApiClient(opts: ApiClientOptions) {
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 export { connectRealtime, type Realtime } from "./realtime";
+export { createSessionRefresher, type RefreshOutcome } from "./session";

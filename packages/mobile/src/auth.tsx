@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Constants from "expo-constants";
-import { createApiClient, type ApiClient, type SessionResult } from "@petals/api-client";
+import { createApiClient, createSessionRefresher, type ApiClient, type SessionResult } from "@petals/api-client";
 import type { AppRole, PublicUser } from "@petals/shared";
 import { secureStorage } from "./storage";
 
@@ -42,7 +42,6 @@ export function AuthProvider({ role, children }: { role: AppRole; children: Reac
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<PublicUser | null>(null);
   const accessToken = useRef<string | null>(null);
-  const refreshing = useRef<Promise<string | null> | null>(null);
 
   const applySession = useCallback(
     async (s: SessionResult) => {
@@ -61,44 +60,32 @@ export function AuthProvider({ role, children }: { role: AppRole; children: Reac
     setStatus("signedOut");
   }, [storageKey]);
 
-  const api = useMemo(() => {
+  const { api, refreshSession } = useMemo(() => {
     const client: ApiClient = createApiClient({
       baseUrl: resolveApiUrl(),
       getAccessToken: () => accessToken.current,
-      onUnauthorized: () => {
-        refreshing.current ??= (async () => {
-          const stored = await secureStorage.get(storageKey);
-          if (!stored) return null;
-          try {
-            const s = await client.refresh(stored);
-            await applySession(s);
-            return s.tokens.accessToken;
-          } catch {
-            await clear();
-            return null;
-          } finally {
-            refreshing.current = null;
-          }
-        })();
-        return refreshing.current;
+      onUnauthorized: async () => {
+        const r = await refresh();
+        return r.status === "signedIn" ? r.session.tokens.accessToken : null;
       },
     });
-    return client;
+    // Shared by app launch and 401 retries, so the stored token is only spent once.
+    const refresh = createSessionRefresher({
+      lockName: storageKey,
+      readToken: () => secureStorage.get(storageKey),
+      exchange: (token) => client.refresh(token),
+      save: applySession,
+      clear,
+    });
+    return { api: client, refreshSession: refresh };
   }, [storageKey, applySession, clear]);
 
   useEffect(() => {
-    (async () => {
-      const stored = await secureStorage.get(storageKey);
-      if (!stored) return setStatus("signedOut");
-      try {
-        await applySession(await api.refresh(stored));
-      } catch (e) {
-        // Offline: keep the stored token and let them retry; anything else means sign in again.
-        if ((e as { code?: string }).code === "network") setStatus("signedOut");
-        else await clear();
-      }
-    })();
-  }, [api, storageKey, applySession, clear]);
+    void refreshSession().then((r) => {
+      // Offline or server trouble: show sign-in, but keep the stored token for the next launch.
+      if (r.status !== "signedIn") setStatus("signedOut");
+    });
+  }, [refreshSession]);
 
   const signOut = useCallback(async () => {
     const stored = await secureStorage.get(storageKey);

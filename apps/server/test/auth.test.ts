@@ -155,19 +155,73 @@ describe("phone + OTP sign-in", () => {
 });
 
 describe("refresh tokens", () => {
-  it("rotate, and reusing an old token revokes the whole sign-in", async () => {
-    const { tokens } = await signIn();
-    const r1 = await request(t.app).post("/v1/auth/refresh").send({ refreshToken: tokens.refreshToken }).expect(200);
-    expect(r1.body.tokens.refreshToken).not.toBe(tokens.refreshToken);
+  const refresh = (refreshToken: string) => request(t.app).post("/v1/auth/refresh").send({ refreshToken });
+  const rotate = async (token: string) => ((await refresh(token).expect(200)).body as SessionBody).tokens.refreshToken;
 
-    await request(t.app).post("/v1/auth/refresh").send({ refreshToken: tokens.refreshToken }).expect(401);
-    await request(t.app).post("/v1/auth/refresh").send({ refreshToken: r1.body.tokens.refreshToken }).expect(401);
+  it("rotate, and reusing an old token revokes the whole sign-in", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    const second = await rotate(first);
+    expect(second).not.toBe(first);
+
+    t.advance(11);
+    await refresh(first).expect(401);
+    await refresh(second).expect(401);
+  });
+
+  it("accepts a just-spent token again when its replacement was never used", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    await rotate(first); // the response is lost, e.g. the page was reloaded
+    t.advance(5);
+    await rotate(first); // lost again
+    t.advance(5);
+    const third = await rotate(first);
+    await rotate(third);
+  });
+
+  it("measures the 10 seconds from the first use, however often it is retried", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    await rotate(first);
+    t.advance(9);
+    const latest = await rotate(first);
+    t.advance(2);
+    await refresh(first).expect(401);
+    await refresh(latest).expect(401);
+  });
+
+  it("treats a spent token as stolen once its replacement has been used, even within the window", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    const third = await rotate(await rotate(first));
+    await refresh(first).expect(401);
+    await refresh(third).expect(401);
+  });
+
+  it("ends the sign-in when a replacement cancelled by a retry shows up", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    const cancelled = await rotate(first);
+    const retried = await rotate(first);
+    await refresh(cancelled).expect(401);
+    await refresh(retried).expect(401);
+  });
+
+  it("leaves only one usable token when the same one is sent twice at once", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    const results = await Promise.all([refresh(first), refresh(first)]);
+    expect(results.some((r) => r.status === 200)).toBe(true);
+    const rows = await t.ctx.db.query.refreshTokens.findMany();
+    expect(rows.filter((r) => !r.revokedAt)).toHaveLength(1);
   });
 
   it("logout revokes", async () => {
     const { tokens } = await signIn();
     await request(t.app).post("/v1/auth/logout").send({ refreshToken: tokens.refreshToken }).expect(204);
-    await request(t.app).post("/v1/auth/refresh").send({ refreshToken: tokens.refreshToken }).expect(401);
+    await refresh(tokens.refreshToken).expect(401);
+  });
+
+  it("logout also ends the retry window", async () => {
+    const first = (await signIn()).tokens.refreshToken;
+    const second = await rotate(first);
+    await request(t.app).post("/v1/auth/logout").send({ refreshToken: second }).expect(204);
+    await refresh(first).expect(401);
   });
 
   it("access tokens expire after 15 minutes", async () => {
@@ -210,6 +264,8 @@ describe("admin sign-in with 2FA", () => {
     const refreshed = await request(t.app).post("/v1/auth/refresh").set("Cookie", setCookie[0]!.split(";")[0]!).send({}).expect(200);
     expect(refreshed.body.tokens.accessToken).toBeTruthy();
     expect(refreshed.body.tokens.refreshToken).toBeUndefined();
+    // No retry window for admins: sending the spent cookie again ends the sign-in at once.
+    await request(t.app).post("/v1/auth/refresh").set("Cookie", setCookie[0]!.split(";")[0]!).send({}).expect(401);
 
     // Next sign-in goes straight to the code, and the same code can't be used twice.
     t.advance(1);
