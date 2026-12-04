@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { lockDataDir } from "./lock";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -40,14 +41,19 @@ export async function createDb(opts: { databaseUrl?: string; pgliteDir: string }
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const inMemory = opts.pgliteDir.startsWith("memory://");
-  if (!inMemory) mkdirSync(path.resolve(opts.pgliteDir), { recursive: true });
-  const client = new PGlite(inMemory ? undefined : path.resolve(opts.pgliteDir));
+  const dir = inMemory ? undefined : path.resolve(opts.pgliteDir);
+  if (dir) mkdirSync(dir, { recursive: true });
+  const unlock = dir ? lockDataDir(dir) : undefined;
+  const client = new PGlite(dir);
   const db = drizzle(client, { schema, casing: "snake_case" });
   return {
     db: db as unknown as Db,
     kind: "pglite",
     migrate: () => migrate(db, { migrationsFolder }),
-    close: () => client.close(),
+    close: async () => {
+      await client.close();
+      unlock?.();
+    },
   };
 }
 
