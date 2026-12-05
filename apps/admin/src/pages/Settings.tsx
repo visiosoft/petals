@@ -14,10 +14,11 @@ import { useAction, useApi, usePermission } from "../hooks";
 import { useLocale } from "../locale";
 import { useT, type StringKey } from "../strings";
 import { SettingsForm } from "./config/SettingsForm";
+import { TrustForm } from "./config/TrustForm";
 import "../styles/config.css";
 
-type Tab = "staff" | "cancellation" | "booking" | "referral" | "company" | "audit";
-const TABS: Tab[] = ["staff", "cancellation", "booking", "referral", "company", "audit"];
+type Tab = "staff" | "cancellation" | "booking" | "referral" | "company" | "trust" | "audit";
+const TABS: Tab[] = ["staff", "cancellation", "booking", "referral", "company", "trust", "audit"];
 
 export function SettingsPage() {
   const tr = useT();
@@ -106,6 +107,13 @@ export function SettingsPage() {
               { name: "bonusAfter", label: tr("set.ref.bonus"), kind: "int" },
             ]}
           />
+        </Card>
+      )}
+
+      {tab === "trust" && s && (
+        <Card title={tr("set.trust.title")}>
+          <p className="muted small">{tr("set.trust.hint")}</p>
+          <TrustForm value={s.trust} canEdit={isSuper} onSaved={save("trust")} />
         </Card>
       )}
 

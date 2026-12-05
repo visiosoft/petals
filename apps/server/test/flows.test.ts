@@ -8,6 +8,7 @@ import { withinCredit } from "../src/modules/business/business.service";
 import { paymentFailed } from "../src/modules/money/payment.service";
 import { transition } from "../src/modules/bookings/booking.state";
 import { addMinutes, fromLocal } from "../src/lib/time";
+import { cleanersOnDuty, liveAlerts } from "../src/modules/reports/reports.service";
 import type { RecordingBus } from "../src/lib/bus";
 import { addAddress, adminSession, approvedPartner, SANTA_MONICA, payDev, serviceId, setup, signIn, THU, uploadPhoto, type T } from "./flows.helpers";
 
@@ -64,6 +65,31 @@ describe("Phase 1 · catalog, quote, booking and payment", () => {
     expect(tue10.body.subtotalFils).toBe(90_00);
     expect(tue12.body.subtotalFils).toBe(81_00);
     expect(sat10.body.subtotalFils).toBe(99_00);
+  });
+
+  it("estimates without time-of-day prices until a time is picked", async () => {
+    const id = await serviceId(t.ctx, "home-cleaning");
+    t.setNow(fromLocal("2026-12-04", "14:30").toISOString()); // a Friday: tomorrow is peak-priced
+    const q = await request(t.app).post("/v1/quote").send({ serviceId: id, cleaners: 1, durationMin: 120 }).expect(200);
+    expect(q.body.totalFils).toBe(90_00);
+  });
+
+  it("marks times that are too close apart from full ones, and opens on a day that still has times", async () => {
+    const id = await serviceId(t.ctx, "home-cleaning");
+    const path = `/v1/availability?serviceId=${id}&durationMin=120`;
+
+    t.setNow(fromLocal("2026-12-04", "14:30").toISOString());
+    const afternoon = await request(t.app).get(path).expect(200);
+    expect(afternoon.body.date).toBe("2026-12-04");
+    const slot = (time: string) => afternoon.body.slots.find((s: { time: string }) => s.time === time);
+    expect(slot("08:00")).toMatchObject({ tooSoon: true, available: false });
+    expect(slot("18:00")).toMatchObject({ tooSoon: false });
+
+    t.setNow(fromLocal("2026-12-04", "23:00").toISOString());
+    const night = await request(t.app).get(path).expect(200);
+    expect(night.body.date).toBe("2026-12-05");
+    const today = await request(t.app).get(`${path}&date=2026-12-04`).expect(200);
+    expect(today.body.slots.every((s: { tooSoon: boolean }) => s.tooSoon)).toBe(true);
   });
 
   it("books, pays on the checkout page, confirms, and schedules dispatch", async () => {
@@ -190,6 +216,46 @@ describe("Phase 2 · dispatch and the job", () => {
     expect(offers.find((o) => o.status === "pending")!.partnerId).toBe(p2.id);
     await request(t.app).post(`/v1/partner/offers/${offers.find((o) => o.status === "pending")!.id}/decline`).set(p2.auth).expect(204);
     expect((t.bus as RecordingBus).of("alert").some((e) => (e.payload as { type: string }).type === "unassigned")).toBe(true);
+  });
+
+  it("removes entry instructions from old bookings when a customer deletes their account", async () => {
+    const c = await signIn(t, "customer");
+    const id = await bookPaid(c);
+    await t.ctx.db.update(bookings).set({ status: "closed", addressSnapshot: { line1: "1432 7th St", accessNotes: "Gate code 4411" } }).where(eq(bookings.id, id));
+    await request(t.app).delete("/v1/me").set(c.auth).send({ confirm: true }).expect(204);
+    const kept = await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, id) });
+    expect(kept!.addressSnapshot).toEqual({ line1: "1432 7th St" });
+  });
+
+  it("records a cleaner's position only while on duty, and shows admin whether they're at the job", async () => {
+    const p = await approvedPartner(t, { autoAccept: true });
+    const c = await signIn(t, "customer");
+    const id = await bookPaid(c);
+    t.setNow(addMinutes(THU("10:00"), -24 * 60).toISOString());
+    await runJobs();
+    t.setNow(addMinutes(THU("10:00"), -30).toISOString());
+    const send = (at: { lat: number; lng: number }) => request(t.app).post("/v1/partner/location").set(p.auth).send(at).expect(204);
+    const mine = async () => (await cleanersOnDuty(t.ctx)).find((x) => x.id === p.id);
+    const faraway = { lat: 34.2, lng: -118.2 };
+
+    await request(t.app).post("/v1/partner/online").set(p.auth).send({ online: false }).expect(200);
+    const seen = (t.bus as RecordingBus).of("partner.location").length;
+    await send(faraway);
+    expect((t.bus as RecordingBus).of("partner.location").length).toBe(seen);
+    expect(await mine()).toBeUndefined();
+
+    await request(t.app).post(`/v1/partner/jobs/${id}/start-trip`).set(p.auth).expect(200);
+    await send(faraway);
+    expect((await mine())?.state).toBe("travelling");
+
+    await request(t.app).post(`/v1/partner/jobs/${id}/check-in`).set(p.auth).send(SANTA_MONICA).expect(200);
+    await send(SANTA_MONICA);
+    expect((await mine())?.state).toBe("on_site");
+    await send(faraway);
+    expect((await mine())?.state).toBe("away");
+    expect((await liveAlerts(t.ctx)).some((a) => a.type === "away_from_site" && a.bookingId === id)).toBe(true);
+    t.setNow(addMinutes(THU("10:00"), 60).toISOString());
+    expect((await mine())?.state).toBe("no_signal");
   });
 
   it("runs the whole job: trip, live location, check-in, photos, checklist, complete, rate → partner paid", async () => {

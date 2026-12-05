@@ -66,6 +66,10 @@ export default function Account() {
         />
       </Section>
 
+      <Card style={{ paddingVertical: 4 }}>
+        <Row leading="trash-outline" title={t("delete.title")} chevron onPress={() => router.push("/account/delete")} />
+      </Card>
+
       <Btn
         variant="dangerGhost"
         label={t("common.signOut")}

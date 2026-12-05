@@ -48,6 +48,12 @@ export interface Catalog {
   plans: { weeklyBps: number; biweeklyBps: number; monthlyBps: number };
   slots: { firstStart: string; lastStart: string; stepMinutes: number };
   cancellation: CancellationPolicy;
+  assignHoursBefore: number;
+  trust?: {
+    google: { rating: number; count: number; url: string | null } | null;
+    customers: { rating: number; count: number } | null;
+    testimonials: { name: string; area: string; text: string }[];
+  };
 }
 
 export interface Slot {
@@ -55,6 +61,8 @@ export interface Slot {
   startAt: string;
   free: number;
   available: boolean;
+  /** Already past, or inside the minimum notice. */
+  tooSoon: boolean;
   hint: string | null;
 }
 

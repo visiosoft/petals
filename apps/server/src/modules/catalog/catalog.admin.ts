@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { addons, adminCredentials, auditLog, promotions, services, timeRules, users, zones } from "../../db/schema";
@@ -63,7 +63,8 @@ export async function saveZone(ctx: AppContext, a: Admin, input: Partial<typeof 
 // ── Promotions ───────────────────────────────────────────────────────────────
 
 export async function listPromotions(ctx: AppContext) {
-  return ctx.db.select().from(promotions).orderBy(desc(promotions.createdAt));
+  // Affiliate codes are managed on their own page.
+  return ctx.db.select().from(promotions).where(isNull(promotions.affiliateId)).orderBy(desc(promotions.createdAt));
 }
 
 export async function savePromotion(ctx: AppContext, a: Admin, input: Partial<typeof promotions.$inferInsert> & { code: string; description: string; type: "percent" | "fixed" }, id?: string) {
@@ -71,7 +72,7 @@ export async function savePromotion(ctx: AppContext, a: Admin, input: Partial<ty
   if (values.type === "percent" && !(values.percentBps && values.percentBps > 0 && values.percentBps <= 10_000)) throw new AppError(400, "invalid_percent", "Percent must be 1–100");
   if (values.type === "fixed" && !(values.amountFils && values.amountFils > 0)) throw new AppError(400, "invalid_amount", "Enter an amount");
   try {
-    const [row] = id ? await ctx.db.update(promotions).set(values).where(eq(promotions.id, id)).returning() : await ctx.db.insert(promotions).values(values).returning();
+    const [row] = id ? await ctx.db.update(promotions).set(values).where(and(eq(promotions.id, id), isNull(promotions.affiliateId))).returning() : await ctx.db.insert(promotions).values(values).returning();
     if (!row) throw new AppError(404, "not_found", "Promotion not found");
     await log(ctx, a, id ? "promotion.updated" : "promotion.created", "promotion", row.id, values);
     return row;

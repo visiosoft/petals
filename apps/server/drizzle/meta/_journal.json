@@ -29,6 +29,20 @@
       "when": 1796420422881,
       "tag": "0003_ambitious_sugar_man",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796426571387,
+      "tag": "0004_happy_wrecker",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796429745603,
+      "tag": "0005_magenta_toro",
+      "breakpoints": true
     }
   ]
 }

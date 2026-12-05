@@ -1,15 +1,15 @@
 import type { ReactNode } from "react";
-import { Image, View } from "react-native";
-import { T, useTheme } from "@petals/mobile";
-import { surprisedHelper } from "../lib/images";
+import { View } from "react-native";
+import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 
-/** Friendly "nothing here yet" / "something went wrong" block: photo on a soft circle, title, one line, action. */
-export function EmptyState({ title, body, action, size = 180 }: { title: string; body?: string; action?: ReactNode; size?: number }) {
+/** Friendly "nothing here yet" / "something went wrong" block: icon on a soft circle, title, one line, action. */
+export function EmptyState({ title, body, action, size = 96, icon = "calendar-clear-outline" }: { title: string; body?: string; action?: ReactNode; size?: number; icon?: IconName }) {
   const theme = useTheme();
+  const side = Math.min(size, 96);
   return (
     <View style={{ alignItems: "center", gap: 10, paddingVertical: 16, paddingHorizontal: 12 }}>
-      <View style={{ width: size + 24, height: size + 24, borderRadius: (size + 24) / 2, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" }}>
-        <Image source={surprisedHelper} resizeMode="contain" accessible={false} accessibilityIgnoresInvertColors style={{ width: size, height: size }} />
+      <View style={{ width: side, height: side, borderRadius: side / 2, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={side * 0.46} color={theme.primary} />
       </View>
       <T variant="h4" style={{ textAlign: "center", fontWeight: "800" }}>{title}</T>
       {body ? <T muted style={{ textAlign: "center" }}>{body}</T> : null}

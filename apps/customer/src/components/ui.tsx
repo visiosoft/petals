@@ -23,7 +23,7 @@ import { serviceImage, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
 
 export const colors = {
-  sand: "#FFEFE9",
+  sand: "#FFF6DC",
   coralInk: "#B42318",
   success: "#15803D",
   successBg: "#DCFCE7",
@@ -31,8 +31,8 @@ export const colors = {
   warningBg: "#FEF3C7",
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
-  primary100: "#EEEBFD",
-  primary800: "#4F42B8",
+  primary100: "#DDF3EC",
+  primary800: "#115E59",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",
   star: "#F59E0B",

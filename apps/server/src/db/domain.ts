@@ -392,6 +392,8 @@ export const bookings = pgTable(
     /** Unpaid card bookings are released after this time. */
     holdExpiresAt: ts(),
     promotionId: uuid(),
+    /** The affiliate who sent this customer, if any: they earn a commission when the job closes. */
+    affiliateId: uuid(),
     createdByRole: text().notNull().default("customer"), // customer | admin | system
     createdById: uuid(),
     cancelledAt: ts(),
@@ -688,6 +690,26 @@ export const invoices = pgTable("invoices", {
   ...timestamps,
 });
 
+/**
+ * Affiliates: people or businesses (an advertiser, an influencer, a building manager) paid a
+ * commission for the customers they send. Each has one code, stored as a promotion pointing here.
+ */
+export const affiliates = pgTable("affiliates", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  phone: text(),
+  email: text(),
+  notes: text(),
+  commissionType: text().notNull(), // percent | fixed
+  commissionBps: integer(),
+  commissionFils: integer(),
+  /** Paid on every booking of a customer they sent, not just the first. */
+  everyBooking: boolean().notNull().default(false),
+  linkVisits: integer().notNull().default(0),
+  active: boolean().notNull().default(true),
+  ...timestamps,
+});
+
 export const promotions = pgTable("promotions", {
   id: uuid().primaryKey().defaultRandom(),
   code: text().notNull().unique(),
@@ -703,6 +725,8 @@ export const promotions = pgTable("promotions", {
   validFrom: ts(),
   validTo: ts(),
   active: boolean().notNull().default(true),
+  /** Set when this is an affiliate's code (managed under Affiliates, may give no discount). */
+  affiliateId: uuid().unique().references(() => affiliates.id),
   ...timestamps,
 });
 
@@ -717,6 +741,33 @@ export const promotionRedemptions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.promotionId, t.bookingId] })],
 );
+
+/** Earned when a booking closes. Reduced if the booking is refunded later. */
+export const affiliateCommissions = pgTable(
+  "affiliate_commissions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    affiliateId: uuid().notNull().references(() => affiliates.id),
+    bookingId: uuid().notNull().unique().references(() => bookings.id, { onDelete: "cascade" }),
+    customerId: uuid().notNull(),
+    /** The pre-tax amount the commission was worked out on. */
+    baseFils: integer().notNull(),
+    amountFils: integer().notNull(),
+    ...created,
+  },
+  (t) => [index("affiliate_commissions_affiliate_idx").on(t.affiliateId, t.customerId)],
+);
+
+/** Money the owner says they paid an affiliate. The app only records it; it moves no money. */
+export const affiliatePayouts = pgTable("affiliate_payouts", {
+  id: uuid().primaryKey().defaultRandom(),
+  affiliateId: uuid().notNull().references(() => affiliates.id),
+  amountFils: integer().notNull(),
+  method: text().notNull(), // zelle | bank_transfer | cash | other
+  reference: text(),
+  recordedById: uuid().notNull(),
+  ...created,
+});
 
 export const referrals = pgTable("referrals", {
   id: uuid().primaryKey().defaultRandom(),

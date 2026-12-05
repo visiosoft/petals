@@ -8,7 +8,8 @@ import { usePartner } from "../../lib/partner";
 import { useWork } from "../../lib/work";
 import { clockTime } from "../../lib/dates";
 import { SosButton, confirm } from "../../components/common";
-import { BrandGradient, Card, PillButton, Row, StatusPill } from "../../components/ui";
+import { BrandGradient, Card, Heading, ON_HEADER_MUTED, OVERLAP, PillButton, Row, StatusPill, SummaryCard, SummaryStats } from "../../components/ui";
+import { LightStatusBar } from "../../components/LightStatusBar";
 
 const DAY_KEYS = ["day.sun", "day.mon", "day.tue", "day.wed", "day.thu", "day.fri", "day.sat"] as const;
 
@@ -35,43 +36,58 @@ export default function Profile() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <LightStatusBar />
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }}>
         <BrandGradient>
           <SafeAreaView edges={["top"]}>
-            <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24, gap: 14 }}>
-              <View style={{ alignItems: "flex-end" }}>
-                <SosButton />
-              </View>
-              <View style={{ alignItems: "center", gap: 8 }}>
-                <Avatar name={name} size={88} verified />
-                <T variant="h2" style={{ color: "#FFFFFF", fontWeight: "800", textAlign: "center" }}>{name}</T>
-                <T variant="bodyS" style={{ color: "rgba(255,255,255,0.8)", textAlign: "center" }}>
+            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: me.stats ? OVERLAP + 16 : 18, flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <Avatar name={name} size={64} verified />
+              <View style={{ flex: 1, gap: 4 }}>
+                <T variant="h3" numberOfLines={2} style={{ color: "#FFFFFF", fontWeight: "800" }}>{name}</T>
+                <T variant="caption" style={{ color: ON_HEADER_MUTED }}>
                   {me.code}
                   {me.phone ? ` · ${formatPhone(me.phone)}` : ""}
                 </T>
-                <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <StatusPill tone={tier === "gold" ? "warning" : "neutral"} icon="ribbon-outline" label={t(`tier.${tier}`)} />
-                  {me.stats?.rating != null ? <StatusPill tone="warning" icon="star" label={`${me.stats.rating} (${me.stats.ratingCount})`} /> : null}
-                </View>
+                <StatusPill tone={tier === "gold" ? "warning" : "neutral"} icon="ribbon-outline" label={t(`tier.${tier}`)} />
               </View>
+              <SosButton size={42} />
             </View>
           </SafeAreaView>
         </BrandGradient>
 
-        <View style={{ padding: 20, gap: 14 }}>
+        {me.stats ? (
+          <SummaryCard>
+            <SummaryStats
+              items={[
+                { icon: "star", tint: "#F5A623", label: t("perf.rating"), value: me.stats.rating != null ? String(me.stats.rating) : t("home.noRating"), onPress: () => router.push("/earnings") },
+                { icon: "checkmark-done", label: t("home.jobs"), value: String(me.stats.jobsDone) },
+                { icon: "time-outline", label: t("perf.onTime"), value: `${me.stats.onTimePct}%` },
+              ]}
+            />
+          </SummaryCard>
+        ) : null}
+
+        <View style={{ padding: 16, gap: 10 }}>
+          <Heading>{t("profile.sectionWork")}</Heading>
           <Card>
             <Row icon="document-text-outline" title={t("profile.documents")} subtitle={expiring ? t("profile.expiringCount", { n: expiring }) : t("profile.documentsOk")} onPress={() => router.push("/documents")} right={expiring ? <StatusPill tone="warning" label={String(expiring)} /> : undefined} />
             <Row icon="calendar-outline" tone="info" title={t("profile.availability")} subtitle={`${days || t("profile.noDays")} · ${clockTime(a.from, tx.locale)}–${clockTime(a.to, tx.locale)}`} onPress={() => router.push("/availability")} />
             <Row icon="sparkles-outline" title={t("profile.skills")} subtitle={t("profile.skillsCount", { skills: me.profile.skills.length, areas: me.profile.zoneIds.length })} onPress={() => router.push("/skills")} />
+          </Card>
+
+          <Heading>{t("profile.sectionAccount")}</Heading>
+          <Card>
             <Row icon="card-outline" tone="success" title={t("profile.bank")} subtitle={me.bank ? `${me.bank.bankName ?? t("bank.bank")} · •••• ${me.bank.last4}` : t("profile.noBank")} onPress={() => router.push("/bank")} />
             <Row icon="language-outline" tone="info" title={t("profile.language")} subtitle={tx.locale === "es" ? "Español" : "English"} onPress={tx.toggle} right={<T variant="bodyS" style={{ color: theme.primary, fontWeight: "700" }}>{t("common.switchLanguage")}</T>} />
             <Row icon="notifications-outline" tone="accent" title={t("profile.notifications")} subtitle={work.unreadNotifications ? t("profile.unread", { n: work.unreadNotifications }) : null} onPress={() => router.push("/notifications")} />
           </Card>
 
+          <Heading>{t("profile.sectionHelp")}</Heading>
           <Card>
             <Row icon="chatbubbles-outline" title={t("profile.support")} subtitle={t("profile.supportSub")} onPress={() => router.push("/support")} />
             <Row icon="flag-outline" tone="warning" title={t("incident.report")} onPress={() => router.push("/incident-new")} />
             <Row icon="list-outline" tone="neutral" title={t("profile.incidents")} onPress={() => router.push("/incidents")} />
+            <Row icon="trash-outline" danger title={t("delete.title")} onPress={() => router.push("/delete-account")} />
           </Card>
 
           <PillButton label={t("profile.signOut")} tone="danger" icon="log-out-outline" onPress={() => void doSignOut()} />

@@ -1,21 +1,30 @@
 import { useState } from "react";
 import { TextInput, View } from "react-native";
-import { T, useTheme, withFont } from "@petals/mobile";
+import { kmToMiles } from "@petals/shared";
+import { Icon, T, useTheme, withFont } from "@petals/mobile";
 import { useT } from "../lib/i18n";
 
-/** Web stand-in (maps need a phone): same exports as maps.tsx, shown as plain coordinates. */
+/** Web stand-in (maps need a phone): same exports as maps.tsx, without the map itself. */
 export type LatLng = { latitude: number; longitude: number };
 export const DEFAULT_CENTER: LatLng = { latitude: 34.05, longitude: -118.35 };
 
-export function TrackingMap({ home, partner, height = 120 }: { home: LatLng; partner?: LatLng | null; height?: number }) {
+export function TrackingMap({ home, partner, height = 140 }: { home: LatLng; partner?: LatLng | null; height?: number }) {
   const theme = useTheme();
   const { t } = useT();
   return (
-    <View style={{ height, borderRadius: 16, backgroundColor: theme.raised, alignItems: "center", justifyContent: "center", padding: 12 }}>
-      <T variant="bodyS" muted>{t("track.home")}: {home.latitude.toFixed(4)}, {home.longitude.toFixed(4)}</T>
-      {partner ? <T variant="bodyS" muted>{t("track.cleaner")}: {partner.latitude.toFixed(4)}, {partner.longitude.toFixed(4)}</T> : null}
+    <View style={{ height, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: "center", justifyContent: "center", gap: 6, padding: 12 }}>
+      <Icon name={partner ? "navigate" : "location"} size={28} color={theme.primary} />
+      {partner ? <T style={{ fontWeight: "700", textAlign: "center" }}>{t("track.miles", { miles: milesBetween(home, partner) })}</T> : null}
+      <T variant="bodyS" muted style={{ textAlign: "center" }}>{t("track.mapOnPhone")}</T>
     </View>
   );
+}
+
+/** Straight-line distance, one decimal. */
+function milesBetween(a: LatLng, b: LatLng) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return kmToMiles(2 * 6371 * Math.asin(Math.sqrt(h))).toFixed(1);
 }
 
 /** Type the coordinates instead of dragging a pin. */

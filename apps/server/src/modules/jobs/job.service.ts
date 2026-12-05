@@ -1,4 +1,4 @@
-import { VAT_RATE_BPS, percentOf } from "@petals/shared";
+import { START_TRIP_WINDOW_MIN, VAT_RATE_BPS, percentOf } from "@petals/shared";
 import { and, asc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import {
@@ -16,7 +16,8 @@ import {
   users,
 } from "../../db/schema";
 import { AppError } from "../../lib/errors";
-import { distanceKm, etaMinutes } from "../../lib/geo";
+import { drivingEstimate } from "../../lib/driving";
+import { distanceKm } from "../../lib/geo";
 import { addMinutes } from "../../lib/time";
 import { getBooking, logEvent, transition, broadcastBooking, shortName } from "../bookings/booking.state";
 import { notify } from "../notifications/notify";
@@ -25,6 +26,7 @@ import { unassignPartner } from "../dispatch/dispatch.service";
 import { startCheckout } from "../money/payment.service";
 import { balance, post } from "../money/ledger.service";
 import { settleLateExtra } from "../money/settlement";
+import { activeJobs } from "./presence";
 
 async function myAssignment(ctx: AppContext, bookingId: string, partnerId: string) {
   const a = await ctx.db.query.jobAssignments.findFirst({
@@ -41,7 +43,7 @@ export async function startTrip(ctx: AppContext, partnerId: string, bookingId: s
   const a = await myAssignment(ctx, bookingId, partnerId);
   const b = await getBooking(ctx, bookingId);
   if (!["partner_assigned", "on_the_way"].includes(b.status)) throw new AppError(409, "invalid_status_change", "This job can't start now");
-  if (b.startAt.getTime() - ctx.now().getTime() > 3 * 3600_000) throw new AppError(409, "too_early", "You can start the trip up to 3 hours before the job");
+  if (b.startAt.getTime() - ctx.now().getTime() > START_TRIP_WINDOW_MIN * 60_000) throw new AppError(409, "too_early", `You can start the trip up to ${START_TRIP_WINDOW_MIN / 60} hours before the job`);
   if (!a.startedTripAt) await ctx.db.update(jobAssignments).set({ startedTripAt: ctx.now() }).where(eq(jobAssignments.id, a.id));
   if (b.status === "partner_assigned") await transition(ctx, bookingId, "on_the_way", partnerActor(partnerId));
   return getBooking(ctx, bookingId);
@@ -234,32 +236,31 @@ export async function decideExtraCharge(ctx: AppContext, customerId: string, boo
 const lastStored = new Map<string, number>();
 
 /**
- * Partner app sends its position every few seconds while online.
+ * Partner app sends its position every few seconds while the cleaner is on duty: online, or on a job.
+ * Positions sent while off duty are dropped, not stored.
  * Shared with the customer only between "Start trip" and check-in.
- * A sample is stored every ~30 s as dispute evidence.
+ * A sample is stored every ~30 s as dispute evidence and for the admin's route history.
  */
 export async function ingestLocation(ctx: AppContext, partnerId: string, p: { lat: number; lng: number; accuracyM?: number; speed?: number; heading?: number; at?: Date }) {
   const now = ctx.now();
+  const profile = await ctx.db.query.partnerProfiles.findFirst({ where: eq(partnerProfiles.userId, partnerId), columns: { online: true } });
+  const jobs = await activeJobs(ctx, partnerId);
+  if (!profile?.online && !jobs.length) return;
   await ctx.db.update(partnerProfiles).set({ lastLat: p.lat, lastLng: p.lng, lastSeenAt: now }).where(eq(partnerProfiles.userId, partnerId));
 
-  const travelling = await ctx.db
-    .select({ bookingId: jobAssignments.bookingId, b: bookings })
-    .from(jobAssignments)
-    .innerJoin(bookings, eq(bookings.id, jobAssignments.bookingId))
-    .where(and(eq(jobAssignments.partnerId, partnerId), eq(jobAssignments.active, true), isNull(jobAssignments.checkedInAt), sql`${jobAssignments.startedTripAt} is not null`))
-    .limit(1);
-  const trip = travelling[0];
+  const trip = jobs.find((j) => !j.a.checkedInAt);
+  const current = trip ?? jobs[0];
   const payload = { partnerId, lat: p.lat, lng: p.lng, heading: p.heading ?? null, at: now };
   if (trip) {
-    const km = distanceKm(p, trip.b);
-    ctx.bus.emit(`booking:${trip.bookingId}`, "partner.location", { ...payload, bookingId: trip.bookingId, etaMin: etaMinutes(km), distanceKm: Math.round(km * 10) / 10 });
+    const drive = await drivingEstimate(ctx, `${partnerId}:${trip.b.id}`, p, trip.b);
+    ctx.bus.emit(`booking:${trip.b.id}`, "partner.location", { ...payload, bookingId: trip.b.id, ...drive });
   }
-  ctx.bus.emit("admin", "partner.location", { ...payload, bookingId: trip?.bookingId ?? null });
+  ctx.bus.emit("admin", "partner.location", { ...payload, bookingId: current?.b.id ?? null });
 
   const last = lastStored.get(partnerId) ?? 0;
   if (now.getTime() - last >= 25_000) {
     lastStored.set(partnerId, now.getTime());
-    await ctx.db.insert(locationPings).values({ partnerId, bookingId: trip?.bookingId ?? null, lat: p.lat, lng: p.lng, accuracyM: p.accuracyM, speed: p.speed, heading: p.heading, recordedAt: p.at ?? now });
+    await ctx.db.insert(locationPings).values({ partnerId, bookingId: current?.b.id ?? null, lat: p.lat, lng: p.lng, accuracyM: p.accuracyM, speed: p.speed, heading: p.heading, recordedAt: p.at ?? now });
   }
 }
 

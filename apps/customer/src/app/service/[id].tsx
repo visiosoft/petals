@@ -34,8 +34,8 @@ export default function ServiceDetail() {
         {photo ? (
           <View style={{ height: 340, borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: "hidden", backgroundColor: theme.primarySoft }}>
             <Image source={photo} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", width: "100%", height: "100%" }} />
-            <LinearGradient colors={["rgba(20,16,50,0.55)", "rgba(20,16,50,0)"]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 130 }} />
-            <LinearGradient colors={["rgba(20,16,50,0)", "rgba(20,16,50,0.78)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 170 }} />
+            <LinearGradient colors={["rgba(10,38,34,0.55)", "rgba(10,38,34,0)"]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 130 }} />
+            <LinearGradient colors={["rgba(10,38,34,0)", "rgba(10,38,34,0.78)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 170 }} />
             <SafeAreaView edges={["top"]} style={{ flex: 1, padding: 20, justifyContent: "space-between" }}>
               <Inline style={{ justifyContent: "space-between" }}>
                 <GlassButton icon="chevron-back" label={t("common.back")} onPress={goBack} />

@@ -98,7 +98,7 @@ export function createApiClient(opts: ApiClientOptions) {
     post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
     put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body ?? {}),
     patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body ?? {}),
-    del: <T = void>(path: string) => request<T>("DELETE", path),
+    del: <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, body),
     /**
      * Uploads a photo or PDF; returns the key to send with the next request.
      * Web: pass a File/Blob. React Native: pass { uri, name, type }.

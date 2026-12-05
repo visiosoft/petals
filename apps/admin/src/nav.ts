@@ -38,6 +38,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: "/pricing", label: "admin.nav.pricing", icon: "tag" },
       { path: "/promotions", label: "admin.nav.promotions", icon: "megaphone" },
+      { path: "/affiliates", label: "admin.nav.affiliates", icon: "link" },
       { path: "/finance", label: "admin.nav.finance", icon: "wallet" },
       { path: "/support", label: "admin.nav.support", icon: "life-buoy", badge: "support" },
       { path: "/reports", label: "admin.nav.reports", icon: "bar-chart" },

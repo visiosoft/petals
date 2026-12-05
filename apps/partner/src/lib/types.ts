@@ -69,6 +69,7 @@ export interface PartnerMe {
   profile: PartnerProfile;
   tier: string;
   online: boolean;
+  onJob: boolean;
   availability: Availability;
   documents: PartnerDocument[];
   bank: { holderName: string; last4: string; bankName: string | null } | null;

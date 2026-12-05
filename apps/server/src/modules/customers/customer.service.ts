@@ -22,6 +22,7 @@ import { AppError } from "../../lib/errors";
 import { nearestZone } from "../../lib/geo";
 import { audit } from "../auth/admin.service";
 import { shortName } from "../bookings/booking.state";
+import { isAffiliateCode } from "../affiliates/affiliate.service";
 import { balance, creditWallet, entries } from "../money/ledger.service";
 
 // ── Addresses ────────────────────────────────────────────────────────────────
@@ -121,6 +122,7 @@ export async function applyReferralCode(ctx: AppContext, userId: string, rawCode
   const [prior] = await ctx.db.select({ n: count() }).from(bookings).where(eq(bookings.customerId, userId));
   if ((prior?.n ?? 0) > 0) throw new AppError(409, "referral_too_late", "Referral codes are for new customers");
   const referrer = await ctx.db.query.users.findFirst({ where: and(eq(users.referralCode, code), eq(users.role, "customer")) });
+  if (!referrer && (await isAffiliateCode(ctx, code))) return { inviteCode: code }; // the app keeps it for the booking
   if (!referrer || referrer.id === userId) throw new AppError(400, "referral_invalid", "That code isn't valid");
   await ctx.db.update(users).set({ referredById: referrer.id }).where(eq(users.id, userId));
   await ctx.db.insert(referrals).values({ referrerId: referrer.id, refereeId: userId, createdAt: ctx.now() }).onConflictDoNothing();

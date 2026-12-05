@@ -42,11 +42,15 @@ const envSchema = z.object({
   PUBLIC_URL: z.string().url().optional(),
   /** Admin web address (links in emails, payment return pages). */
   ADMIN_WEB_URL: z.string().url().default("http://localhost:5173"),
+  /** Customer web app address, used on affiliate invite pages. Without it they only offer the phone app. */
+  CUSTOMER_WEB_URL: z.string().url().optional(),
   UPLOADS_DIR: z.string().default(".data/uploads"),
 
   /** Stripe. Without a secret key, a local test payment page is used instead. */
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  /** Google Routes API key for traffic-aware arrival times. Without it, times are straight-line estimates. */
+  GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   /** Expo push. Leave empty in development to print pushes to the log. */
   PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
   EXPO_ACCESS_TOKEN: z.string().optional(),
@@ -81,11 +85,13 @@ export interface Config {
   tokens: { accessTtlSeconds: number; refreshTtlDays: number; adminRefreshTtlHours: number };
   publicUrl: string;
   adminWebUrl: string;
+  customerWebUrl?: string;
   uploadsDir: string;
   stripe: { secretKey?: string; webhookSecret?: string };
   push: { provider: "console" | "expo"; expoAccessToken?: string };
   runWorker: boolean;
   adminRequire2fa: boolean;
+  googleMapsServerKey?: string;
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -146,10 +152,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     // Development without PUBLIC_URL: use the LAN address so phones can open payment pages and photos.
     publicUrl: (e.PUBLIC_URL ?? (e.NODE_ENV === "development" && lanAddress() ? `http://${lanAddress()}:${e.PORT}` : `http://localhost:${e.PORT}`)).replace(/\/$/, ""),
     adminWebUrl: e.ADMIN_WEB_URL.replace(/\/$/, ""),
+    customerWebUrl: e.CUSTOMER_WEB_URL?.replace(/\/$/, ""),
     uploadsDir: e.UPLOADS_DIR,
     stripe: { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET },
     push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN },
     runWorker: e.RUN_WORKER === "true",
     adminRequire2fa: e.ADMIN_REQUIRE_2FA === "true",
+    googleMapsServerKey: e.GOOGLE_MAPS_SERVER_KEY,
   };
 }

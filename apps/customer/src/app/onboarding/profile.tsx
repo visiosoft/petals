@@ -5,6 +5,7 @@ import { ErrorBanner, Field, T, useAuth } from "@petals/mobile";
 import type { PublicUser } from "@petals/shared";
 import { Btn, Page } from "../../components/ui";
 import { useT } from "../../lib/i18n";
+import { saveInvite } from "../../lib/invite";
 
 /** Design CustOnboarding 5: "Nice to meet you" — name, optional email and referral code. */
 export default function ProfileStep() {
@@ -24,7 +25,9 @@ export default function ProfileStep() {
       if (email.trim() && email.trim() !== user?.email) await api.patch("/v1/me/email", { email: email.trim() });
       if (code.trim()) {
         try {
-          await api.post("/v1/me/referral", { code: code.trim() });
+          const applied = await api.post<{ inviteCode?: string }>("/v1/me/referral", { code: code.trim() });
+          // An affiliate's code: kept for the booking, where it is filled in.
+          if (applied.inviteCode) await saveInvite(applied.inviteCode);
         } catch (e) {
           setError(err(e));
           setUser({ ...res.user, email: email.trim() || res.user.email, isNew: false });

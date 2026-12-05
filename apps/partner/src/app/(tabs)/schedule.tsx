@@ -12,6 +12,7 @@ import type { JobListItem, TimeOff } from "../../lib/types";
 import { Loader, SosButton } from "../../components/common";
 import { EmptyState } from "../../components/EmptyState";
 import { JobCard } from "../../components/JobCard";
+import { LightStatusBar } from "../../components/LightStatusBar";
 import { Card, IconBadge, PillButton, StatTile, StatusPill, TabHeader } from "../../components/ui";
 
 export default function Schedule() {
@@ -28,9 +29,13 @@ export default function Schedule() {
   const days = view === "day" ? 1 : 7;
   const jobs = useApi<JobListItem[]>(`/v1/partner/jobs?from=${from}&days=${days}`);
   const timeOff = useApi<TimeOff[]>("/v1/partner/time-off");
+  // The seven day chips around the selected day each get a dot when they have a job.
+  const around = useApi<JobListItem[]>(`/v1/partner/jobs?from=${addDays(day, -3)}&days=7`);
+  const busyDays = new Set((around.data ?? []).filter((j) => j.status !== "cancelled").map((j) => localDate(j.startAt)));
 
   useEffect(() => {
     void jobs.reload();
+    void around.reload();
   }, [work.jobsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const avail = me?.availability;
@@ -54,7 +59,7 @@ export default function Schedule() {
     <View style={{ flexDirection: "row", gap: 6 }}>
       {Array.from({ length: 7 }, (_, i) => addDays(day, i - 3)).map((d) => {
         const on = d === day;
-        const has = (d === today) ;
+        const has = busyDays.has(d);
         return (
           <Pressable
             key={d}
@@ -78,11 +83,12 @@ export default function Schedule() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void jobs.reload(); void timeOff.reload(); }} tintColor={theme.primary} />}>
+      <LightStatusBar />
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={false} onRefresh={() => { void jobs.reload(); void around.reload(); void timeOff.reload(); }} tintColor={theme.primary} />}>
         <TabHeader title={t("schedule.title")} right={<SosButton />}>
           <Segmented options={[{ value: "day", label: t("schedule.day") }, { value: "week", label: t("schedule.week") }]} value={view} onChange={setView} />
         </TabHeader>
-        <View style={{ padding: 20, gap: 14 }}>
+        <View style={{ padding: 16, gap: 14 }}>
           {view === "day"
             ? (
               <>

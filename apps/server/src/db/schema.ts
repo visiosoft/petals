@@ -31,6 +31,8 @@ export const users = pgTable(
     locale: localeEnum().notNull().default("en"),
     status: userStatus().notNull().default("active"),
     lastLoginAt: timestamp({ withTimezone: true }),
+    /** Set when the person deleted their account. The row stays, without personal details, so records still add up. */
+    deletedAt: timestamp({ withTimezone: true }),
     /** Customers: their share code (e.g. MARIA25) and who referred them. */
     referralCode: text(),
     referredById: uuid(),

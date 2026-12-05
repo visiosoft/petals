@@ -29,7 +29,7 @@ export default function Incidents() {
             </Card>
           ))
         ) : (
-          <EmptyState title={t("incident.none")} body={t("incident.noneBody")} />
+          <EmptyState icon="shield-checkmark-outline" title={t("incident.none")} body={t("incident.noneBody")} />
         )}
       </Loader>
     </Screen>

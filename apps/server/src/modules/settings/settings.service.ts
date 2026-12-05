@@ -34,6 +34,13 @@ export const settingsSchemas = {
   referral: z.object({ friendDiscountFils: z.number().int(), referrerCreditFils: z.number().int(), bonusAfter: z.number().int() }),
   partnerPay: z.object({ lateDeductionFils: z.number().int(), lateGraceMinutes: z.number().int() }),
   company: z.object({ name: z.string(), trn: z.string(), address: z.string(), supportPhone: z.string() }),
+  /** Reviews shown in the customer app. Only real ones: the Google figures must match the business profile. */
+  trust: z.object({
+    googleRating: z.number().min(0).max(5), // 0 = not shown
+    googleReviewCount: z.number().int().min(0),
+    googleReviewsUrl: z.union([z.literal(""), z.string().url().startsWith("https://")]),
+    testimonials: z.array(z.object({ name: z.string().trim().min(1).max(40), area: z.string().trim().max(40), text: z.string().trim().min(10).max(280) })).max(6),
+  }),
 } as const;
 
 export type SettingsKey = keyof typeof settingsSchemas;
@@ -55,6 +62,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingsKey]: Settings<K> } = {
   referral: { friendDiscountFils: 25_00, referrerCreditFils: 25_00, bonusAfter: 5 },
   partnerPay: { lateDeductionFils: 15_00, lateGraceMinutes: 15 },
   company: { name: "Petals Cleaning", trn: "", address: "Los Angeles, CA", supportPhone: "" },
+  trust: { googleRating: 0, googleReviewCount: 0, googleReviewsUrl: "", testimonials: [] },
 };
 
 export async function getSetting<K extends SettingsKey>(ctx: AppContext, key: K): Promise<Settings<K>> {

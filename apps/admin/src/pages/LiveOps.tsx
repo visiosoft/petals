@@ -12,8 +12,9 @@ import { localToday, useFmt } from "../format";
 import { qs, useAction, useApi, useInterval } from "../hooks";
 import { useLocale } from "../locale";
 import { useRealtime } from "../realtime";
-import { useT } from "../strings";
+import { useT, type StringKey } from "../strings";
 import { AlertRow } from "./ops/alerts";
+import { CleanerList, PRESENCE_COLOR } from "./ops/cleaners";
 
 const COLUMNS: LiveColumn[] = ["unassigned", "partner_assigned", "on_the_way", "arrived", "in_progress", "completed"];
 const COLUMN_STATUSES: Record<LiveColumn, string> = {
@@ -30,8 +31,6 @@ const COLOR = {
   onSchedule: "#0F766E",
   late: "#B91C1C",
   unassigned: "#B45309",
-  busy: "#1D4ED8",
-  idle: "#9AA4A2",
 };
 
 function isLate(r: LiveRow) {
@@ -75,6 +74,8 @@ export function LiveOpsPage() {
   const [sos, setSos] = useState<Alert | null>(null);
   const [note, setNote] = useState("");
   const act = useAction();
+  const [trailOf, setTrailOf] = useState<string | null>(null);
+  const trail = useApi<{ lat: number; lng: number }[]>(trailOf ? `/v1/admin/partners/${trailOf}/trail` : null);
 
   useInterval(() => void reload(), 15_000);
   useRealtime({
@@ -112,9 +113,9 @@ export function LiveOpsPage() {
     const partners: MapPoint[] = data.partners
       .map((p) => ({ p, pos: positions[p.id] ?? (p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null) }))
       .filter((x): x is { p: (typeof data.partners)[number]; pos: { lat: number; lng: number } } => !!x.pos)
-      .map(({ p, pos }) => ({ id: `p-${p.id}`, lat: pos.lat, lng: pos.lng, radius: 9, color: p.busy ? COLOR.busy : COLOR.idle, label: p.name }));
+      .map(({ p, pos }) => ({ id: `p-${p.id}`, lat: pos.lat, lng: pos.lng, radius: p.id === trailOf ? 12 : 9, color: PRESENCE_COLOR[p.state], label: `${p.name} · ${tr(`live.state.${p.state}` as StringKey)}`, onClick: () => setTrailOf(p.id) }));
     return [...jobs, ...partners];
-  }, [data, columns, positions, names, fmt, t]);
+  }, [data, columns, positions, names, fmt, t, tr, trailOf]);
 
   const alerts = data?.alerts ?? [];
   const sosAlerts = alerts.filter((a) => a.type === "sos");
@@ -182,13 +183,14 @@ export function LiveOpsPage() {
                 </div>
               }
             >
-              <MapView points={points} height={420} />
+              <MapView points={points} height={420} line={trailOf ? trail.data?.map((p) => [p.lat, p.lng] as [number, number]) : undefined} />
               <div className="legend">
                 <span><i style={{ background: COLOR.onSchedule }} />{tr("live.legendOnSchedule")}</span>
                 <span><i style={{ background: COLOR.late }} />{tr("live.legendLate")}</span>
                 <span><i style={{ background: COLOR.unassigned }} />{tr("live.legendUnassigned")}</span>
-                <span><i style={{ background: COLOR.busy, borderRadius: "50%" }} />{tr("live.legendBusy")}</span>
-                <span><i style={{ background: COLOR.idle, borderRadius: "50%" }} />{tr("live.legendIdle")}</span>
+                {(["on_site", "travelling", "away", "no_signal", "available"] as const).map((s) => (
+                  <span key={s}><i style={{ background: PRESENCE_COLOR[s], borderRadius: "50%" }} />{tr(`live.state.${s}`)}</span>
+                ))}
               </div>
             </Card>
 
@@ -219,6 +221,8 @@ export function LiveOpsPage() {
               </div>
             </Card>
           </section>
+
+          <CleanerList cleaners={data.partners} trailOf={trailOf} onTrail={setTrailOf} />
 
           <Card title={tr("live.byStatus")}>
             <div className="kanban">

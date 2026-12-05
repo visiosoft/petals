@@ -4,6 +4,7 @@ import MapView, { MapMarker, type LatLng } from "react-native-maps";
 export type { LatLng };
 import { T, useTheme } from "@petals/mobile";
 import { useT } from "../lib/i18n";
+import { mapProvider, mapsAvailable } from "../lib/mapProvider";
 
 /** Central Los Angeles — where the map opens when we know nothing better. */
 export const DEFAULT_CENTER: LatLng = { latitude: 34.05, longitude: -118.35 };
@@ -15,18 +16,22 @@ export function TrackingMap({ home, partner, height = 260 }: { home: LatLng; par
   useEffect(() => {
     if (!partner) return;
     ref.current?.fitToCoordinates([home, partner], { edgePadding: { top: 60, right: 60, bottom: 60, left: 60 }, animated: true });
-  }, [home, partner]);
+    // The objects are rebuilt on every render; re-fit only when a position changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home.latitude, home.longitude, partner?.latitude, partner?.longitude]);
+  if (!mapsAvailable) return <NoMap height={height} />;
   return (
     <View style={[styles.wrap, { height }]}>
       <MapView
+        provider={mapProvider}
         ref={ref}
         style={StyleSheet.absoluteFill}
         initialRegion={{ ...home, latitudeDelta: 0.04, longitudeDelta: 0.04 }}
         toolbarEnabled={false}
         accessibilityLabel={t("track.mapLabel")}
       >
-        <MapMarker coordinate={home} title={t("track.home")} pinColor="#6A5AE0" />
-        {partner ? <MapMarker coordinate={partner} title={t("track.cleaner")} pinColor="#FF7A59" /> : null}
+        <MapMarker coordinate={home} title={t("track.home")} pinColor="#0F766E" />
+        {partner ? <MapMarker coordinate={partner} title={t("track.cleaner")} pinColor="#E0A100" /> : null}
       </MapView>
     </View>
   );
@@ -44,10 +49,12 @@ export function PinPicker({ value, onChange, height = 240 }: { value: LatLng; on
     if (moved > 0.01) ref.current?.animateToRegion({ ...value, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 400);
     last.current = value;
   }, [value]);
+  if (!mapsAvailable) return <NoMap height={height} />;
   return (
     <View style={{ gap: 6 }}>
       <View style={[styles.wrap, { height }]}>
         <MapView
+          provider={mapProvider}
           ref={ref}
           style={StyleSheet.absoluteFill}
           initialRegion={{ ...value, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
@@ -59,6 +66,16 @@ export function PinPicker({ value, onChange, height = 240 }: { value: LatLng; on
         </MapView>
       </View>
       <T variant="caption" muted>{t("address.dragHint")}</T>
+    </View>
+  );
+}
+
+/** Stands in for a map in a build that can't show one. */
+function NoMap({ height }: { height: number }) {
+  const { t } = useT();
+  return (
+    <View style={[styles.wrap, { height: Math.min(height, 120), alignItems: "center", justifyContent: "center", padding: 16 }]}>
+      <T variant="bodyS" muted style={{ textAlign: "center" }}>{t("map.unavailable")}</T>
     </View>
   );
 }

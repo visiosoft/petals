@@ -27,6 +27,7 @@ import { REQUIRED_DOCUMENTS } from "../catalog/availability.service";
 import { notify } from "../notifications/notify";
 import { audit } from "../auth/admin.service";
 import { balance, entries, post } from "../money/ledger.service";
+import { activeJobs } from "../jobs/presence";
 
 export const DOCUMENT_TYPES = ["id_front", "id_back", "work_authorization", "selfie", "driving_licence", "training"] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -104,6 +105,8 @@ export async function partnerMe(ctx: AppContext, userId: string) {
     },
     tier: p.tier,
     online: p.online,
+    /** Travelling to or working a job: the app keeps sharing location even if offline. */
+    onJob: (await activeJobs(ctx, userId)).length > 0,
     availability: p.availability,
     documents: latestDocs.map((d) => ({
       id: d.id,

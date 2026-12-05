@@ -14,7 +14,7 @@ export function Icon({ name, size = 22, color }: { name: IconName; size?: number
   return <Ionicons name={name} size={size} color={color ?? theme.text} />;
 }
 
-const TONES = ["#6A5AE0", "#2563EB", "#0F766E", "#DB2777", "#EA580C", "#0891B2", "#65A30D"];
+const TONES = ["#B45309", "#2563EB", "#0F766E", "#DB2777", "#EA580C", "#0891B2", "#65A30D"];
 function toneFor(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -91,7 +91,7 @@ export function PromoBanner({ title, body, cta, onPress, art }: { title: string;
   );
 }
 
-/** Soft lavender tile for a service category or quick action. */
+/** Soft mint tile for a service category or quick action. */
 export function CategoryTile({ icon, label, selected, onPress, width = 76 }: { icon: IconName; label: string; selected?: boolean; onPress?: () => void; width?: number }) {
   const theme = useTheme();
   return (
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: round.input, borderWidth: 1, paddingHorizontal: 14 },
   promo: { flexDirection: "row", borderRadius: round.card, padding: 18, gap: 8, overflow: "hidden" },
   promoBtn: { alignSelf: "flex-start", backgroundColor: "#fff", minHeight: 40, borderRadius: 999, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", marginTop: 6 },
-  tile: { height: 68, borderRadius: round.tile, alignItems: "center", justifyContent: "center", shadowColor: "#5B27DD", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
-  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#5B27DD", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  tile: { height: 68, borderRadius: round.tile, alignItems: "center", justifyContent: "center", shadowColor: "#0F766E", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   pricePill: { flexShrink: 1, borderRadius: 99, paddingHorizontal: 7, height: 28, justifyContent: "center" },
   arrow: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   serviceArt: { alignItems: "center", justifyContent: "center", overflow: "hidden" },

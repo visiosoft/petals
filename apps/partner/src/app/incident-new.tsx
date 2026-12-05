@@ -101,7 +101,7 @@ export default function IncidentNew() {
           <Switch value={told} onValueChange={setTold} trackColor={{ true: theme.primary }} />
         </Pressable>
       ) : null}
-      {category === "broke" ? <T variant="bodyS" muted>{t("incident.insurance")}</T> : null}
+      {category === "broke" ? <T variant="bodyS" muted>{t("incident.damageHint")}</T> : null}
       <ErrorBanner message={error} />
     </Screen>
   );

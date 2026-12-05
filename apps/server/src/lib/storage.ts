@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { hmacSha256, randomToken, safeEqualHex } from "./crypto";
 
@@ -10,6 +10,8 @@ import { hmacSha256, randomToken, safeEqualHex } from "./crypto";
 export interface Storage {
   put(buffer: Buffer, contentType: string, prefix: string): Promise<string>;
   get(key: string): Promise<{ buffer: Buffer; contentType: string } | null>;
+  /** Removing a file that isn't there is fine. */
+  delete(key: string): Promise<void>;
   /** Signed URL valid for `ttlSeconds`. */
   url(key: string, ttlSeconds?: number): string;
   verify(key: string, exp: string, sig: string, nowMs: number): boolean;
@@ -42,6 +44,12 @@ export class LocalStorage implements Storage {
     } catch {
       return null;
     }
+  }
+
+  async delete(key: string) {
+    if (key.includes("..")) return;
+    const file = path.join(this.dir, key);
+    await Promise.all([rm(file, { force: true }), rm(`${file}.type`, { force: true })]);
   }
 
   url(key: string, ttlSeconds = 3600): string {

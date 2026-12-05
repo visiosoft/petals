@@ -42,7 +42,7 @@ const en = {
   "status.in_progress": "In Progress",
   "status.completed": "Completed",
   "status.closed": "Closed",
-  "status.cancelled": "Cancelled",
+  "status.cancelled": "Canceled",
   "status.rescheduled": "Rescheduled",
   "status.disputed": "Disputed",
 
@@ -65,6 +65,7 @@ const en = {
   "admin.nav.customers": "Customers",
   "admin.nav.pricing": "Services & pricing",
   "admin.nav.promotions": "Promotions",
+  "admin.nav.affiliates": "Affiliates",
   "admin.nav.finance": "Finance",
   "admin.nav.support": "Support",
   "admin.nav.reports": "Reports",
@@ -153,6 +154,7 @@ const es: Record<MessageKey, string> = {
   "admin.nav.customers": "Clientes",
   "admin.nav.pricing": "Servicios y precios",
   "admin.nav.promotions": "Promociones",
+  "admin.nav.affiliates": "Afiliados",
   "admin.nav.finance": "Finanzas",
   "admin.nav.support": "Soporte",
   "admin.nav.reports": "Informes",
@@ -226,7 +228,9 @@ export function apiErrorMessage(locale: Locale, e: unknown): string {
  */
 export function createTranslator<K extends string>(dicts: { en: Record<K, string>; es: Record<K, string> }) {
   return (locale: Locale, key: K, vars?: Record<string, string | number>): string => {
-    let text = dicts[locale][key] ?? dicts.en[key] ?? key;
+    // "1 jobs" reads wrong: when the count is one, `<key>.one` is used if it exists.
+    const one = Number(vars?.n ?? vars?.jobs) === 1 ? (`${key}.one` as K) : null;
+    let text = (one ? dicts[locale][one] : undefined) ?? dicts[locale][key] ?? dicts.en[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, String(v));
     return text;
   };

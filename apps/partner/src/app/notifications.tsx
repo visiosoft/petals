@@ -45,7 +45,7 @@ export default function Notifications() {
             );
           })
         ) : (
-          <EmptyState title={t("notifications.none")} />
+          <EmptyState icon="notifications-outline" title={t("notifications.none")} />
         )}
       </Loader>
     </Screen>

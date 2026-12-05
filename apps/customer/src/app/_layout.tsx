@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
 import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
+import { useCaptureInvite } from "../lib/invite";
 import { registerPushToken, setupForegroundNotifications } from "../lib/push";
 
 export default function RootLayout() {
@@ -27,6 +28,7 @@ export default function RootLayout() {
 function Shell() {
   const { status, api } = useAuth();
   const segments = useSegments() as string[];
+  useCaptureInvite();
 
   // Signed out anywhere (sign-out, expired session) → back to the sign-in gate.
   useEffect(() => {

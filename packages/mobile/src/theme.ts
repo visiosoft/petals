@@ -2,8 +2,8 @@ import { color, radius, space, type as typeScale, touchTarget, type TypeStyle } 
 import type { TextStyle } from "react-native";
 
 /**
- * Mobile palette: soft violet on a lavender-tinted white (chosen by the owner, Dec 2026).
- * The admin web keeps the Petals teal from @petals/tokens.
+ * Mobile palette: deep teal on a mint-tinted white with a warm yellow accent (chosen by the owner, Dec 2026),
+ * in line with the admin web's teal in @petals/tokens.
  * Change the look of both apps here — screens should use these theme values, not hex codes.
  */
 export interface Theme {
@@ -33,44 +33,44 @@ export interface Theme {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: "#F7F5FE", // pale lavender, so the white cards and violet accents stand out
+  bg: "#F3FBF8", // pale mint, so the white cards and teal accents stand out
   surface: "#FFFFFF",
-  raised: "#EFEBFD",
-  text: "#140B45", // deep navy
-  textMuted: "#5C5880",
-  border: "#E6E1F8",
-  primary: "#5B27DD", // white text on this is above 7:1
-  primaryAlt: "#8663F2",
+  raised: "#E4F4EE",
+  text: "#0F2A26", // deep green-black
+  textMuted: "#4F6B65",
+  border: "#D8EDE6",
+  primary: "#0F766E", // white text on this is above 5:1
+  primaryAlt: "#107A70",
   onPrimary: "#FFFFFF",
-  primarySoft: "#EDE7FE",
-  onPrimaryMuted: "#E8E0FF",
+  primarySoft: "#DDF3EC",
+  onPrimaryMuted: "#EFFCF8",
   errorBg: color.error.bg,
   errorText: color.error.ink,
-  heroFrom: "#E2D8FF",
-  heroTo: "#F7F5FE",
-  accent: "#FF7A59",
-  accentSoft: "#FFEDE6",
+  heroFrom: "#CBEEE2",
+  heroTo: "#F3FBF8",
+  accent: "#9A6200", // amber dark enough for icons on accentSoft
+  accentSoft: "#FFF1C9",
 };
 
 export const darkTheme: Theme = {
   dark: true,
-  bg: "#0E0D1C",
-  surface: "#17162A",
-  raised: "#211F3A",
-  text: "#F4F3FF",
-  textMuted: "#B1AED0",
-  border: "#2B2948",
-  primary: "#B3A8FF", // dark text on this
-  primaryAlt: "#8B7CF6",
-  onPrimary: "#0E0D1C",
-  primarySoft: "#26234A",
-  onPrimaryMuted: "#1F1B45",
+  bg: "#0B1413",
+  surface: "#16211F",
+  raised: "#1E2B29",
+  text: "#F4F6F5",
+  textMuted: "#A3B1AE",
+  border: "#2A3936",
+  primary: "#5EEAD4", // dark text on this
+  primaryAlt: "#2DD4BF",
+  onPrimary: "#0B1413",
+  primarySoft: "#173530",
+  onPrimaryMuted: "#0F2E29",
   errorBg: "#3B1414",
   errorText: "#FCA5A5",
-  heroFrom: "#25214A",
-  heroTo: "#0E0D1C",
-  accent: "#FF9B80",
-  accentSoft: "#3A2320",
+  heroFrom: "#143029",
+  heroTo: "#0B1413",
+  accent: "#FFD666",
+  accentSoft: "#3A2F12",
 };
 
 /** Corner sizes for the softer, rounder look (mobile only; the admin keeps its own). */

@@ -1,6 +1,7 @@
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { Icon, StatusBadge, T, useTheme, type IconName } from "@petals/mobile";
+import { START_TRIP_WINDOW_MIN } from "@petals/shared";
 import { useT } from "../lib/i18n";
 import { minutesUntil } from "../lib/dates";
 import type { JobListItem } from "../lib/types";
@@ -32,8 +33,18 @@ export function JobCard({ job, cta, compact }: { job: JobListItem; cta?: boolean
   const open = () => router.push(`/job/${job.id}`);
   const mine = job.completedAt != null;
   const service = tx.service(job);
-  return (
-    <Card onPress={open}>
+  const action =
+    !cta || compact ? null : job.status === "partner_assigned" ? (
+      mins > START_TRIP_WINDOW_MIN ? (
+        <PillButton label={t("job.view")} tone="soft" icon="arrow-forward" onPress={open} />
+      ) : (
+        <PillButton label={t("job.startTrip")} icon="navigate" onPress={open} />
+      )
+    ) : (ACTIVE_STATUSES as readonly string[]).includes(job.status) ? (
+      <PillButton label={t("job.continue")} icon="arrow-forward" onPress={open} />
+    ) : null;
+  const details = (
+    <>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <IconBadge name={serviceIcon(service)} size={48} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -57,13 +68,17 @@ export function JobCard({ job, cta, compact }: { job: JobListItem; cta?: boolean
         <StatusBadge status={job.status} />
       </View>
       {mine && job.status === "in_progress" ? <T variant="bodyS" style={{ color: theme.primary }}>{t("job.youFinished")}</T> : null}
-      {cta && !compact ? (
-        job.status === "partner_assigned" ? (
-          <PillButton label={t("job.startTrip")} icon="navigate" onPress={open} />
-        ) : (ACTIVE_STATUSES as readonly string[]).includes(job.status) ? (
-          <PillButton label={t("job.continue")} icon="arrow-forward" onPress={open} />
-        ) : null
-      ) : null}
+    </>
+  );
+  // With its own button, only the details are tappable: a button can't sit inside a button.
+  return action ? (
+    <Card>
+      <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => ({ gap: 10, opacity: pressed ? 0.85 : 1 })}>
+        {details}
+      </Pressable>
+      {action}
     </Card>
+  ) : (
+    <Card onPress={open}>{details}</Card>
   );
 }

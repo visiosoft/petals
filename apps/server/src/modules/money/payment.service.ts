@@ -4,6 +4,7 @@ import type { AppContext } from "../../context";
 import { bookings, extraCharges, invoices, paymentMethods, payments, processedEvents, ratings, users, jobAssignments, type Booking } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { logEvent, transition, broadcastBooking } from "../bookings/booking.state";
+import { reduceCommissionAfterRefund } from "../affiliates/affiliate.service";
 import { notify } from "../notifications/notify";
 import { balance, creditWallet, post } from "./ledger.service";
 import { settleLateExtra } from "./settlement";
@@ -305,6 +306,7 @@ export async function refundBooking(
     .update(bookings)
     .set({ refundedFils: refunded, paymentStatus: refunded >= b.paidFils ? "refunded" : "partially_refunded" })
     .where(eq(bookings.id, bookingId));
+  await reduceCommissionAfterRefund(ctx, bookingId);
   await logEvent(ctx, bookingId, "refund", { id: opts.actor.id, role: opts.actor.role === "customer" ? "customer" : opts.actor.role }, {
     message: `Refund $${(amountFils / 100).toFixed(2)} · ${opts.reason}`,
     meta: { amountFils, destination },

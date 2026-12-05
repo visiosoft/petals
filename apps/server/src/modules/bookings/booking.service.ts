@@ -27,7 +27,8 @@ import { enqueue } from "../../lib/queue";
 import { nextBookingRef } from "../../lib/refs";
 import { addMinutes } from "../../lib/time";
 import { nearestZone } from "../../lib/geo";
-import { quote, quoteToJson, type Frequency } from "../catalog/catalog.service";
+import { affiliateForBooking } from "../affiliates/affiliate.service";
+import { codeGivesDiscount, quote, quoteToJson, type Frequency } from "../catalog/catalog.service";
 import { notify } from "../notifications/notify";
 import { getSetting } from "../settings/settings.service";
 import { balance, creditWallet } from "../money/ledger.service";
@@ -70,8 +71,13 @@ export interface CreateBookingInput {
   returnTo?: string;
 }
 
-/** A referred customer's one-time discount on their first booking (0 if none). The quote and the booking both use this, so the price shown is the price charged. */
-export async function referralDiscountFor(ctx: AppContext, customerId: string): Promise<number> {
+/**
+ * A referred customer's one-time discount on their first booking (0 if none). A code with a discount
+ * of its own replaces it; an affiliate code that only tracks doesn't. The quote and the booking both
+ * use this, so the price shown is the price charged.
+ */
+export async function referralDiscountFor(ctx: AppContext, customerId: string, promoCode?: string | null): Promise<number> {
+  if (promoCode && (await codeGivesDiscount(ctx, promoCode))) return 0;
   const u = await ctx.db.query.users.findFirst({ where: eq(users.id, customerId), columns: { referredById: true } });
   if (!u?.referredById || (await hasPriorBookings(ctx, customerId))) return 0;
   return (await getSetting(ctx, "referral")).friendDiscountFils;
@@ -101,7 +107,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
   // Referral: friend discount on their first booking.
   const customer = await ctx.db.query.users.findFirst({ where: eq(users.id, input.customerId) });
   if (!customer || customer.role !== "customer") throw new AppError(400, "invalid_customer", "Customer not found");
-  const referralDiscount = input.promoCode ? 0 : await referralDiscountFor(ctx, customer.id);
+  const referralDiscount = await referralDiscountFor(ctx, customer.id, input.promoCode);
 
   const q = await quote(ctx, {
     serviceId: input.serviceId,
@@ -172,6 +178,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
       paymentMethod: ({ card: "card", link: "card", deferred: "card", wallet: "wallet", none: "wallet", invoice: "invoice", cash: "cash" } as const)[input.payment],
       holdExpiresAt,
       promotionId: q.promotionId,
+      affiliateId: input.businessId ? null : await affiliateForBooking(ctx, customer, q.promotionId),
       createdByRole: input.createdBy.role === "system" ? "system" : input.createdBy.role === "admin" ? "admin" : "customer",
       createdById: input.createdBy.id ?? null,
       createdAt: ctx.now(),

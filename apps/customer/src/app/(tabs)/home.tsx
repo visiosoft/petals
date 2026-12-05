@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { CategoryTile, Icon, ProviderRow, SearchBar, SectionHeader, Segmented, ServiceCard, T, useAuth, useTheme } from "@petals/mobile";
 import { BookingCard } from "../../components/booking";
+import { TrustSection } from "../../components/Trust";
 import { Btn, Card, ErrorState, Inline, LoadingBlock, Page, ServiceThumb } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
@@ -174,24 +175,24 @@ export default function Home() {
 
           {weekly && catalog.plans.weeklyBps > 0 ? (
             <Pressable accessibilityRole="button" onPress={() => router.push(bookHref({ serviceId: weekly.id, frequency: "weekly" }))}>
-              <LinearGradient colors={["#5A2FD6", "#8A66F0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.subscribe}>
+              <LinearGradient colors={["#115E59", "#0F766E"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.subscribe}>
                 <View style={styles.subscribeArt}>
                   <Image source={subscribeArt} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: "100%" }} />
                   {/* Covers the badge in the artwork so the real discount is shown. */}
                   <View style={styles.badge}>
-                    <T style={{ color: "#140B45", fontWeight: "800", fontSize: 14, lineHeight: 16 }}>{catalog.plans.weeklyBps / 100}%</T>
-                    <T style={{ color: "#140B45", fontWeight: "800", fontSize: 11, lineHeight: 13 }}>{t("home.off")}</T>
+                    <T style={{ color: "#0F2A26", fontWeight: "800", fontSize: 14, lineHeight: 16 }}>{catalog.plans.weeklyBps / 100}%</T>
+                    <T style={{ color: "#0F2A26", fontWeight: "800", fontSize: 11, lineHeight: 13 }}>{t("home.off")}</T>
                   </View>
                 </View>
                 <View style={{ width: "60%", gap: 6 }}>
                   <View style={styles.kicker}>
-                    <T variant="caption" style={{ color: "#140B45", fontWeight: "800", fontSize: 10 }}>{t("home.subscribe.kicker")}</T>
+                    <T variant="caption" style={{ color: "#0F2A26", fontWeight: "800", fontSize: 10 }}>{t("home.subscribe.kicker")}</T>
                   </View>
                   <View>
                     <T variant="h4" style={{ color: "#FFFFFF", fontWeight: "800" }}>{t("home.subscribe.line1")}</T>
                     <T variant="h4" style={{ color: "#FFE04D", fontWeight: "800" }}>{t("home.subscribe.line2", { pct: catalog.plans.weeklyBps / 100 })}</T>
                   </View>
-                  <T variant="caption" style={{ color: "#EDE7FF" }}>{t("home.subscribe.body")}</T>
+                  <T variant="caption" style={{ color: "#EFFCF8" }}>{t("home.subscribe.body")}</T>
                 </View>
               </LinearGradient>
             </Pressable>
@@ -255,6 +256,8 @@ export default function Home() {
           </Card>
         </View>
       ) : null}
+
+      {!q ? <TrustSection /> : null}
     </Page>
   );
 }
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
   resultIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   logo: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   logoSpark: { position: "absolute", top: -6, left: -6 },
-  bell: { width: 50, height: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", shadowColor: "#5B27DD", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  bell: { width: 50, height: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   dot: { position: "absolute", top: 11, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: "#EF3340", borderWidth: 1.5 },
   hero: { borderRadius: 28, padding: 18, gap: 18, minHeight: 220, justifyContent: "space-between", overflow: "hidden" },
   heroArt: { position: "absolute", right: 0, bottom: 0, height: "100%", width: "50%" },

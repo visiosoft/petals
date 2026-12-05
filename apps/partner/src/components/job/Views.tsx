@@ -3,12 +3,11 @@ import { Platform, View } from "react-native";
 import { router } from "expo-router";
 import { JobMap } from "./JobMap";
 import { Avatar, ErrorBanner, Icon, RoundButton, T, useAuth, useLiveEvent, useTheme, type IconName } from "@petals/mobile";
-import { kmToMiles } from "@petals/shared";
+import { START_TRIP_WINDOW_MIN, kmToMiles } from "@petals/shared";
 import { useT } from "../../lib/i18n";
 import { currentPoint } from "../../lib/device";
 import { openNavigation, rememberedNavApp } from "../../lib/navigation";
 import { useWork } from "../../lib/work";
-import { minutesUntil } from "../../lib/dates";
 import type { Gaps, JobAction, JobDetail } from "../../lib/types";
 import { Banner, clock, useElapsed } from "../common";
 import { Card, Heading, IconBadge, PillButton, ProgressBar, StatTile, StatusPill } from "../ui";
@@ -82,7 +81,14 @@ export function DetailView({ job, apply }: { job: JobDetail; apply: Apply }) {
   const { api } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const mins = minutesUntil(job.startAt);
+  // Redraw while waiting, so the button unlocks without leaving the screen.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  const opensAt = new Date(new Date(job.startAt).getTime() - START_TRIP_WINDOW_MIN * 60_000);
+  const early = Date.now() < opensAt.getTime();
   const instructions = [job.address.accessNotes, job.notes].filter(Boolean) as string[];
 
   const startTrip = async () => {
@@ -108,11 +114,20 @@ export function DetailView({ job, apply }: { job: JobDetail; apply: Apply }) {
       chip={tx.time(job.startAt)}
       footer={
         <>
-          <PillButton label={t("job.startTrip")} icon="navigate" onPress={() => void startTrip()} loading={busy} />
+          {early ? <Banner text={t("job.startTripFrom", { time: tx.dt(opensAt) })} /> : null}
+          <PillButton label={t("job.startTrip")} icon="navigate" onPress={() => void startTrip()} loading={busy} disabled={early} />
           <PillButton label={t("job.cantMakeIt")} tone="danger" onPress={() => router.push(`/job/${job.id}/drop`)} />
         </>
       }
     >
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <IconBadge name="cash-outline" tone="success" size={48} />
+        <View style={{ flex: 1 }}>
+          <T variant="bodyS" muted>{t("job.yourPayout")}</T>
+          <T variant="h2" style={{ fontWeight: "800" }}>{tx.money(job.payoutFils)}</T>
+          <T variant="caption" muted>{t("job.tipsOnTop")}</T>
+        </View>
+      </Card>
       <JobSummary job={job} />
       <Card>
         <Address job={job} />
@@ -126,15 +141,6 @@ export function DetailView({ job, apply }: { job: JobDetail; apply: Apply }) {
           {job.addons.length ? <T>{t("job.addons", { list: job.addons.map((a) => tx.name(a)).join(", ") })}</T> : null}
         </Card>
       ) : null}
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <IconBadge name="cash-outline" tone="success" size={48} />
-        <View style={{ flex: 1 }}>
-          <T variant="bodyS" muted>{t("job.yourPayout")}</T>
-          <T variant="h2" style={{ fontWeight: "800" }}>{tx.money(job.payoutFils)}</T>
-          <T variant="caption" muted>{t("job.tipsOnTop")}</T>
-        </View>
-      </Card>
-      {mins > 180 ? <Banner text={t("job.startTripFrom", { time: tx.time(new Date(new Date(job.startAt).getTime() - 3 * 3600_000)) })} /> : null}
       <ErrorBanner message={error} />
     </JobFrame>
   );
@@ -200,12 +206,12 @@ export function OnTheWayView({ job, apply }: { job: JobDetail; apply: Apply }) {
         </>
       }
     >
+      <View style={{ marginTop: -14, marginHorizontal: -16 }}>
+        <JobMap lat={job.address.lat} lng={job.address.lng} title={job.address.line1 ?? job.ref} />
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, alignSelf: "flex-start" }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: "#22C55E" }} />
         <T variant="bodyS" style={{ color: theme.primary, fontWeight: "700", flexShrink: 1 }}>{t("trip.sharing", { name: job.customer.name })}</T>
-      </View>
-      <View style={{ borderRadius: 22, overflow: "hidden" }}>
-        <JobMap lat={job.address.lat} lng={job.address.lng} title={job.address.line1 ?? job.ref} />
       </View>
       <Card>
         <T variant="h1" style={{ fontWeight: "800" }}>{eta ? `${t("fmt.min", { n: eta.etaMin })} · ${kmToMiles(eta.distanceKm).toFixed(1)} mi` : t("trip.etaPending")}</T>

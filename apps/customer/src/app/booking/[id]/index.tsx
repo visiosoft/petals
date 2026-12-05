@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { Divider, ErrorBanner, Icon, Pill, StatusBadge, T, useAuth, useBookingRoom, useLiveEvent, useTheme } from "@petals/mobile";
 import { CancelSheet, RescheduleSheet } from "../../../components/BookingSheets";
-import { PartnerCard, PriceLines, Timeline, useStatusTimeline } from "../../../components/booking";
-import { TrackingMap } from "../../../components/maps";
+import { PartnerCard, PriceLines } from "../../../components/booking";
+import { BookingTracker } from "../../../components/BookingTracker";
 import { Banner, Btn, Card, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Page, ProgressBar, Section, colors } from "../../../components/ui";
 import { useCatalog } from "../../../hooks/useCatalog";
 import { useQuery } from "../../../hooks/useQuery";
@@ -48,8 +48,6 @@ export default function BookingScreen() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [b?.status]);
-
-  const timeline = useMemo(() => b, [b]);
 
   async function act(key: string, fn: () => Promise<unknown>) {
     setBusy(key);
@@ -135,15 +133,7 @@ export default function BookingScreen() {
         </Banner>
       ) : null}
 
-      {b.status === "on_the_way" ? (
-        <Section title={live?.etaMin != null ? t("track.eta", { min: live.etaMin }) : t("track.onTheWay")}>
-          {live?.etaMin != null ? <T variant="bodyS" muted>{t("track.arriving", { time: tr.time(new Date(now + live.etaMin * 60_000)) })}</T> : null}
-          <TrackingMap home={home} partner={loc} />
-          {!loc ? <T variant="bodyS" muted>{t("track.waiting")}</T> : null}
-        </Section>
-      ) : null}
-
-      {b.status === "arrived" ? <Banner tone="success" title={t("track.arrived", { name: partnerName })} /> : null}
+      <BookingTracker b={b} home={home} partner={loc} etaMin={live?.etaMin ?? null} now={now} />
 
       {b.status === "in_progress" ? (
         <Card style={{ alignItems: "center" }}>
@@ -177,23 +167,16 @@ export default function BookingScreen() {
         />
       ))}
 
-      {b.partners.length ? (
-        b.partners.map((p) => (
-          <PartnerCard
-            key={p.id}
-            name={p.name}
-            rating={p.rating}
-            jobs={p.jobsDone}
-            note={favs.data?.some((f) => f.partnerId === p.id) ? t("partner.favourite") : undefined}
-            onChat={active ? () => router.push({ pathname: "/booking/[id]/chat", params: { id: b.id } }) : undefined}
-          />
-        ))
-      ) : active && !unpaid ? (
-        <Card>
-          <T style={{ fontWeight: "700" }}>{t("detail.noPartnerYet")}</T>
-          <T variant="bodyS" muted>{t("detail.noPartnerYetBody")}</T>
-        </Card>
-      ) : null}
+      {b.partners.map((p) => (
+        <PartnerCard
+          key={p.id}
+          name={p.name}
+          rating={p.rating}
+          jobs={p.jobsDone}
+          note={favs.data?.some((f) => f.partnerId === p.id) ? t("partner.favourite") : undefined}
+          onChat={active ? () => router.push({ pathname: "/booking/[id]/chat", params: { id: b.id } }) : undefined}
+        />
+      ))}
 
       {(b.status === "in_progress" || done) && b.checklist.length ? (
         <Section title={t("report.checklist")} right={<T variant="bodyS" muted>{t("report.tasksDone", { done: doneTasks, total: b.checklist.length })}</T>}>
@@ -214,7 +197,7 @@ export default function BookingScreen() {
 
       {done ? (
         <>
-          <Section title={b.status === "completed" ? t("report.allDone") : t("report.title")}>
+          <Section title={t("report.title")}>
             {b.completedAt ? <T variant="bodyS" muted>{t("report.finishedAt", { time: tr.date(b.completedAt) })}</T> : null}
             <PhotoPairs photos={b.photos} />
           </Section>
@@ -277,10 +260,6 @@ export default function BookingScreen() {
         />
       ) : null}
 
-      <Section title={t("detail.timeline")}>
-        <StatusTimeline b={timeline!} />
-      </Section>
-
       <Section title={t("detail.payment")}>
         <Card>
           {b.price?.lines?.length ? (
@@ -341,11 +320,6 @@ export default function BookingScreen() {
       <CancelSheet b={b} visible={sheet === "cancel"} onClose={() => setSheet(null)} onDone={(u) => q.setData(u)} onReschedule={() => setSheet("reschedule")} />
     </Page>
   );
-}
-
-function StatusTimeline({ b }: { b: BookingDetail }) {
-  const items = useStatusTimeline(b);
-  return <Timeline items={items} />;
 }
 
 /** Design CustIssues 5: the technician asks for an extra; nothing changes unless approved. */

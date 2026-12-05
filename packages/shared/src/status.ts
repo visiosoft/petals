@@ -88,3 +88,6 @@ export const STATUS_BADGE: Record<JobStatus, { bg: string; fg: string }> = {
   rescheduled: { bg: "#F3E8FF", fg: "#6B21A8" },
   disputed: { bg: "#FFEDD5", fg: "#9A3412" },
 };
+
+/** How long before the start time a cleaner may start the trip. */
+export const START_TRIP_WINDOW_MIN = 180;

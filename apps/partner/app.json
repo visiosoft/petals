@@ -15,12 +15,16 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#6A5AE0",
+        "backgroundColor": "#0F766E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
+      ],
       "package": "ae.petals.partner"
     },
     "web": {
@@ -47,14 +51,19 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Petals shares your location with Petals while you're online, and with the customer from Start trip until you check in."
+          "locationWhenInUsePermission": "Petals uses your location while you're online or on a job, and shares it with the customer from Start trip until you check in.",
+          "locationAlwaysAndWhenInUsePermission": "Petals uses your location while you're online or on a job, including with the screen locked. It stops when you go offline.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
         "expo-image-picker",
         {
           "cameraPermission": "Petals uses the camera for your documents, selfie and before/after job photos.",
-          "photosPermission": "Petals lets you pick document and job photos from your library."
+          "photosPermission": "Petals lets you pick document and job photos from your library.",
+          "microphonePermission": false
         }
       ],
       "expo-notifications",

@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { fromLocal } from "@petals/shared";
 import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { DateStrip, PriceLines, SlotGrid } from "../../components/booking";
 import { Banner, Btn, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
-import { hoursLabel, localDate } from "../../lib/dates";
+import { forgetInvite, savedInvite } from "../../lib/invite";
+import { hoursLabel } from "../../lib/dates";
 import { serviceImage, surprisedHelper } from "../../lib/images";
 import { useT } from "../../lib/i18n";
 import { openCheckout } from "../../lib/pay";
@@ -16,7 +16,8 @@ import type { Address, Availability, BusinessOverview, CreateBookingResult, Favo
 
 type Frequency = "once" | "weekly" | "biweekly" | "monthly";
 type Payment = "card" | "wallet" | "invoice";
-const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehouse", "other"];
+const HOME_TYPES: PropertyType[] = ["apartment", "villa", "other"];
+const BUSINESS_TYPES: PropertyType[] = ["office", "warehouse", "other"];
 const STEPS = 7;
 
 type Params = {
@@ -75,16 +76,35 @@ export default function BookFlow() {
   const [promoInput, setPromoInput] = useState("");
   const [promo, setPromo] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
+  /** The code that came from an invite link, while it is the one applied. */
+  const invited = useRef<string | null>(null);
+  useEffect(() => {
+    if (isBusiness) return;
+    void savedInvite().then((code) => {
+      if (!code) return;
+      invited.current = code;
+      setPromo((current) => current ?? code);
+    });
+  }, [isBusiness]);
   const [payment, setPayment] = useState<Payment>(isBusiness ? "invoice" : "card");
   const touchedHours = useRef(!!p.durationMin);
   const touchedProperty = useRef(!!p.propertyType);
 
-  // Defaults once the service is known.
+  // Defaults once the service is known. Until the customer picks the hours, they follow the suggestion.
+  const isDwelling = propertyType === "apartment" || propertyType === "villa";
+  const suggestedHours = service && !perUnit ? Math.min(service.maxHours, Math.max(service.minHours, bedrooms + 1)) : 0;
   useEffect(() => {
     if (!service || perUnit) return;
-    setHours((h) => (h >= service.minHours && h <= service.maxHours ? h : service.minHours));
+    setHours((h) => {
+      if (!touchedHours.current) return isDwelling ? suggestedHours : service.minHours;
+      return h >= service.minHours && h <= service.maxHours ? h : service.minHours;
+    });
     setCleaners((c) => Math.min(Math.max(1, c), service.maxCleaners));
-  }, [service, perUnit]);
+  }, [service, perUnit, isDwelling, suggestedHours]);
+
+  useEffect(() => {
+    if (service?.category === "business" && !touchedProperty.current) setPropertyType("office");
+  }, [service]);
 
   // Pick an address: the one from "Book again", else the default.
   useEffect(() => {
@@ -97,15 +117,17 @@ export default function BookFlow() {
     if (addressId && list.some((a) => a.id === addressId)) return;
     const pick = list.find((a) => p.addressLine && a.line1 === p.addressLine) ?? list.find((a) => a.isDefault) ?? list[0]!;
     setAddressId(pick.id);
-    if (!touchedProperty.current && pick.propertyType) {
+    if (!touchedProperty.current && pick.propertyType && service?.category !== "business") {
       setPropertyType(pick.propertyType);
       if (pick.bedrooms != null) setBedrooms(pick.bedrooms);
     }
-  }, [addresses.data, isBusiness, site, addressId, p.addressLine]);
+  }, [addresses.data, isBusiness, site, addressId, p.addressLine, service?.category]);
 
   const address = addresses.data?.find((a) => a.id === addressId);
+  const fitting = isBusiness || service?.category === "business" ? BUSINESS_TYPES : HOME_TYPES;
+  // A saved address may carry another type; keep it visible rather than silently changing it.
+  const propertyTypes = fitting.includes(propertyType) ? fitting : [propertyType, ...fitting];
   const durationMin = service ? (perUnit ? Math.max(60, units * (service.minutesPerUnit ?? 60)) : Math.round(hours * 60)) : 0;
-  const suggestedHours = service && !perUnit ? Math.min(service.maxHours, Math.max(service.minHours, bedrooms + 1)) : 0;
 
   // ── Availability ──
   const zoneId = address?.zoneId;
@@ -136,7 +158,7 @@ export default function BookFlow() {
           serviceId: service.id,
           ...(perUnit ? { units } : { cleaners, durationMin, bringSupplies: supplies }),
           addonIds,
-          startAt: startAt ?? fromLocal(localDate(1), "10:00").toISOString(),
+          ...(startAt ? { startAt } : {}),
           frequency,
           promoCode: promo,
         });
@@ -147,7 +169,11 @@ export default function BookFlow() {
         if (stale) return;
         const code = (e as { code?: string }).code ?? "";
         if (promo && code.startsWith("promo")) {
-          setPromoError(tr.err(e));
+          // A code the customer didn't type is dropped quietly; one that can never work for them is forgotten.
+          if (promo === invited.current) {
+            invited.current = null;
+            if (code !== "promo_not_for_service") void forgetInvite();
+          } else setPromoError(tr.err(e));
           setPromo(null);
         } else setQuoteError(e);
       }
@@ -183,6 +209,7 @@ export default function BookFlow() {
         businessId: p.businessId ?? null,
         siteId: isBusiness ? site?.id ?? null : null,
       });
+      if (promo && promo === invited.current) await forgetInvite();
       if (res.checkoutUrl) await openCheckout(res.checkoutUrl);
       router.replace({ pathname: "/book/result", params: { id: res.booking.id } });
     } catch (e) {
@@ -217,7 +244,11 @@ export default function BookFlow() {
     { v: "biweekly", bps: plans.biweeklyBps },
     { v: "monthly", bps: plans.monthlyBps },
   ];
+  const noTimes = (slots: Availability["slots"]) =>
+    slots.every((s) => s.tooSoon) ? { title: t("book.dayOver"), body: t("book.dayOverBody") } : { title: t("book.fullyBooked"), body: t("book.fullyBookedBody") };
   const policy = catalog.cancellation;
+  // Booking this close to the visit means cancelling already costs the fee. Invoiced bookings aren't paid up front, so they cancel free.
+  const lateNow = !!startAt && payment !== "invoice" && policy.lateFeeFils > 0 && new Date(startAt).getTime() - Date.now() < policy.freeHoursBefore * 3600_000;
 
   return (
     <Page
@@ -228,7 +259,7 @@ export default function BookFlow() {
           <ErrorBanner message={submitError} />
           <Inline gap={16}>
             <View style={{ minWidth: 96 }}>
-              <T variant="caption" muted>{t("book.totalDue")}</T>
+              <T variant="caption" muted>{t(startAt ? "book.totalDue" : "book.estimate")}</T>
               <T variant="h3" style={{ color: theme.primary }}>{quote ? tr.money(quote.totalFils) : "—"}</T>
             </View>
             <Btn
@@ -253,13 +284,13 @@ export default function BookFlow() {
           {serviceImage(service.slug) ? (
             <View style={{ height: 120, borderRadius: 22, overflow: "hidden", backgroundColor: theme.primarySoft, justifyContent: "flex-end" }}>
               <Image source={serviceImage(service.slug)} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", width: "100%", height: "100%" }} />
-              <LinearGradient colors={["rgba(20,16,50,0)", "rgba(20,16,50,0.7)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 80 }} />
+              <LinearGradient colors={["rgba(10,38,34,0)", "rgba(10,38,34,0.7)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 80 }} />
               <T variant="h4" style={{ color: "#fff", padding: 14 }} numberOfLines={1}>{tr.name(service)}</T>
             </View>
           ) : null}
           <Section title={t("book.propertyType")}>
             <ChipRow>
-              {PROPERTY_TYPES.map((pt) => (
+              {propertyTypes.map((pt) => (
                 <Chip
                   key={pt}
                   label={t(`property.${pt}`)}
@@ -272,7 +303,7 @@ export default function BookFlow() {
               ))}
             </ChipRow>
           </Section>
-          {propertyType === "apartment" || propertyType === "villa" ? (
+          {isDwelling ? (
             <Card>
               <Stepper
                 label={t("book.bedrooms")}
@@ -281,10 +312,7 @@ export default function BookFlow() {
                 display={bedrooms === 0 ? t("book.studio") : String(bedrooms)}
                 min={0}
                 max={10}
-                onChange={(v) => {
-                  setBedrooms(v);
-                  if (!touchedHours.current && service && !perUnit) setHours(Math.min(service.maxHours, Math.max(service.minHours, v + 1)));
-                }}
+                onChange={setBedrooms}
               />
             </Card>
           ) : null}
@@ -358,7 +386,7 @@ export default function BookFlow() {
               ) : (
                 <View style={{ gap: 8, alignItems: "center" }}>
                 <Image source={surprisedHelper} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: 150, height: 150 }} />
-                <Banner tone="warning" title={t("book.fullyBooked")} body={t("book.fullyBookedBody")}>
+                <Banner tone="warning" {...noTimes(avail.data.slots)}>
                   {(() => {
                     const i = avail.data.days.indexOf(date ?? "");
                     const nextDay = avail.data.days[i + 1];
@@ -484,9 +512,11 @@ export default function BookFlow() {
             )}
           </Card>
           <Banner tone="success" body={t("book.finalNote")} />
-          <T variant="bodyS" muted>
-            {t("book.cancelNote", { hours: policy.freeHoursBefore, fee: tr.money(policy.lateFeeFils) })}
-          </T>
+          {lateNow ? (
+            <Banner tone="warning" body={t("book.lateNow", { hours: policy.freeHoursBefore, fee: tr.money(Math.min(policy.lateFeeFils, quote?.totalFils ?? policy.lateFeeFils)) })} />
+          ) : (
+            <T variant="bodyS" muted>{t("book.cancelNote", { hours: policy.freeHoursBefore, fee: tr.money(policy.lateFeeFils) })}</T>
+          )}
 
           {!isBusiness ? (
             <Section title={t("book.promo")}>

@@ -1,6 +1,8 @@
+import { and, isNull, lt } from "drizzle-orm";
 import type { AppContext } from "./context";
+import { locationPings } from "./db/schema";
 import { enqueue, registerJob } from "./lib/queue";
-import { addDays, localParts, fromLocal } from "./lib/time";
+import { addDays, addMinutes, localParts, fromLocal } from "./lib/time";
 import { autoCloseJob, holdExpireJob, lateCheckJob } from "./modules/bookings/booking.service";
 import { runDispatch, expireOfferJob } from "./modules/dispatch/dispatch.service";
 import { sendPushJob } from "./modules/notifications/notify";
@@ -35,11 +37,17 @@ async function dailyJob(ctx: AppContext) {
   await generateVisits(ctx);
   await generateContractVisits(ctx);
   await documentExpiryJob(ctx);
+  await pruneLocationHistory(ctx);
   if (today.endsWith("-01")) {
     const lastMonth = addDays(today, -1).slice(0, 7);
     await generateInvoices(ctx, lastMonth);
   }
   await scheduleDaily(ctx);
+}
+
+/** Positions recorded between jobs are kept for 30 days; those tied to a booking stay as dispute evidence. */
+async function pruneLocationHistory(ctx: AppContext) {
+  await ctx.db.delete(locationPings).where(and(isNull(locationPings.bookingId), lt(locationPings.recordedAt, addMinutes(ctx.now(), -30 * 24 * 60))));
 }
 
 export async function scheduleDaily(ctx: AppContext) {

@@ -10,7 +10,8 @@ import { addDays, dateAtNoon, localDate } from "../../lib/dates";
 import type { Earnings as EarningsData, Payout, RatingItem } from "../../lib/types";
 import { EmptyState } from "../../components/EmptyState";
 import { Bars, Loader, SosButton } from "../../components/common";
-import { BrandGradient, Card, Heading, IconBadge, StatTile, StatusPill, type Tone } from "../../components/ui";
+import { BrandGradient, Card, Heading, IconBadge, OVERLAP, StatTile, StatusPill, SummaryCard, SummaryStats, type Tone } from "../../components/ui";
+import { LightStatusBar } from "../../components/LightStatusBar";
 
 type Period = "today" | "week" | "month";
 
@@ -60,36 +61,43 @@ export default function Earnings() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <LightStatusBar />
       <ScrollView contentContainerStyle={{ paddingBottom: 28 }} refreshControl={<RefreshControl refreshing={false} onRefresh={reloadAll} tintColor={theme.primary} />}>
         <BrandGradient>
           <SafeAreaView edges={["top"]}>
-            <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 22, gap: 14 }}>
+            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: OVERLAP + 16, gap: 14 }}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <T variant="h2" style={{ flex: 1, color: "#FFFFFF", fontWeight: "800" }}>{t("earnings.title")}</T>
-                <SosButton />
+                <SosButton size={42} />
               </View>
               <Segmented
                 options={[{ value: "today", label: t("earnings.today") }, { value: "week", label: t("earnings.week") }, { value: "month", label: t("earnings.month") }]}
                 value={period}
                 onChange={setPeriod}
               />
-              <View>
-                <T variant="bodyS" style={{ color: "rgba(255,255,255,0.8)" }}>{e ? t("earnings.since", { date: tx.dt(e.from, { time: false }) }) : t("common.loading")}</T>
-                <T variant="display" style={{ color: "#FFFFFF", fontSize: 44, lineHeight: 52, fontWeight: "800" }} adjustsFontSizeToFit numberOfLines={1}>{e ? tx.money(e.totalFils) : "—"}</T>
-              </View>
             </View>
           </SafeAreaView>
         </BrandGradient>
 
-        <View style={{ padding: 20, gap: 14 }}>
+        <SummaryCard>
+          <View>
+            <T variant="caption" muted>{e ? t("earnings.since", { date: tx.dt(e.from, { time: false }) }) : t("common.loading")}</T>
+            <T variant="display" style={{ fontSize: 40, lineHeight: 48, fontWeight: "800" }} adjustsFontSizeToFit numberOfLines={1}>{e ? tx.money(e.totalFils) : "—"}</T>
+          </View>
+          {bars.length ? <Bars items={bars} highlight={todayIdx >= 0 ? todayIdx : undefined} /> : null}
+          <SummaryStats
+            divided
+            items={[
+              { icon: "briefcase-outline", label: t("home.jobs"), value: e ? String(e.jobs) : "—" },
+              { icon: "wallet-outline", label: t("earnings.available"), value: e ? tx.money(Math.max(0, e.availableFils)) : "—" },
+            ]}
+          />
+        </SummaryCard>
+
+        <View style={{ padding: 16, gap: 14 }}>
           <Loader loading={earnings.loading} error={earnings.error} onRetry={() => void earnings.reload()} hasData={!!e}>
             {e ? (
               <View style={{ gap: 14 }}>
-                {bars.length ? (
-                  <Card>
-                    <Bars items={bars} highlight={todayIdx >= 0 ? todayIdx : undefined} />
-                  </Card>
-                ) : null}
                 <Card>
                   <Line icon="briefcase-outline" tone="primary" label={t("earnings.jobPay", { n: e.jobs })} value={tx.money(e.jobPayFils)} />
                   <Line icon="heart-outline" tone="accent" label={t("earnings.tips")} value={tx.money(e.tipsFils)} />
@@ -133,7 +141,7 @@ export default function Earnings() {
               </Card>
             ) : (
               <Card>
-                <EmptyState title={t("earnings.noPayouts")} size={140} />
+                <EmptyState icon="wallet-outline" title={t("earnings.noPayouts")} size={140} />
               </Card>
             )}
           </Loader>

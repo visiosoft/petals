@@ -160,10 +160,30 @@ export interface Overview {
 
 export type LiveColumn = "unassigned" | "partner_assigned" | "on_the_way" | "arrived" | "in_progress" | "completed";
 
+export type PresenceState = "available" | "travelling" | "on_site" | "away" | "no_signal";
+
+/** A cleaner who is online or on a job. */
+export interface Cleaner {
+  id: string;
+  name: string;
+  phone: string | null;
+  online: boolean;
+  lat: number | null;
+  lng: number | null;
+  lastSeenAt: Iso | null;
+  zoneIds: string[];
+  skills: string[];
+  busy: boolean;
+  state: PresenceState;
+  /** Metres from the current job's address. */
+  distanceM: number | null;
+  job: { id: string; ref: string; status: string; checkedIn: boolean; lat: number; lng: number } | null;
+}
+
 export interface LiveBoard {
   at: Iso;
   columns: Record<LiveColumn, LiveRow[]>;
-  partners: { id: string; name: string; lat: number | null; lng: number | null; lastSeenAt: Iso | null; zoneIds: string[]; skills: string[]; busy: boolean }[];
+  partners: Cleaner[];
   zones: { id: string; nameEn: string; lat: number; lng: number; online: number }[];
   alerts: Alert[];
 }
@@ -666,6 +686,39 @@ export interface IssueDetail {
 }
 
 // ── Promotions ───────────────────────────────────────────────────────────────
+export type AffiliatePayoutMethod = "zelle" | "bank_transfer" | "cash" | "other";
+
+export interface Affiliate {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  code: string;
+  link: string;
+  discountType: "percent" | "fixed";
+  discountBps: number | null;
+  discountFils: number | null;
+  newCustomersOnly: boolean;
+  commissionType: "percent" | "fixed";
+  commissionBps: number | null;
+  commissionFils: number | null;
+  everyBooking: boolean;
+  linkVisits: number;
+  active: boolean;
+  bookings: number;
+  completed: number;
+  earnedFils: number;
+  paidFils: number;
+  owedFils: number;
+}
+
+export interface AffiliateDetail extends Affiliate {
+  commissions: { id: string; bookingId: string; ref: string; customer: string | null; baseFils: number; amountFils: number; createdAt: string }[];
+  upcoming: { bookingId: string; ref: string; customer: string | null; status: string; startAt: string; subtotalFils: number }[];
+  payouts: { id: string; amountFils: number; method: AffiliatePayoutMethod; reference: string | null; createdAt: string }[];
+}
+
 export interface Promotion {
   id: string;
   code: string;
@@ -714,6 +767,7 @@ export interface SettingsMap {
   referral: { friendDiscountFils: number; referrerCreditFils: number; bonusAfter: number };
   partnerPay: { lateDeductionFils: number; lateGraceMinutes: number };
   company: { name: string; trn: string; address: string; supportPhone: string };
+  trust: { googleRating: number; googleReviewCount: number; googleReviewsUrl: string; testimonials: { name: string; area: string; text: string }[] };
 }
 
 export type SettingsKey = keyof SettingsMap;

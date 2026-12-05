@@ -5,6 +5,7 @@ import { Hero, Segmented, T, round, useTheme } from "@petals/mobile";
 import type { Locale } from "@petals/i18n";
 import { cleanerHero } from "../lib/images";
 import { useT } from "../lib/i18n";
+import { RatingBadges } from "./Trust";
 import { Btn } from "./ui";
 
 /** First launch: hero-led welcome with a big headline, language choice and a full-width "Get started". */
@@ -27,6 +28,7 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
       <SafeAreaView edges={["bottom"]} style={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8, gap: 16, borderTopLeftRadius: round.sheet }}>
         <T variant="display" style={{ textAlign: "center" }}>{t("welcome.title")}</T>
         <T muted style={{ textAlign: "center" }}>{t("welcome.body")}</T>
+        <RatingBadges center />
         <Segmented
           options={[
             { value: "en", label: "English" },

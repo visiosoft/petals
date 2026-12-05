@@ -59,7 +59,11 @@ export function RescheduleSheet({ b, visible, onClose, onDone }: { b: BookingDet
         avail.data.slots.some((s) => s.available) ? (
           <SlotGrid slots={avail.data.slots} value={startAt} onChange={(s) => setStartAt(s.startAt)} prices={false} />
         ) : (
-          <Banner tone="warning" title={t("book.fullyBooked")} body={t("book.fullyBookedBody")} />
+          avail.data.slots.every((s) => s.tooSoon) ? (
+            <Banner tone="warning" title={t("book.dayOver")} body={t("book.dayOverBody")} />
+          ) : (
+            <Banner tone="warning" title={t("book.fullyBooked")} body={t("book.fullyBookedBody")} />
+          )
         )
       ) : avail.error ? (
         <ErrorState error={avail.error} onRetry={() => avail.reload()} />

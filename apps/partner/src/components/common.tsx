@@ -50,7 +50,7 @@ export function Loader({ loading, error, onRetry, children, hasData }: { loading
   if (hasData) return <>{children}</>;
   if (error)
     return (
-      <EmptyState title={err(error)} action={<Button variant="ghost" label={t("common.retry")} onPress={onRetry} />} />
+      <EmptyState icon="cloud-offline-outline" title={err(error)} action={<Button variant="ghost" label={t("common.retry")} onPress={onRetry} />} />
     );
   if (loading) return <Loading />;
   return <>{children}</>;
@@ -117,7 +117,7 @@ export function Bars({ items, height = 120, highlight }: { items: { label: strin
               width: "100%",
               height: Math.max(3, (i.value / max) * height),
               borderRadius: 10,
-              backgroundColor: idx === highlight ? theme.primary : theme.dark ? "#3A3670" : "#CFC8FA",
+              backgroundColor: idx === highlight ? theme.primary : theme.dark ? "#2A5A52" : "#B5E0D4",
             }}
           />
           <T variant="caption" muted numberOfLines={1}>{i.label}</T>

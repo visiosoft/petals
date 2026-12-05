@@ -88,7 +88,7 @@ export function SlotGrid({ slots, value, onChange, cleaningFils, prices = true }
   const theme = useTheme();
   return (
     <View style={styles.slots}>
-      {slots.map((s) => {
+      {slots.filter((s) => !s.tooSoon).map((s) => {
         const on = value === s.startAt;
         const rule = s.available && prices ? s.hint : null;
         const saves = !!rule && !rule.startsWith("+");

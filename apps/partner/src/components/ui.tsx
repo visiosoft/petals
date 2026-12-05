@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Hero, Icon, T, useTheme, type IconName } from "@petals/mobile";
+import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { SOS_RED } from "./common";
 
 /** Corner radii used across the partner app. */
 export const R = { card: 22, tile: 20, sheet: 28 } as const;
 
-const shadow = { shadowColor: "#5B27DD", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
+const shadow = { shadowColor: "#0F766E", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
 
 /** Soft rounded card (radius 22). */
 export function Card({ children, style, onPress, accent }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accent?: string }) {
@@ -115,23 +115,23 @@ export function StickyBar({ children }: { children: ReactNode }) {
   );
 }
 
-/** Tab screen header: a mint Hero with the title, optional subtitle and right-side actions. */
+/** Tab screen header: teal, with the title, optional subtitle and right-side actions. */
 export function TabHeader({ title, subtitle, right, children }: { title: string; subtitle?: string | null; right?: ReactNode; children?: ReactNode }) {
   return (
-    <Hero>
+    <BrandGradient>
       <SafeAreaView edges={["top"]}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 14 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18, gap: 14 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ flex: 1 }}>
-              {subtitle ? <T variant="bodyS" muted numberOfLines={1}>{subtitle}</T> : null}
-              <T variant="h1" style={{ fontWeight: "800" }} numberOfLines={2}>{title}</T>
+              {subtitle ? <T variant="bodyS" numberOfLines={1} style={{ color: ON_HEADER_MUTED }}>{subtitle}</T> : null}
+              <T variant="h2" style={{ color: "#FFFFFF", fontWeight: "800" }} numberOfLines={2}>{title}</T>
             </View>
             {right}
           </View>
           {children}
         </View>
       </SafeAreaView>
-    </Hero>
+    </BrandGradient>
   );
 }
 
@@ -161,15 +161,53 @@ export function CheckCircle({ state, size = 28 }: { state: "done" | "skipped" | 
   );
 }
 
-/** Gradient block for job headers and success screens (always deep violet, so white text works in both modes). */
+/** The teal header every main screen starts with (deep teal in both modes, so white text always works). */
 export function BrandGradient({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   return (
-    <LinearGradient colors={theme.dark ? ["#2A2656", "#3A3380"] : ["#5446CC", "#6A5AE0"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, overflow: "hidden" }, style]}>
-      <View pointerEvents="none" style={{ position: "absolute", top: -50, right: -40, width: 170, height: 170, borderRadius: 85, backgroundColor: "rgba(255,255,255,0.08)" }} />
-      <View pointerEvents="none" style={{ position: "absolute", bottom: -50, left: -30, width: 120, height: 120, borderRadius: 60, backgroundColor: "rgba(255,255,255,0.06)" }} />
+    <LinearGradient colors={theme.dark ? ["#143029", "#10201D"] : ["#0F766E", "#115E59"]} style={[{ borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, overflow: "hidden" }, style]}>
       {children}
     </LinearGradient>
+  );
+}
+
+/** Text colour for secondary lines on the teal header. */
+export const ON_HEADER_MUTED = "#C5E8DE";
+
+/** Round translucent button on the teal header. */
+export function HeaderButton({ icon, label, onPress, badge }: { icon: IconName; label: string; onPress: () => void; badge?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}>
+      <Icon name={icon} size={21} color="#FFFFFF" />
+      {badge ? <View style={styles.headerDot} /> : null}
+    </Pressable>
+  );
+}
+
+/** How far a `SummaryCard` rides up over the header; give the header this much extra bottom padding. */
+export const OVERLAP = 38;
+
+/** The white card that overlaps the bottom of a teal header with the screen's key numbers. */
+export function SummaryCard({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.raised, borderWidth: theme.dark ? 1 : 0 }]}>{children}</View>;
+}
+
+/** A row of small icon + value + label columns inside a `SummaryCard`. */
+export function SummaryStats({ items, divided }: { items: { icon: IconName; label: string; value: string; tint?: string; onPress?: () => void }[]; divided?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={[{ flexDirection: "row", gap: 8 }, divided && { borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 12 }]}>
+      {items.map((i) => (
+        <Pressable key={i.label} accessible accessibilityRole={i.onPress ? "button" : undefined} accessibilityLabel={`${i.label}: ${i.value}`} disabled={!i.onPress} onPress={i.onPress} style={styles.summaryStat}>
+          <Icon name={i.icon} size={20} color={i.tint ?? theme.primary} />
+          <View style={{ flexShrink: 1 }}>
+            <T variant="bodyM" numberOfLines={1} style={{ fontWeight: "800" }}>{i.value}</T>
+            <T variant="caption" muted numberOfLines={1}>{i.label}</T>
+          </View>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -195,6 +233,10 @@ export function Heading({ children, right }: { children: string; right?: ReactNo
 }
 
 const styles = StyleSheet.create({
+  headerButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
+  headerDot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: "#FACC15" },
+  summary: { marginTop: -OVERLAP, marginHorizontal: 16, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  summaryStat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 6 },
   pill: { minHeight: 54, borderRadius: 999, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 22, paddingVertical: 8 },
   bar: { shadowColor: "#14201F", shadowOffset: { width: 0, height: -6 }, shadowRadius: 20, elevation: 12, borderTopLeftRadius: R.sheet, borderTopRightRadius: R.sheet },

@@ -1,13 +1,26 @@
-import { and, asc, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, avg, count, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { calculatePrice, type PriceBreakdown } from "@petals/shared";
 import type { AppContext } from "../../context";
-import { addons, bookings, promotionRedemptions, promotions, services, timeRules, zones, type Addon, type Service } from "../../db/schema";
+import { addons, bookings, promotionRedemptions, promotions, ratings, services, timeRules, zones, type Addon, type Service } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { localParts, timeToMinutes } from "../../lib/time";
 import { getSetting } from "../settings/settings.service";
 
+/** Our own average is shown only once enough customers have rated, so a handful can't stand for everyone. */
+export const MIN_RATINGS_SHOWN = 10;
+
+/** What the customer app may show to earn trust: the owner's Google figures and quotes, and our real ratings. */
+async function trustSignals(ctx: AppContext) {
+  const [set, [own]] = await Promise.all([getSetting(ctx, "trust"), ctx.db.select({ n: count(), stars: avg(ratings.stars) }).from(ratings)]);
+  return {
+    google: set.googleRating > 0 && set.googleReviewCount > 0 ? { rating: set.googleRating, count: set.googleReviewCount, url: set.googleReviewsUrl || null } : null,
+    customers: own && own.n >= MIN_RATINGS_SHOWN ? { rating: Math.round(Number(own.stars) * 10) / 10, count: own.n } : null,
+    testimonials: set.testimonials,
+  };
+}
+
 export async function getCatalog(ctx: AppContext) {
-  const [svc, add, rules, zns, plans, slots, cancellation] = await Promise.all([
+  const [svc, add, rules, zns, plans, slots, cancellation, dispatch, trust] = await Promise.all([
     ctx.db.select().from(services).where(eq(services.active, true)).orderBy(asc(services.sortOrder)),
     ctx.db.select().from(addons).where(eq(addons.active, true)).orderBy(asc(addons.sortOrder)),
     ctx.db.select().from(timeRules).where(eq(timeRules.active, true)),
@@ -15,6 +28,8 @@ export async function getCatalog(ctx: AppContext) {
     getSetting(ctx, "plans"),
     getSetting(ctx, "slots"),
     getSetting(ctx, "cancellation"),
+    getSetting(ctx, "dispatch"),
+    trustSignals(ctx),
   ]);
   return {
     // This list is public: what cleaners are paid never leaves the server through it.
@@ -27,6 +42,8 @@ export async function getCatalog(ctx: AppContext) {
     plans,
     slots,
     cancellation,
+    assignHoursBefore: dispatch.assignHoursBefore,
+    trust,
   };
 }
 
@@ -39,7 +56,8 @@ export interface QuoteInput {
   units?: number;
   bringSupplies?: boolean;
   addonIds?: string[];
-  startAt: Date;
+  /** Left out for an estimate before a time is picked: no time-of-day rules apply. */
+  startAt?: Date;
   frequency?: Frequency;
   promoCode?: string | null;
   customerId?: string | null;
@@ -101,9 +119,10 @@ export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> 
   const bringSupplies = !perUnit && !!input.bringSupplies;
 
   // Time-of-day rules (off-peak −10 %, weekend +10 %…)
-  const rules = (await ctx.db.select().from(timeRules).where(and(eq(timeRules.active, true), or(isNull(timeRules.serviceId), eq(timeRules.serviceId, service.id))))).filter((r) =>
-    ruleApplies(r, input.startAt, service.id),
-  );
+  const { startAt } = input;
+  const rules = startAt
+    ? (await ctx.db.select().from(timeRules).where(and(eq(timeRules.active, true), or(isNull(timeRules.serviceId), eq(timeRules.serviceId, service.id))))).filter((r) => ruleApplies(r, startAt, service.id))
+    : [];
   const rateDiscountsBps: { label: string; bps: number }[] = rules.filter((r) => r.pctBps < 0).map((r) => ({ label: r.name, bps: -r.pctBps }));
   const rateSurchargesBps = rules.filter((r) => r.pctBps > 0).map((r) => ({ label: r.name, bps: r.pctBps }));
 
@@ -120,7 +139,10 @@ export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> 
   if (input.promoCode) {
     const promo = await validatePromo(ctx, input.promoCode, { serviceId: service.id, customerId: input.customerId ?? null });
     promotionId = promo.id;
-    if (promo.type === "percent") rateDiscountsBps.push({ label: promo.code, bps: promo.percentBps ?? 0 });
+    // An affiliate code may only track who sent the customer, with no discount to list.
+    if (promo.type === "percent") {
+      if (promo.percentBps) rateDiscountsBps.push({ label: promo.code, bps: promo.percentBps });
+    }
     else fixedDiscount += promo.amountFils ?? 0;
   }
   if (input.manualDiscountFils && input.manualDiscountFils > 0) fixedDiscount += input.manualDiscountFils;
@@ -200,6 +222,12 @@ export async function validatePromo(ctx: AppContext, rawCode: string, opts: { se
     }
   }
   return promo;
+}
+
+/** Does this code take money off? (Affiliate codes may not.) Unknown codes count as yes: the quote rejects them. */
+export async function codeGivesDiscount(ctx: AppContext, rawCode: string) {
+  const promo = await ctx.db.query.promotions.findFirst({ where: eq(promotions.code, rawCode.trim().toUpperCase()) });
+  return !promo || (promo.type === "percent" ? !!promo.percentBps : !!promo.amountFils);
 }
 
 /** Plain JSON for API responses. */

@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { GlassButton, Icon, StatusBadge, T, useTheme } from "@petals/mobile";
+import { Icon, StatusBadge, T, useTheme } from "@petals/mobile";
 import type { JobStatus } from "@petals/shared";
 import { useT } from "../../lib/i18n";
 import { SosButton } from "../common";
-import { BrandGradient, StickyBar } from "../ui";
+import { BrandGradient, HeaderButton, ON_HEADER_MUTED, StickyBar } from "../ui";
+import { LightStatusBar } from "../LightStatusBar";
 
 const WHITE = "#FFFFFF";
-const SOFT_WHITE = "rgba(255,255,255,0.78)";
 
 export function goBack() {
   if (router.canGoBack()) router.back();
@@ -17,7 +17,7 @@ export function goBack() {
 }
 
 /**
- * Job screen shell: a violet gradient header (back, title, status, SOS), a scrolling body and an optional sticky action bar.
+ * Job screen shell: a teal gradient header (back, title, status, SOS), a scrolling body and an optional sticky action bar.
  * `chip` is a small line under the title (elapsed time, start time).
  */
 export function JobFrame({ title, subtitle, status, chip, chipIcon = "time-outline", bookingId, headerExtra, children, footer, scroll = true }: {
@@ -36,16 +36,17 @@ export function JobFrame({ title, subtitle, status, chip, chipIcon = "time-outli
   const { t } = useT();
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <LightStatusBar />
       <BrandGradient>
         <SafeAreaView edges={["top"]}>
-          <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 18, gap: 12 }}>
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <GlassButton icon="chevron-back" label={t("common.back")} onPress={goBack} />
+              <HeaderButton icon="chevron-back" label={t("common.back")} onPress={goBack} />
               <View style={{ flex: 1 }}>
-                {subtitle ? <T variant="bodyS" numberOfLines={1} style={{ color: SOFT_WHITE }}>{subtitle}</T> : null}
+                {subtitle ? <T variant="bodyS" numberOfLines={1} style={{ color: ON_HEADER_MUTED }}>{subtitle}</T> : null}
                 <T variant="h3" numberOfLines={2} style={{ color: WHITE, fontWeight: "800" }}>{title}</T>
               </View>
-              <SosButton bookingId={bookingId} size={48} />
+              <SosButton bookingId={bookingId} size={42} />
             </View>
             {status || chip ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -63,11 +64,11 @@ export function JobFrame({ title, subtitle, status, chip, chipIcon = "time-outli
         </SafeAreaView>
       </BrandGradient>
       {scroll ? (
-        <ScrollView contentContainerStyle={{ padding: 20, gap: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
-        <View style={{ flex: 1, padding: 20, gap: 16 }}>{children}</View>
+        <View style={{ flex: 1, padding: 16, gap: 14 }}>{children}</View>
       )}
       {footer ? <StickyBar>{footer}</StickyBar> : null}
     </View>

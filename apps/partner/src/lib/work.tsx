@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useAuth, useLiveEvent, useRealtime } from "@petals/mobile";
 import { usePartner } from "./partner";
-import { ensureLocationPermission, tryPoint } from "./device";
+import { tryPoint } from "./device";
+import { useT } from "./i18n";
+import { startTracking, stopTracking, type Position, type Tracking, type TrackingMode } from "./tracking";
 import type { Offer } from "./types";
 
 interface WorkValue {
@@ -13,6 +14,9 @@ interface WorkValue {
   setOnline: (on: boolean) => Promise<void>;
   /** True while the phone is sending its position. */
   sharingLocation: boolean;
+  locationMode: TrackingMode;
+  /** On duty, but the phone won't give us a position. */
+  locationBlocked: boolean;
   /** The job being travelled to (keeps location on even when offline). */
   setTripBooking: (bookingId: string | null) => void;
   offers: Offer[];
@@ -36,11 +40,8 @@ const SEND_EVERY_MS = 5_000;
 
 /**
  * Everything that runs while an approved partner uses the app:
- * online status, foreground location (every ~5 s while online or on a trip),
+ * online status, location (every ~5 s while online or on a job — see ./tracking),
  * pending job offers (opens the offer screen when one arrives) and job-list refreshes.
- *
- * Background location needs a development build (expo-task-manager + background permission);
- * this sends position only while the app is open.
  */
 export function WorkProvider({ children }: { children: ReactNode }) {
   const { api, status } = useAuth();
@@ -50,7 +51,19 @@ export function WorkProvider({ children }: { children: ReactNode }) {
 
   const [online, setOnlineState] = useState(false);
   const [tripBooking, setTripBooking] = useState<string | null>(null);
-  const [sharingLocation, setSharing] = useState(false);
+  const [locationMode, setLocationMode] = useState<TrackingMode>("off");
+  const sharingLocation = locationMode !== "off";
+  const [locationBlocked, setBlocked] = useState(false);
+  const [retry, setRetry] = useState(0);
+  // They may have just allowed location in Settings: try again when they come back.
+  useEffect(() => {
+    if (!locationBlocked) return;
+    const s = AppState.addEventListener("change", (st) => {
+      if (st === "active") setRetry((n) => n + 1);
+    });
+    return () => s.remove();
+  }, [locationBlocked]);
+  const { t } = useT();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [jobsVersion, setJobsVersion] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -68,44 +81,61 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     [api],
   );
 
-  // ── Location: foreground watch, sent through the socket (REST if the socket is down) ──
+  // ── Location: shared while online or on a job, sent through the socket (REST if the socket is down) ──
   const rtRef = useRef(rt);
   rtRef.current = rt;
-  const tracking = approved && (online || !!tripBooking);
+  const tRef = useRef(t);
+  tRef.current = t;
+  // The server knows about jobs in progress even after the app restarts or the cleaner goes offline.
+  const [serverOnJob, setServerOnJob] = useState(false);
+  useEffect(() => setServerOnJob(!!me?.onJob), [me]);
+  useEffect(() => {
+    if (!approved) return;
+    const check = () => void api.get<{ onJob: boolean }>("/v1/partner/me").then((m) => setServerOnJob(m.onJob), () => {});
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => clearInterval(timer);
+  }, [approved, api, jobsVersion, tripBooking]);
+
+  const tracking = approved && (online || !!tripBooking || serverOnJob);
+  const offDuty = status === "signedOut" || (!!me && !tracking);
+  useEffect(() => {
+    // Also ends background updates left running by an earlier launch.
+    if (offDuty) void stopTracking();
+  }, [offDuty]);
   useEffect(() => {
     if (!tracking) return;
-    let sub: Location.LocationSubscription | null = null;
+    let current: Tracking | null = null;
     let cancelled = false;
     let lastSent = 0;
-    void (async () => {
-      if (!(await ensureLocationPermission()) || cancelled) return;
-      sub = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, timeInterval: SEND_EVERY_MS, distanceInterval: 0 },
-        (pos) => {
-          const now = Date.now();
-          if (now - lastSent < SEND_EVERY_MS - 500) return;
-          lastSent = now;
-          const p = {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            accuracyM: pos.coords.accuracy ?? undefined,
-            speed: pos.coords.speed != null && pos.coords.speed >= 0 ? pos.coords.speed : undefined,
-            heading: pos.coords.heading != null && pos.coords.heading >= 0 ? pos.coords.heading : undefined,
-          };
-          const socket = rtRef.current;
-          if (socket?.socket.connected) socket.sendLocation(p);
-          else void api.post("/v1/partner/location", p).catch(() => {});
-        },
-      );
-      if (cancelled) sub.remove();
-      else setSharing(true);
-    })();
+    const send = (p: Position) => {
+      const now = Date.now();
+      if (now - lastSent < SEND_EVERY_MS - 500) return;
+      lastSent = now;
+      const socket = rtRef.current;
+      if (socket?.socket.connected) socket.sendLocation(p);
+      else void api.post("/v1/partner/location", p).catch(() => {});
+    };
+    const say = tRef.current;
+    const texts = { askTitle: say("loc.askTitle"), askBody: say("loc.askBody"), allow: say("loc.allow"), later: say("loc.later"), noticeTitle: say("loc.noticeTitle"), noticeBody: say("loc.noticeBody") };
+    const starting = startTracking(send, texts).then(
+      (started) => {
+        current = started;
+        if (cancelled) return;
+        setLocationMode(started.mode);
+        setBlocked(started.mode === "off");
+      },
+      () => {
+        if (!cancelled) setBlocked(true);
+      },
+    );
     return () => {
       cancelled = true;
-      sub?.remove();
-      setSharing(false);
+      void starting.then(() => current?.stop());
+      setLocationMode("off");
+      setBlocked(false);
     };
-  }, [tracking, api]);
+  }, [tracking, api, retry]);
 
   // ── Offers ──
   const refreshOffers = useCallback(async () => {
@@ -149,6 +179,8 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       online,
       setOnline,
       sharingLocation,
+      locationMode,
+      locationBlocked,
       setTripBooking,
       offers,
       refreshOffers,
@@ -158,7 +190,7 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       unreadNotifications: unread,
       clearUnread: () => setUnread(0),
     }),
-    [online, setOnline, sharingLocation, offers, refreshOffers, removeOffer, jobsVersion, unread],
+    [online, setOnline, sharingLocation, locationMode, locationBlocked, offers, refreshOffers, removeOffer, jobsVersion, unread],
   );
   return <WorkContext.Provider value={value}>{children}</WorkContext.Provider>;
 }

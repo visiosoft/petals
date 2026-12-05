@@ -27,7 +27,7 @@ export default function TabsLayout() {
   }
   if (!me || me.applicationStatus !== "approved") return <Redirect href="/" />;
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: theme.bg } }} tabBar={(props) => <FloatingTabBar {...props} icons={ICONS} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: theme.bg } }} tabBar={(props) => <FloatingTabBar {...props} icons={ICONS} docked />}>
       <Tabs.Screen name="home" options={{ title: t("tabs.home") }} />
       <Tabs.Screen name="schedule" options={{ title: t("tabs.schedule") }} />
       <Tabs.Screen name="earnings" options={{ title: t("tabs.earnings") }} />

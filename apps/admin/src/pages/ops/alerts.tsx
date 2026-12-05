@@ -4,9 +4,9 @@ import type { Alert } from "../../api/types";
 import { useT, type StringKey } from "../../strings";
 import { Icon, type IconName } from "../../components/Icon";
 
-const ALERT_ICON: Record<string, IconName> = { sos: "alert-triangle", unassigned: "user", late: "clock", over_time: "clock", approval: "shield" };
+const ALERT_ICON: Record<string, IconName> = { sos: "alert-triangle", unassigned: "user", late: "clock", over_time: "clock", approval: "shield", away_from_site: "alert-triangle", no_signal: "info" };
 
-const TYPES = ["sos", "unassigned", "late", "over_time", "approval"];
+const TYPES = ["sos", "unassigned", "late", "over_time", "approval", "away_from_site", "no_signal"];
 
 /** Translated label for an alert type ("Late 18m" for late alerts). */
 export function useAlertLabel() {

@@ -11,6 +11,7 @@ import { bookingDetail, cancelBooking, createBooking, findOrCreateCustomer, resc
 import { getBooking, logEvent, transition } from "../modules/bookings/booking.state";
 import { quote, quoteToJson } from "../modules/catalog/catalog.service";
 import { adminCatalog, deleteTimeRule, inviteStaff, listAudit, listPromotions, listStaff, saveAddon, savePromotion, saveService, saveTimeRule, saveZone, updateStaff } from "../modules/catalog/catalog.admin";
+import { affiliateDetail, listAffiliates, recordAffiliatePayout, saveAffiliate } from "../modules/affiliates/affiliate.service";
 import { assignPartner, broadcastOffer, rankCandidates, unassignPartner } from "../modules/dispatch/dispatch.service";
 import { markPaid, refundBooking } from "../modules/money/payment.service";
 import { financeSummary, listPayouts, listTransactions, partnerBalances, recordPayout, toCsv } from "../modules/money/finance.service";
@@ -27,7 +28,7 @@ import {
 } from "../modules/partners/partner.service";
 import { addStaffNote, adminCustomerDetail, adminCustomerList, adminWalletCredit, listAddresses, saveAddress } from "../modules/customers/customer.service";
 import { escalateIssue, getIssue, issueDetail, listIssues, offerResolutions, postIssueMessage, resolveIssue, supportCounts } from "../modules/support/issue.service";
-import { adminBookingList, audienceUsers, liveAlerts, liveBoard, listBroadcasts, overview, reports, scheduleBroadcast } from "../modules/reports/reports.service";
+import { adminBookingList, audienceUsers, liveAlerts, liveBoard, partnerTrail, listBroadcasts, overview, reports, scheduleBroadcast } from "../modules/reports/reports.service";
 import { getAllSettings, setSetting, settingsSchemas, type SettingsKey } from "../modules/settings/settings.service";
 import {
   addSite,
@@ -57,6 +58,7 @@ export function adminRoutes(ctx: AppContext): Router {
   // ── Dashboards ──
   r.get("/v1/admin/overview", async (req, res) => res.json({ ...(await overview(ctx, req.query.zoneId as string | undefined)), support: await supportCounts(ctx) }));
   r.get("/v1/admin/live", async (req, res) => res.json(await liveBoard(ctx, req.query.zoneId as string | undefined)));
+  r.get("/v1/admin/partners/:id/trail", async (req, res) => res.json(await partnerTrail(ctx, z.string().uuid().parse(req.params.id))));
   r.get("/v1/admin/alerts", async (_req, res) => res.json(await liveAlerts(ctx)));
   r.get("/v1/admin/reports", async (req, res) => {
     const q = z.object({ months: z.coerce.number().int().min(2).max(24).default(6), zoneId: z.string().uuid().optional() }).parse(req.query);
@@ -368,6 +370,32 @@ export function adminRoutes(ctx: AppContext): Router {
   });
   r.post("/v1/admin/promotions", pricing, async (req, res) => res.status(201).json(await savePromotion(ctx, admin(req), promoSchema.parse(req.body))));
   r.put("/v1/admin/promotions/:id", pricing, async (req, res) => res.json(await savePromotion(ctx, admin(req), promoSchema.parse(req.body), req.params.id)));
+  // ── Affiliates ──
+  r.get("/v1/admin/affiliates", async (_req, res) => res.json(await listAffiliates(ctx)));
+  r.get("/v1/admin/affiliates/:id", async (req, res) => res.json(await affiliateDetail(ctx, req.params.id)));
+  const affiliateSchema = z.object({
+    name: z.string().trim().min(1).max(80),
+    phone: z.string().max(30).nullable().optional(),
+    email: z.union([z.literal(""), z.string().trim().email()]).nullable().optional(),
+    notes: z.string().max(1000).nullable().optional(),
+    code: z.string().trim().min(3).max(30),
+    discountType: z.enum(["percent", "fixed"]),
+    discountBps: z.number().int().nullable().optional(),
+    discountFils: z.number().int().nullable().optional(),
+    newCustomersOnly: z.boolean(),
+    commissionType: z.enum(["percent", "fixed"]),
+    commissionBps: z.number().int().nullable().optional(),
+    commissionFils: z.number().int().nullable().optional(),
+    everyBooking: z.boolean(),
+    active: z.boolean(),
+  });
+  r.post("/v1/admin/affiliates", pricing, async (req, res) => res.status(201).json(await saveAffiliate(ctx, admin(req), affiliateSchema.parse(req.body))));
+  r.put("/v1/admin/affiliates/:id", pricing, async (req, res) => res.json(await saveAffiliate(ctx, admin(req), affiliateSchema.parse(req.body), req.params.id)));
+  const affiliatePayoutSchema = z.object({ amountFils: z.number().int().min(1), method: z.enum(["zelle", "bank_transfer", "cash", "other"]), reference: z.string().max(100).nullable().optional() });
+  r.post("/v1/admin/affiliates/:id/payouts", requirePermission("payouts.record"), async (req, res) =>
+    res.status(201).json(await recordAffiliatePayout(ctx, admin(req), String(req.params.id), affiliatePayoutSchema.parse(req.body))),
+  );
+
   const audienceSchema = z.object({ role: z.enum(["customer", "partner"]), zoneIds: z.array(z.string().uuid()).optional(), inactiveDays: z.number().int().min(1).max(365).optional() });
   r.post("/v1/admin/broadcasts/audience", async (req, res) => res.json({ count: (await audienceUsers(ctx, audienceSchema.parse(req.body))).length }));
   r.get("/v1/admin/broadcasts", async (_req, res) => res.json(await listBroadcasts(ctx)));

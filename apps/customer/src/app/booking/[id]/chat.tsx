@@ -72,7 +72,7 @@ export default function BookingChat() {
               return (
                 <View style={[styles.bubble, mine ? { alignSelf: "flex-end", backgroundColor: theme.primary } : { alignSelf: "flex-start", backgroundColor: theme.surface }]}>
                   <T style={{ color: mine ? theme.onPrimary : theme.text }}>{item.body}</T>
-                  <T variant="caption" style={{ color: mine ? "#E6E2FF" : theme.textMuted, alignSelf: "flex-end" }}>{tr.time(item.createdAt)}</T>
+                  <T variant="caption" style={{ color: mine ? theme.onPrimaryMuted : theme.textMuted, alignSelf: "flex-end" }}>{tr.time(item.createdAt)}</T>
                 </View>
               );
             }}

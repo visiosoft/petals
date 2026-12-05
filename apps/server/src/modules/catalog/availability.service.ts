@@ -77,7 +77,7 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
   const rules = await ctx.db.select().from(timeRules).where(eq(timeRules.active, true));
   const earliest = addMinutes(ctx.now(), bookingCfg.minLeadHours * 60);
 
-  const result: { time: string; startAt: string; free: number; available: boolean; hint: string | null }[] = [];
+  const result: { time: string; startAt: string; free: number; available: boolean; tooSoon: boolean; hint: string | null }[] = [];
   for (let m = timeToMinutes(slotCfg.firstStart); m <= timeToMinutes(slotCfg.lastStart); m += slotCfg.stepMinutes) {
     const time = minutesToTime(m);
     const start = fromLocal(input.date, time);
@@ -100,10 +100,21 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
       startAt: start.toISOString(),
       free,
       available: start >= earliest && (noPartnersYet || free >= input.cleaners),
+      /** Already past, or inside the minimum notice: not the same as fully booked. */
+      tooSoon: start < earliest,
       hint: rule ? `${rule.pctBps > 0 ? "+" : "−"}${Math.abs(rule.pctBps) / 100}%` : null,
     });
   }
   return { date: input.date, slots: result };
+}
+
+/** The first of `days` that still has a start time far enough ahead. */
+export async function firstBookableDay(ctx: AppContext, days: string[]) {
+  const [slots, booking] = await Promise.all([getSetting(ctx, "slots"), getSetting(ctx, "booking")]);
+  const first = timeToMinutes(slots.firstStart);
+  const last = first + Math.floor((timeToMinutes(slots.lastStart) - first) / slots.stepMinutes) * slots.stepMinutes;
+  const earliest = addMinutes(ctx.now(), booking.minLeadHours * 60);
+  return days.find((d) => fromLocal(d, minutesToTime(last)) >= earliest) ?? days[0]!;
 }
 
 /** The next `days` days, for the date strip. */

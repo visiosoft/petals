@@ -8,7 +8,7 @@ import { useT } from "../lib/i18n";
 import { offerScreen, useWork } from "../lib/work";
 import { SosButton, useCountdown } from "../components/common";
 
-const DARK = { bg: "#0E0D1C", cell: "#211F3A", text: "#F4F3FF", muted: "#A9A6C8", accent: "#B3A8FF", line: "#3A3760" };
+const DARK = { bg: "#0B1413", cell: "#1E2B29", text: "#F4F6F5", muted: "#A3B1AE", accent: "#5EEAD4", line: "#33504A" };
 const OFFER_SECONDS = 30;
 
 function Cell({ icon, label, value }: { icon: IconName; label: string; value: string }) {
@@ -128,7 +128,7 @@ export default function OfferScreen() {
               <T variant="display" style={{ color: DARK.text }}>{`0:${String(left).padStart(2, "0")}`}</T>
               <T variant="caption" style={{ color: DARK.muted }}>{t("offer.toRespond")}</T>
             </View>
-            <View style={{ height: 8, width: "70%", borderRadius: 4, backgroundColor: "#2E2B52" }}>
+            <View style={{ height: 8, width: "70%", borderRadius: 4, backgroundColor: "#1E3B36" }}>
               <View style={{ height: 8, width: `${pct * 100}%`, borderRadius: 4, backgroundColor: urgent ? "#F87171" : DARK.accent }} />
             </View>
           </View>
@@ -157,7 +157,7 @@ export default function OfferScreen() {
         ) : null}
         {offer.notes ? (
           <View style={styles.cell}>
-            <T variant="bodyM" style={{ color: "#D9D6F5" }}>{offer.notes}</T>
+            <T variant="bodyM" style={{ color: "#D5E8E3" }}>{offer.notes}</T>
           </View>
         ) : null}
         {work.offers.length > 1 ? <T variant="bodyS" style={{ color: DARK.muted, textAlign: "center" }}>{t("offer.more", { n: work.offers.length - 1 })}</T> : null}
@@ -180,13 +180,13 @@ export default function OfferScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: DARK.bg },
-  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#26234A" },
-  hero: { alignItems: "center", gap: 4, backgroundColor: "#17162A", borderRadius: 28, padding: 20 },
+  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#173530" },
+  hero: { alignItems: "center", gap: 4, backgroundColor: "#16211F", borderRadius: 28, padding: 20 },
   ring: { width: 120, height: 120, borderRadius: 60, borderWidth: 8, alignItems: "center", justifyContent: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   cell: { backgroundColor: DARK.cell, borderRadius: 20, padding: 14, gap: 4, flexGrow: 1, flexBasis: "45%" },
-  cellIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: "#26234A", alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#26234A", alignItems: "center", justifyContent: "center" },
+  cellIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: "#173530", alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#173530", alignItems: "center", justifyContent: "center" },
   btn: { minHeight: 58, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   decline: { borderWidth: 1.5, borderColor: DARK.line },
 });

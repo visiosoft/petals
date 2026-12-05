@@ -20,6 +20,7 @@ import { CustomersPage } from "./pages/customers/Customers";
 import { BusinessDetailPage } from "./pages/customers/BusinessDetail";
 import { PricingPage } from "./pages/Pricing";
 import { PromotionsPage } from "./pages/Promotions";
+import { AffiliatesPage } from "./pages/Affiliates";
 import { SettingsPage } from "./pages/Settings";
 import { FinancePage } from "./pages/Finance";
 import { SupportPage } from "./pages/Support";
@@ -68,6 +69,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="customers/business/:id" element={<BusinessDetailPage />} />
               <Route path="pricing" element={<PricingPage />} />
               <Route path="promotions" element={<PromotionsPage />} />
+              <Route path="affiliates" element={<AffiliatesPage />} />
               <Route path="finance" element={<FinancePage />} />
               <Route path="support" element={<SupportPage />} />
               <Route path="support/:id" element={<SupportPage />} />

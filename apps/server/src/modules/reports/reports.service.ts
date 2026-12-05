@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import {
   bookings,
@@ -6,6 +6,7 @@ import {
   extraCharges,
   issues,
   jobAssignments,
+  locationPings,
   partnerProfiles,
   services,
   sosEvents,
@@ -17,6 +18,8 @@ import { enqueue } from "../../lib/queue";
 import { TIME_ZONE, addMinutes, localDayOffset, localDayStart, localParts, fromLocal } from "../../lib/time";
 import { notify } from "../notifications/notify";
 import { shortName } from "../bookings/booking.state";
+import { NO_SIGNAL_MS, activeJobs, presenceOf } from "../jobs/presence";
+import { getSetting } from "../settings/settings.service";
 
 const LIVE: ("partner_assigned" | "on_the_way" | "arrived" | "in_progress")[] = ["partner_assigned", "on_the_way", "arrived", "in_progress"];
 
@@ -136,20 +139,47 @@ export async function liveBoard(ctx: AppContext, zoneId?: string) {
     in_progress: rows.filter((r) => r.status === "in_progress"),
     completed: rows.filter((r) => ["completed", "closed", "disputed"].includes(r.status)),
   };
-  const online = await ctx.db
-    .select({ id: users.id, name: users.name, lat: partnerProfiles.lastLat, lng: partnerProfiles.lastLng, lastSeenAt: partnerProfiles.lastSeenAt, zoneIds: partnerProfiles.zoneIds, skills: partnerProfiles.skills })
-    .from(partnerProfiles)
-    .innerJoin(users, eq(users.id, partnerProfiles.userId))
-    .where(eq(partnerProfiles.online, true));
+  const duty = await cleanersOnDuty(ctx);
+  const online = duty.filter((p) => p.online);
   const busy = new Set(rows.filter((r) => LIVE.includes(r.status as (typeof LIVE)[number])).flatMap((r) => r.partners.map((p) => p.id)));
   const zoneList = await ctx.db.select().from(zones).where(eq(zones.active, true));
   return {
     at: ctx.now(),
     columns,
-    partners: online.map((p) => ({ ...p, name: shortName(p.name), busy: busy.has(p.id) })),
+    partners: duty.map((p) => ({ ...p, name: shortName(p.name), busy: busy.has(p.id) || !!p.job })),
     zones: zoneList.map((z) => ({ id: z.id, nameEn: z.nameEn, lat: z.lat, lng: z.lng, online: online.filter((p) => p.zoneIds.includes(z.id)).length })),
     alerts: await liveAlerts(ctx),
   };
+}
+
+/** Every cleaner who is online or on a job, with where they are relative to that job. */
+export async function cleanersOnDuty(ctx: AppContext) {
+  const jobs = await activeJobs(ctx);
+  const onJob = [...new Set(jobs.map((j) => j.a.partnerId))];
+  const rows = await ctx.db
+    .select({ id: users.id, name: users.name, phone: users.phone, online: partnerProfiles.online, lat: partnerProfiles.lastLat, lng: partnerProfiles.lastLng, lastSeenAt: partnerProfiles.lastSeenAt, zoneIds: partnerProfiles.zoneIds, skills: partnerProfiles.skills })
+    .from(partnerProfiles)
+    .innerJoin(users, eq(users.id, partnerProfiles.userId))
+    .where(onJob.length ? or(eq(partnerProfiles.online, true), inArray(partnerProfiles.userId, onJob)) : eq(partnerProfiles.online, true));
+  const { checkInRadiusM } = await getSetting(ctx, "booking");
+  const now = ctx.now();
+  return rows.map((p) => {
+    const mine = jobs.filter((j) => j.a.partnerId === p.id);
+    const j = mine.find((x) => !x.a.checkedInAt) ?? mine[0];
+    const position = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null;
+    const where = presenceOf({ job: j ? { checkedIn: !!j.a.checkedInAt, lat: j.b.lat, lng: j.b.lng } : null, position, lastSeenAt: p.lastSeenAt, now, siteRadiusM: checkInRadiusM });
+    return { ...p, ...where, job: j ? { id: j.b.id, ref: j.b.ref, status: j.b.status, checkedIn: !!j.a.checkedInAt, lat: j.b.lat, lng: j.b.lng } : null };
+  });
+}
+
+/** Where a cleaner has been since midnight California time (admin route history). */
+export async function partnerTrail(ctx: AppContext, partnerId: string) {
+  return ctx.db
+    .select({ lat: locationPings.lat, lng: locationPings.lng, at: locationPings.recordedAt, bookingId: locationPings.bookingId })
+    .from(locationPings)
+    .where(and(eq(locationPings.partnerId, partnerId), gte(locationPings.recordedAt, localDayStart(ctx.now()))))
+    .orderBy(asc(locationPings.recordedAt))
+    .limit(3000);
 }
 
 const clockTime = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(d);
@@ -183,6 +213,13 @@ export async function liveAlerts(ctx: AppContext) {
 
   const approvals = await ctx.db.select({ e: extraCharges, ref: bookings.ref }).from(extraCharges).innerJoin(bookings, eq(bookings.id, extraCharges.bookingId)).where(eq(extraCharges.status, "pending"));
   for (const { e, ref } of approvals) alerts.push({ type: "approval", bookingId: e.bookingId, ref, message: `${ref} · ${e.description} waiting on customer`, at: e.createdAt, severity: "low" });
+
+  for (const p of await cleanersOnDuty(ctx)) {
+    if (!p.job?.checkedIn) continue;
+    const who = `${p.job.ref} · ${shortName(p.name)}`;
+    if (p.state === "away") alerts.push({ type: "away_from_site", bookingId: p.job.id, ref: p.job.ref, message: `${who} is ${(p.distanceM! / 1609.344).toFixed(1)} mi from the job`, at: p.lastSeenAt!, severity: "medium" });
+    else if (p.state === "no_signal") alerts.push({ type: "no_signal", bookingId: p.job.id, ref: p.job.ref, message: `${who} · no location for over ${NO_SIGNAL_MS / 60_000} min`, severity: "low" });
+  }
 
   const order = { high: 0, medium: 1, low: 2 };
   return alerts.sort((a, b) => order[a.severity] - order[b.severity]);

@@ -9,8 +9,9 @@ import { AppError } from "../lib/errors";
 import { requireAuth } from "../modules/auth/middleware";
 import { verifyAccessToken } from "../modules/auth/session.service";
 import { referralDiscountFor } from "../modules/bookings/booking.service";
+import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
-import { nextDays, slotsForDay } from "../modules/catalog/availability.service";
+import { firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
 
@@ -57,14 +58,14 @@ export function publicRoutes(ctx: AppContext): Router {
 
   // Signed-in customers get their own price (friend-referral discount, promo limits).
   r.post("/v1/quote", async (req, res) => {
-    const input = quoteSchema.parse(req.body);
+    const input = quoteSchema.partial({ startAt: true }).parse(req.body);
     let customerId: string | undefined;
     const header = req.headers.authorization;
     if (header?.startsWith("Bearer ")) {
       const claims = await verifyAccessToken(ctx, header.slice(7)).catch(() => null);
       if (claims?.role === "customer") customerId = claims.sub;
     }
-    const referral = customerId && !input.promoCode ? await referralDiscountFor(ctx, customerId) : 0;
+    const referral = customerId ? await referralDiscountFor(ctx, customerId, input.promoCode) : 0;
     const q = await quote(ctx, { ...input, customerId, manualDiscountFils: referral });
     const json = quoteToJson(q);
     if (referral) json.lines = json.lines.map((l) => (l.label === "Promo" ? { ...l, label: "Friend referral" } : l));
@@ -82,7 +83,7 @@ export function publicRoutes(ctx: AppContext): Router {
       })
       .parse(req.query);
     const days = nextDays(ctx, 14);
-    res.json({ days, ...(await slotsForDay(ctx, { ...q, date: q.date ?? days[0]!, zoneId: q.zoneId ?? null })) });
+    res.json({ days, ...(await slotsForDay(ctx, { ...q, date: q.date ?? (await firstBookableDay(ctx, days)), zoneId: q.zoneId ?? null })) });
   });
 
   // ── Files ──
@@ -106,6 +107,13 @@ export function publicRoutes(ctx: AppContext): Router {
     res.setHeader("Cache-Control", "private, max-age=3600");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.send(file.buffer);
+  });
+
+  // ── Affiliate invite link ──
+  r.get("/r/:code", async (req, res) => {
+    const es = req.acceptsLanguages("en", "es") === "es";
+    const promo = await visitInvite(ctx, req.params.code);
+    res.status(promo ? 200 : 404).type("html").send(invitePage(ctx.config.customerWebUrl, promo, es));
   });
 
   // ── After paying on the hosted page ──
@@ -158,11 +166,33 @@ export function publicRoutes(ctx: AppContext): Router {
   return r;
 }
 
-function page(title: string, body: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
+/** What someone sees after following an affiliate's link: their code, and ways into the app. */
+function invitePage(webUrl: string | undefined, promo: { code: string; type: string; percentBps: number | null; amountFils: number | null; firstBookingOnly: boolean } | null, es: boolean) {
+  const lang = es ? "es" : "en";
+  if (!promo) {
+    return page(es ? "Este enlace ya no está activo" : "This link is no longer active", es ? "Aún puedes reservar tu limpieza en la app Petals." : "You can still book your cleaning in the Petals app.", lang);
+  }
+  // The code has passed AFFILIATE_CODE (letters, numbers, - and _), so it is safe to put in the page.
+  const code = promo.code;
+  const value = promo.type === "percent" ? `${(promo.percentBps ?? 0) / 100}%` : formatUsd(promo.amountFils ?? 0, lang);
+  const hasDiscount = (promo.percentBps ?? 0) > 0 || (promo.amountFils ?? 0) > 0;
+  const offer = !hasDiscount
+    ? es ? "Usa este código al reservar:" : "Use this code when you book:"
+    : es
+      ? `Obtén ${value} de descuento${promo.firstBookingOnly ? " en tu primera reserva" : ""} con el código:`
+      : `Get ${value} off${promo.firstBookingOnly ? " your first booking" : ""} with code:`;
+  const web = webUrl ? `<a class="btn pay" href="${webUrl}/?invite=${code}">${es ? "Reservar en la web" : "Book on the web"}</a>` : "";
+  const app = `<a class="btn ${webUrl ? "alt" : "pay"}" href="petals://?invite=${code}">${es ? "Abrir en la app Petals" : "Open in the Petals app"}</a>`;
+  return page(es ? "Te invitaron a Petals" : "You're invited to Petals", `${offer}<strong class="code">${code}</strong>${web}${app}`, lang);
+}
+
+function page(title: string, body: string, lang = "en") {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
 <style>body{font-family:system-ui,sans-serif;background:#FAFAF7;color:#14201F;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}
 main{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(20,32,31,.08);padding:32px;max-width:420px;width:100%}
 h1{font-size:22px;margin:0 0 12px}p{color:#4B5856;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:12px;cursor:pointer}
+.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:12px}.alt{background:#E6F2EF;color:#115E59}
+.code{display:block;margin:12px 0;padding:14px;border:2px dashed #0F766E;border-radius:12px;text-align:center;font-size:26px;letter-spacing:2px;color:#115E59}
 .pay{background:#0F766E;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
 <body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
 }

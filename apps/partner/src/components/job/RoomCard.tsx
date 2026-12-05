@@ -21,7 +21,7 @@ function PhotoSlot({ label, url, busy, onPress, disabled }: { label: string; url
       style={{ flex: 1, height: 132, borderRadius: 20, overflow: "hidden", backgroundColor: theme.primarySoft, borderWidth: url ? 0 : 1.5, borderStyle: "dashed", borderColor: theme.primary, opacity: disabled ? 0.45 : 1 }}
     >
       {url ? <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors /> : null}
-      <View style={{ position: "absolute", left: 10, top: 10, backgroundColor: url ? "rgba(14,13,28,0.7)" : theme.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+      <View style={{ position: "absolute", left: 10, top: 10, backgroundColor: url ? "rgba(11,20,19,0.7)" : theme.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
         <T variant="caption" style={{ color: url ? "#FFFFFF" : theme.primary, fontWeight: "800" }}>{label}</T>
       </View>
       {!url ? (

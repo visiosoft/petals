@@ -1,6 +1,7 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import type { AppContext } from "../../context";
 import { bookings, extraCharges, jobAssignments, ledgerEntries, partnerProfiles, referrals, users } from "../../db/schema";
+import { recordCommission } from "../affiliates/affiliate.service";
 import { notify } from "../notifications/notify";
 import { getSetting } from "../settings/settings.service";
 import { creditWallet, post } from "./ledger.service";
@@ -40,6 +41,7 @@ export async function settleBooking(ctx: AppContext, bookingId: string) {
   }
 
   await rewardReferral(ctx, b.customerId);
+  await recordCommission(ctx, bookingId);
 }
 
 /**
