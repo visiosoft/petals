@@ -44,6 +44,8 @@ const envSchema = z.object({
   ADMIN_WEB_URL: z.string().url().default("http://localhost:5173"),
   /** Customer web app address, used on affiliate invite pages. Without it they only offer the phone app. */
   CUSTOMER_WEB_URL: z.string().url().optional(),
+  /** Built admin website to serve from this address (the deployment puts it here). */
+  ADMIN_DIST_DIR: z.string().default("admin-web"),
   UPLOADS_DIR: z.string().default(".data/uploads"),
 
   /** Stripe. Without a secret key, a local test payment page is used instead. */
@@ -86,6 +88,7 @@ export interface Config {
   publicUrl: string;
   adminWebUrl: string;
   customerWebUrl?: string;
+  adminDistDir: string;
   uploadsDir: string;
   stripe: { secretKey?: string; webhookSecret?: string };
   push: { provider: "console" | "expo"; expoAccessToken?: string };
@@ -153,6 +156,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: (e.PUBLIC_URL ?? (e.NODE_ENV === "development" && lanAddress() ? `http://${lanAddress()}:${e.PORT}` : `http://localhost:${e.PORT}`)).replace(/\/$/, ""),
     adminWebUrl: e.ADMIN_WEB_URL.replace(/\/$/, ""),
     customerWebUrl: e.CUSTOMER_WEB_URL?.replace(/\/$/, ""),
+    adminDistDir: e.ADMIN_DIST_DIR,
     uploadsDir: e.UPLOADS_DIR,
     stripe: { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET },
     push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN },

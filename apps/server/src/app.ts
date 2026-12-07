@@ -12,6 +12,7 @@ import { publicRoutes, webhookRoutes } from "./routes/public.routes";
 import { customerRoutes, notificationRoutes } from "./routes/customer.routes";
 import { partnerRoutes } from "./routes/partner.routes";
 import { adminRoutes } from "./routes/admin.routes";
+import { adminWeb } from "./lib/adminWeb";
 
 export function createApp(ctx: AppContext) {
   const app = express();
@@ -58,6 +59,7 @@ export function createApp(ctx: AppContext) {
   app.use(notificationRoutes(ctx));
   app.use(partnerRoutes(ctx));
   app.use(adminRoutes(ctx));
+  app.use(adminWeb(ctx.config.adminDistDir));
 
   app.use(notFound);
   app.use(errorHandler(ctx.logger));

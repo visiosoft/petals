@@ -30,12 +30,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @petals/admin build
 
-      # Only the API and what it needs. Dev dependencies stay in because it runs through tsx.
+      # The API, what it needs, and the admin website it serves. Dev dependencies stay in because it runs through tsx.
       - name: Package the API
         run: |
           pnpm --filter @petals/server deploy "$RUNNER_TEMP/api"
           cp startup.sh "$RUNNER_TEMP/api/"
+          cp -r apps/admin/dist "$RUNNER_TEMP/api/admin-web"
           rm -rf "$RUNNER_TEMP/api/test" "$RUNNER_TEMP/api/.turbo"
           cd "$RUNNER_TEMP/api" && zip -qr "$GITHUB_WORKSPACE/api.zip" .
 
