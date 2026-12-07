@@ -18,22 +18,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node.js version
-        uses: actions/setup-node@v3
-        with:
-          node-version: '22.x'
+      - uses: pnpm/action-setup@v4 # version comes from package.json
 
-      - name: npm install, build, and test
+      - name: Set up Node.js version
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x' # match the web app's Node runtime
+          cache: pnpm
+
+      # npm can't install this pnpm workspace ("workspace:" dependencies).
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      # Only the API and what it needs. Dev dependencies stay in because it runs through tsx.
+      - name: Package the API
         run: |
-          npm install
-          npm run build --if-present
-          npm run test --if-present
+          pnpm --filter @petals/server deploy "$RUNNER_TEMP/api"
+          cp startup.sh "$RUNNER_TEMP/api/"
+          rm -rf "$RUNNER_TEMP/api/test" "$RUNNER_TEMP/api/.turbo"
+          cd "$RUNNER_TEMP/api" && zip -qr "$GITHUB_WORKSPACE/api.zip" .
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: api.zip
 
   deploy:
     runs-on: ubuntu-latest
@@ -51,5 +61,5 @@ jobs:
         with:
           app-name: 'aiirs'
           slot-name: 'Production'
-          package: .
+          package: api.zip
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_0BB58685E4C444DFA3B19F3C25710244 }}
