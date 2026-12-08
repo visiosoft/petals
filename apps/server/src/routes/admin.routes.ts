@@ -25,6 +25,9 @@ import {
   closeSos,
   revealBankAccount,
   addPartner,
+  DOCUMENT_TYPES,
+  officeAddDocument,
+  officeUpdatePartner,
   reviewApplication,
   setSuspended,
 } from "../modules/partners/partner.service";
@@ -289,9 +292,17 @@ export function adminRoutes(ctx: AppContext): Router {
     const input = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), locale: z.enum(["en", "es"]).default("en") }).parse(req.body);
     res.status(201).json(await addPartner(ctx, admin(req), input));
   });
-  r.post("/v1/admin/partners", requirePermission("partners.approve"), async (req, res) => {
-    const input = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), locale: z.enum(["en", "es"]).default("en") }).parse(req.body);
-    res.status(201).json(await addPartner(ctx, admin(req), input));
+  // Office sign-up: details and documents for a cleaner who brings their paperwork in.
+  r.put("/v1/admin/partners/:id/profile", requirePermission("partners.approve"), async (req, res) => {
+    const input = z
+      .object({ fullName: z.string().trim().min(1).max(120), dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), homeArea: z.string().trim().max(120), skills: z.array(z.string().max(60)).max(50), zoneIds: z.array(z.string().uuid()).max(100) })
+      .partial()
+      .parse(req.body);
+    res.json(await officeUpdatePartner(ctx, admin(req), z.string().uuid().parse(req.params.id), input));
+  });
+  r.post("/v1/admin/partners/:id/documents", requirePermission("partners.approve"), async (req, res) => {
+    const input = z.object({ type: z.enum(DOCUMENT_TYPES), fileKey: z.string().max(300), expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }).parse(req.body);
+    res.status(201).json(await officeAddDocument(ctx, admin(req), z.string().uuid().parse(req.params.id), input));
   });
   r.get("/v1/admin/partners/:id", async (req, res) => res.json(await adminPartnerDetail(ctx, req.params.id)));
   r.post("/v1/admin/partners/:id/review", requirePermission("partners.approve"), async (req, res) => {

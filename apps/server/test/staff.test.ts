@@ -80,3 +80,24 @@ describe("adding a partner", () => {
     await t.handle.close();
   });
 });
+
+describe("office sign-up", () => {
+  it("takes details and documents from the office, then the partner can be approved", async () => {
+    const t = await setup();
+    const owner = await adminSession(t);
+    const { id } = (await request(t.app).post("/v1/admin/partners").set(owner.auth).send({ name: "Ana", phone: "(310) 555-0144" }).expect(201)).body;
+    const base = `/v1/admin/partners/${id}`;
+    const zone = (await t.ctx.db.query.zones.findFirst())!;
+    await request(t.app).put(`${base}/profile`).set(owner.auth).send({ fullName: "Ana Ruiz", skills: ["home-cleaning"], zoneIds: [zone.id] }).expect(200);
+
+    const upload = async () => (await request(t.app).post("/v1/uploads").set(owner.auth).field("purpose", "document").attach("file", Buffer.from("x"), { filename: "a.jpg", contentType: "image/jpeg" }).expect(201)).body.key as string;
+    for (const type of ["id_front", "id_back", "work_authorization"]) {
+      await request(t.app).post(`${base}/documents`).set(owner.auth).send({ type, fileKey: await upload(), expiresOn: type === "id_back" ? "2030-01-01" : null }).expect(201);
+    }
+    await request(t.app).post(`${base}/review`).set(owner.auth).send({ decision: "approve" }).expect(200);
+    const detail = (await request(t.app).get(base).set(owner.auth).expect(200)).body;
+    expect(detail).toMatchObject({ applicationStatus: "approved", status: "active", name: "Ana Ruiz" });
+    expect(detail.documents).toHaveLength(3);
+    await t.handle.close();
+  });
+});

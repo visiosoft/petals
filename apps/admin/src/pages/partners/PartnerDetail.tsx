@@ -11,6 +11,7 @@ import { Avatar, Badge, Card, Empty, ErrorText, Kpi, Loading, Money, Notice, Pag
 import { useAction, useApi, usePermission } from "../../hooks";
 import { toFils, useFmt } from "../../format";
 import { useT } from "../../strings";
+import { OfficeSignup } from "./OfficeSignup";
 import { DocBadge } from "./PartnerReview";
 import { PartnerStatusBadge, docLabel, tierLabel } from "./shared";
 import "../../styles/people.css";
@@ -34,7 +35,7 @@ export function PartnerDetailPage() {
   const act = useAction();
   const reveal = useAction();
 
-  if (loading) return <div className="page"><Loading /></div>;
+  if (loading && !p) return <div className="page"><Loading /></div>;
   if (!p) return <div className="page"><ErrorText error={error} onRetry={() => void reload()} /></div>;
 
   const canApprove = can("partners.approve");
@@ -130,6 +131,8 @@ export function PartnerDetailPage() {
         <Kpi label={tr("pt.kpi.strikes")} value={s?.strikes90d ?? 0} tone={(s?.strikes90d ?? 0) > 0 ? "bad" : "muted"} hint={s ? tr("pt.kpi.score", { n: s.score }) : undefined} />
         <Kpi label={tr("pt.kpi.balance")} value={fmt.money(p.balanceFils)} hint={p.cashHeldFils ? tr("pt.kpi.cashHeld", { amount: fmt.money(p.cashHeldFils) }) : undefined} tone={p.cashHeldFils ? "warn" : "muted"} />
       </section>
+
+      {canApprove && p.applicationStatus !== "approved" && <OfficeSignup partner={p} onChange={reload} />}
 
       <div className="split">
         <Card title={tr("pt.recentJobs")} pad={false}>

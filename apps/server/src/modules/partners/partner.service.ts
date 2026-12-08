@@ -81,6 +81,25 @@ export async function addPartner(ctx: AppContext, admin: { id: string; adminRole
   return { id: user.id };
 }
 
+async function requirePartner(ctx: AppContext, partnerId: string) {
+  const p = await ctx.db.query.partnerProfiles.findFirst({ where: eq(partnerProfiles.userId, partnerId) });
+  if (!p) throw new AppError(404, "not_found", "Partner not found");
+}
+
+export async function officeUpdatePartner(ctx: AppContext, admin: { id: string; adminRole: AdminRole }, partnerId: string, input: Parameters<typeof updatePartnerProfile>[2]) {
+  await requirePartner(ctx, partnerId);
+  const me = await updatePartnerProfile(ctx, partnerId, input);
+  await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "partner.office_profile", entity: "partner", entityId: partnerId });
+  return me;
+}
+
+export async function officeAddDocument(ctx: AppContext, admin: { id: string; adminRole: AdminRole }, partnerId: string, input: { type: DocumentType; fileKey: string; expiresOn?: string | null }) {
+  await requirePartner(ctx, partnerId);
+  const me = await addDocument(ctx, partnerId, input, admin.id);
+  await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "partner.office_document", entity: "partner", entityId: partnerId, meta: { type: input.type } });
+  return me;
+}
+
 /** Everything the partner app needs to show sign-up progress or the profile. */
 export async function partnerMe(ctx: AppContext, userId: string) {
   const p = await ensurePartnerProfile(ctx, userId);
@@ -162,9 +181,9 @@ export async function updatePartnerProfile(
   return partnerMe(ctx, userId);
 }
 
-export async function addDocument(ctx: AppContext, userId: string, input: { type: DocumentType; fileKey: string; expiresOn?: string | null }) {
+export async function addDocument(ctx: AppContext, userId: string, input: { type: DocumentType; fileKey: string; expiresOn?: string | null }, uploadedBy = userId) {
   const upload = await ctx.db.query.uploads.findFirst({ where: eq(uploads.key, input.fileKey) });
-  if (!upload || upload.ownerId !== userId) throw new AppError(400, "invalid_upload", "Upload the photo first");
+  if (!upload || upload.ownerId !== uploadedBy) throw new AppError(400, "invalid_upload", "Upload the photo first");
   if (input.type === "id_back" && !input.expiresOn) throw new AppError(400, "expiry_required", "Enter the expiry date");
   const today = localParts(ctx.now()).date;
   if (input.expiresOn && input.expiresOn < today) throw new AppError(400, "document_expired", "This document has expired");
