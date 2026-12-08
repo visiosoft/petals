@@ -1,6 +1,9 @@
 /** Strings for: Partners, Customers, Business accounts. Every key in English and Spanish. */
 const en = {
   // ── Partners list ──
+  "pt.add": "Add partner",
+  "pt.addHelp": "They sign in to the Petals partner app with this phone number, upload their documents and finish sign-up. Then you approve them here.",
+  "pt.addLanguage": "App language",
   "pt.title": "Partners",
   "pt.subtitle": "Cleaners and technicians, applications and documents",
   "pt.tab.all": "All partners",
@@ -269,6 +272,9 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "pt.add": "Añadir profesional",
+  "pt.addHelp": "Entra en la app de profesionales de Petals con este número, sube sus documentos y termina el registro. Después lo apruebas aquí.",
+  "pt.addLanguage": "Idioma de la app",
   "pt.title": "Profesionales",
   "pt.subtitle": "Limpiadores y técnicos, solicitudes y documentos",
   "pt.tab.all": "Todos",

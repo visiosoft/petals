@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import type { PartnerListRow } from "../../api/types";
 import { Table, type Column } from "../../components/Table";
-import { Avatar, Badge, Empty, ErrorText, PageHeader, Tabs } from "../../components/ui";
+import { Avatar, Badge, Empty, ErrorText, Notice, PageHeader, Tabs } from "../../components/ui";
 import { Icon } from "../../components/Icon";
 import { CardGrid, FilterButton, SearchField, ViewToggle, type ViewMode } from "../../components/ListKit";
 import { CardGridSkeleton } from "../../components/Skeleton";
 import { AdvancedFilter, OptionList, type FilterCategory } from "../../components/SlideOver";
 import { useNames } from "../../components/pickers";
-import { useApi, qs } from "../../hooks";
+import { useAction, useApi, usePermission, qs } from "../../hooks";
+import { Field, FormGrid, Select, TextInput } from "../../components/Field";
+import { Modal } from "../../components/Modal";
 import { useFmt } from "../../format";
 import { useT } from "../../strings";
 import { api } from "../../auth";
@@ -17,6 +19,32 @@ import "../../styles/people.css";
 
 type Filter = "all" | "queue" | "suspended" | "expiring";
 const FILTERS: Filter[] = ["all", "queue", "suspended", "expiring"];
+
+function AddPartnerDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
+  const tr = useT();
+  const act = useAction();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [locale, setLocale] = useState("en");
+  const submit = () => void act.run(() => api.post<{ id: string }>("/v1/admin/partners", { name: name.trim(), phone, locale }), (r) => onAdded(r.id));
+
+  return (
+    <Modal open title={tr("pt.add")} onClose={onClose} onSubmit={submit} submitLabel={tr("pt.add")} busy={act.busy} error={act.error} submitDisabled={!name.trim() || phone.replace(/\D/g, "").length < 10}>
+      <Notice tone="info">{tr("pt.addHelp")}</Notice>
+      <FormGrid cols={1}>
+        <Field label={tr("c.name")}>
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={tr("c.phone")}>
+          <TextInput type="tel" placeholder="(310) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </Field>
+        <Field label={tr("pt.addLanguage")}>
+          <Select value={locale} onChange={(e) => setLocale(e.target.value)} options={[{ value: "en", label: "English" }, { value: "es", label: "Español" }]} />
+        </Field>
+      </FormGrid>
+    </Modal>
+  );
+}
 
 export function PartnersPage() {
   const tr = useT();
@@ -38,6 +66,8 @@ export function PartnersPage() {
   const view: ViewMode = params.get("view") === "cards" ? "cards" : "list";
 
   // Advanced filter (applied to the loaded rows in the browser).
+  const canAdd = usePermission().can("partners.approve");
+  const [adding, setAdding] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const empty = { zones: [] as string[], tiers: [] as string[], avail: [] as string[], skills: [] as string[] };
   const [applied, setApplied] = useState(empty);
@@ -130,6 +160,12 @@ export function PartnersPage() {
         title={tr("pt.title")}
         subtitle={tr("pt.subtitle")}
         actions={
+          <div className="row gap8">
+          {canAdd && (
+            <button className="btn primary small" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={16} />{tr("pt.add")}
+            </button>
+          )}
           <ViewToggle
             value={view}
             onChange={(v) =>
@@ -144,6 +180,7 @@ export function PartnersPage() {
               )
             }
           />
+          </div>
         }
       />
       <div className="list-bar">
@@ -234,6 +271,7 @@ export function PartnersPage() {
           ))}
         </CardGrid>
       )}
+      {adding && <AddPartnerDialog onClose={() => setAdding(false)} onAdded={(id) => navigate(`/partners/${id}`)} />}
       <AdvancedFilter
         open={filterOpen}
         onClose={() => setFilterOpen(false)}

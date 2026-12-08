@@ -64,3 +64,19 @@ describe("staff accounts", () => {
     await request(t.app).post("/v1/admin/staff").set(owner.auth).send({ email, name: "Back again", adminRole: "ops" }).expect(201);
   });
 });
+
+describe("adding a partner", () => {
+  it("creates a pending applicant with that number", async () => {
+    const t = await setup();
+    const owner = await adminSession(t);
+    const add = (phone: string, auth = owner.auth) => request(t.app).post("/v1/admin/partners").set(auth).send({ name: "Maria Lopez", phone });
+
+    await add("12345").expect(400);
+    await add("(310) 555-0188", (await adminSession(t, "support")).auth).expect(403);
+    const { id } = (await add("(310) 555-0188").expect(201)).body;
+    await add("+13105550188").expect(409);
+    const detail = await request(t.app).get(`/v1/admin/partners/${id}`).set(owner.auth).expect(200);
+    expect(JSON.stringify(detail.body)).toContain("Maria Lopez");
+    await t.handle.close();
+  });
+});

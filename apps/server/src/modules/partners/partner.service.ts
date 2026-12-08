@@ -1,4 +1,4 @@
-import { isValidAccountNumber, isValidRoutingNumber, normalizeDigits } from "@petals/shared";
+import { isValidAccountNumber, isValidRoutingNumber, normalizeDigits, normalizePhone } from "@petals/shared";
 import { and, asc, count, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
@@ -64,6 +64,21 @@ export async function ensurePartnerProfile(ctx: AppContext, userId: string) {
   const code = await nextPartnerCode(ctx.db);
   const [row] = await ctx.db.insert(partnerProfiles).values({ userId, code }).onConflictDoNothing().returning();
   return row ?? (await ctx.db.query.partnerProfiles.findFirst({ where: eq(partnerProfiles.userId, userId) }))!;
+}
+
+/**
+ * The office adds a cleaner. They sign in to the partner app with this number, finish sign-up
+ * (documents, bank, training) and are approved like any other applicant.
+ */
+export async function addPartner(ctx: AppContext, admin: { id: string; adminRole: AdminRole }, input: { name: string; phone: string; locale: "en" | "es" }) {
+  const phone = normalizePhone(input.phone);
+  if (!phone) throw new AppError(400, "invalid_phone", "Enter a valid phone number");
+  const [user] = await ctx.db.insert(users).values({ role: "partner", phone, name: input.name, locale: input.locale, status: "pending" }).onConflictDoNothing().returning();
+  if (!user) throw new AppError(409, "phone_taken", "A partner with this number already exists");
+  await ensurePartnerProfile(ctx, user.id);
+  await ctx.db.update(partnerProfiles).set({ fullName: input.name }).where(eq(partnerProfiles.userId, user.id));
+  await audit(ctx, { actorId: admin.id, actorRole: admin.adminRole, action: "partner.added", entity: "user", entityId: user.id });
+  return { id: user.id };
 }
 
 /** Everything the partner app needs to show sign-up progress or the profile. */

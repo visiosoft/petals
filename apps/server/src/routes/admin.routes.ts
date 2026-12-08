@@ -24,6 +24,7 @@ import {
   adminPartnerList,
   closeSos,
   revealBankAccount,
+  addPartner,
   reviewApplication,
   setSuspended,
 } from "../modules/partners/partner.service";
@@ -283,6 +284,14 @@ export function adminRoutes(ctx: AppContext): Router {
   r.get("/v1/admin/partners", async (req, res) => {
     const q = z.object({ filter: z.enum(["all", "queue", "suspended", "expiring"]).default("all"), q: z.string().max(100).optional() }).parse(req.query);
     res.json(await adminPartnerList(ctx, q.filter, q.q));
+  });
+  r.post("/v1/admin/partners", requirePermission("partners.approve"), async (req, res) => {
+    const input = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), locale: z.enum(["en", "es"]).default("en") }).parse(req.body);
+    res.status(201).json(await addPartner(ctx, admin(req), input));
+  });
+  r.post("/v1/admin/partners", requirePermission("partners.approve"), async (req, res) => {
+    const input = z.object({ name: z.string().trim().min(1).max(120), phone: z.string().max(30), locale: z.enum(["en", "es"]).default("en") }).parse(req.body);
+    res.status(201).json(await addPartner(ctx, admin(req), input));
   });
   r.get("/v1/admin/partners/:id", async (req, res) => res.json(await adminPartnerDetail(ctx, req.params.id)));
   r.post("/v1/admin/partners/:id/review", requirePermission("partners.approve"), async (req, res) => {
