@@ -50,6 +50,13 @@
       "when": 1796733588559,
       "tag": "0006_yummy_gressill",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796739848098,
+      "tag": "0007_perfect_shatterstar",
+      "breakpoints": true
     }
   ]
 }

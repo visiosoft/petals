@@ -253,7 +253,7 @@ export const partnerProfiles = pgTable(
     offersAccepted: integer().notNull().default(0),
     lateArrivals: integer().notNull().default(0),
     /** { days: number[], from: "08:00", to: "20:00", maxJobsPerDay, maxKm, breakMin, autoAccept } */
-    availability: jsonb().notNull().default({ days: [0, 1, 2, 3, 4, 6], from: "08:00", to: "20:00", maxJobsPerDay: 3, maxKm: 15, breakMin: 30, autoAccept: false }),
+    availability: jsonb().notNull().default({ days: [0, 1, 2, 3, 4, 5, 6], from: "08:00", to: "20:00", maxJobsPerDay: 3, maxKm: 15, breakMin: 30, autoAccept: false }),
     emergencyContact: text(),
     ...timestamps,
   },

@@ -1,0 +1,1 @@
+ALTER TABLE "partner_profiles" ALTER COLUMN "availability" SET DEFAULT '{"days":[0,1,2,3,4,5,6],"from":"08:00","to":"20:00","maxJobsPerDay":3,"maxKm":15,"breakMin":30,"autoAccept":false}'::jsonb;

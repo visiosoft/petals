@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { adminSession, setup, type T } from "./flows.helpers";
+import { addAddress, adminSession, payDev, serviceId, setup, signIn, THU, type T } from "./flows.helpers";
 
 const PASSWORD = "a-long-test-password";
 
@@ -98,6 +98,20 @@ describe("office sign-up", () => {
     const detail = (await request(t.app).get(base).set(owner.auth).expect(200)).body;
     expect(detail).toMatchObject({ applicationStatus: "approved", status: "active", name: "Ana Ruiz" });
     expect(detail.documents).toHaveLength(3);
+
+    // With no home location, they are still offered for a Friday job in their area.
+    const customer = await signIn(t, "customer");
+    const addressId = await addAddress(t, customer.auth);
+    const booked = await request(t.app)
+      .post("/v1/bookings")
+      .set(customer.auth)
+      .send({ serviceId: await serviceId(t.ctx, "home-cleaning"), addressId, startAt: new Date(THU("10:00").getTime() + 86_400_000).toISOString(), cleaners: 1, durationMin: 180, payment: "card" })
+      .expect(201);
+    await payDev(t, booked.body.checkoutUrl);
+    const zoneIds = (await t.ctx.db.query.zones.findMany()).map((z) => z.id);
+    await request(t.app).put(`${base}/profile`).set(owner.auth).send({ zoneIds }).expect(200);
+    const candidates = await request(t.app).get(`/v1/admin/bookings/${booked.body.booking.id}/candidates`).set(owner.auth).expect(200);
+    expect(JSON.stringify(candidates.body)).toContain(id);
     await t.handle.close();
   });
 });

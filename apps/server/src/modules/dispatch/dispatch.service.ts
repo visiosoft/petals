@@ -63,7 +63,8 @@ export async function rankCandidates(ctx: AppContext, b: Booking, opts: { includ
     const from = soon && p.online && p.lastLat != null ? { lat: p.lastLat, lng: p.lastLng! } : p.homeLat != null ? { lat: p.homeLat, lng: p.homeLng! } : p.lastLat != null ? { lat: p.lastLat, lng: p.lastLng! } : null;
     const d = from ? distanceKm(from, b) : cfg.maxKm;
     const maxKm = Math.min(cfg.maxKm, (p.availability as Availability).maxKm ?? cfg.maxKm);
-    if (d > maxKm) continue;
+    // No known location (e.g. signed up at the office): their chosen areas already limit them.
+    if (from && d > maxKm) continue;
     const jobsThatDay = perDay.find((r) => r.partnerId === p.userId)?.n ?? 0;
     const maxJobs = (p.availability as Availability).maxJobsPerDay ?? 3;
     if (jobsThatDay >= maxJobs) continue;
