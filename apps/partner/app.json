@@ -25,7 +25,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "ae.petals.partner"
+      "package": "com.petalsre.partner"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -67,15 +67,7 @@
         }
       ],
       "expo-notifications",
-      "expo-font",
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "usesCleartextTraffic": true
-          }
-        }
-      ]
+      "expo-font"
     ]
   }
 }
