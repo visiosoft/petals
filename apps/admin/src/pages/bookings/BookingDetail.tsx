@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { nextStatuses } from "@petals/shared";
-import type { BookingDetail, BookingEvent } from "../../api/types";
+import type { BookingDetail, BookingEvent, SettingsMap } from "../../api/types";
 import { Avatar, Badge, Card, ErrorText, Loading, Money, Notice, PageHeader, StatusBadge, Tabs } from "../../components/ui";
 import { Table, type Column } from "../../components/Table";
 import { Icon, type IconName } from "../../components/Icon";
@@ -52,6 +52,7 @@ export function BookingDetailPage() {
   const { can } = usePermission();
   const { name } = useNames();
   const { data: b, error, loading, reload, setData } = useApi<BookingDetail>(`/v1/admin/bookings/${id}`);
+  const dispatch = useApi<SettingsMap>("/v1/admin/settings").data?.dispatch;
   const [action, setAction] = useState<ActionKind | null>(null);
   const [unassign, setUnassign] = useState<string | null>(null);
   const [tab, setTab] = useState<DetailTab>("info");
@@ -365,7 +366,10 @@ export function BookingDetailPage() {
 
               <Card title={tr("bk.section.partners")} actions={openSlots > 0 && s !== "cancelled" ? <Badge tone="warn">{tr("bk.openSlots", { n: openSlots, total: b.cleaners })}</Badge> : undefined}>
                 {b.partners.length === 0 ? (
-                  <p className="muted">{tr("bk.noPartner")}</p>
+                  <p className="muted">
+                    {tr("bk.noPartner")}
+                    {["confirmed", "rescheduled"].includes(s) && dispatch?.autoAssign && ` ${tr("bk.autoAssignWhen", { n: dispatch.assignHoursBefore })}`}
+                  </p>
                 ) : (
                   <div>
                     {b.partners.map((p) => (
@@ -633,7 +637,9 @@ function Timeline({ events }: { events: BookingEvent[] }) {
     <ol className="tl">
       {[...events].reverse().map((e, i) => {
         const st = EVENT_STYLE[e.type] ?? { icon: "info" as const, tone: "neutral" as const };
-        const block = e.message && (e.type === "note" || e.type === "issue" || e.type === "late" || e.type === "cancelled");
+        // Stored messages carry ISO times; show them like every other date.
+        const message = e.message?.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, (iso) => fmt.dateTime(iso));
+        const block = message && (e.type === "note" || e.type === "issue" || e.type === "late" || e.type === "cancelled");
         const who = e.actorRole ? tr("bk.by", { who: tr(`bk.actor.${e.actorRole}` as StringKey) || e.actorRole }) : null;
         return (
           <li key={i} className="tl-item">
@@ -643,8 +649,8 @@ function Timeline({ events }: { events: BookingEvent[] }) {
             <div className="min0">
               <div className="tl-title">{label(e)}</div>
               {who && <div className="tl-desc">{who}</div>}
-              {e.message && !block && <div className="tl-desc">{e.message}</div>}
-              {block && <div className={`tl-msg${e.type === "note" ? "" : " peach"}`}>{e.message}</div>}
+              {message && !block && <div className="tl-desc">{message}</div>}
+              {block && <div className={`tl-msg${e.type === "note" ? "" : " peach"}`}>{message}</div>}
             </div>
             <span className="tl-time">{fmt.dateTime(e.at)}</span>
           </li>

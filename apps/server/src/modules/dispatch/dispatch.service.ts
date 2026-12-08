@@ -16,8 +16,9 @@ export interface Candidate {
   tier: string;
   jobsDone: number;
   rating: number | null;
-  distanceKm: number;
-  etaMin: number;
+  /** null when the partner's location isn't known yet. */
+  distanceKm: number | null;
+  etaMin: number | null;
   score: number;
   skills: string[];
   online: boolean;
@@ -80,8 +81,8 @@ export async function rankCandidates(ctx: AppContext, b: Booking, opts: { includ
       tier: p.tier,
       jobsDone: p.jobsDone,
       rating: rating == null ? null : Math.round(rating * 10) / 10,
-      distanceKm: Math.round(d * 10) / 10,
-      etaMin: etaMinutes(d),
+      distanceKm: from ? Math.round(d * 10) / 10 : null,
+      etaMin: from ? etaMinutes(d) : null,
       score,
       skills: p.skills,
       online: p.online,

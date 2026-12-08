@@ -331,8 +331,8 @@ export interface Candidate {
   tier: string;
   jobsDone: number;
   rating: number | null;
-  distanceKm: number;
-  etaMin: number;
+  distanceKm: number | null;
+  etaMin: number | null;
   score: number;
   skills: string[];
   online: boolean;

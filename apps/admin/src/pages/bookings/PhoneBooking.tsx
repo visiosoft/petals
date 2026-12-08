@@ -360,6 +360,7 @@ export function PhoneBookingPage() {
                 />
               </div>
             )}
+            {slots?.find((s) => s.time === time)?.free === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
             <div className="stack gap8">
               <span className="label">{tr("bk.address")}</span>
               {addresses.map((a) => (

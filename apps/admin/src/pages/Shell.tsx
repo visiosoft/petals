@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import type { MessageKey } from "@petals/i18n";
-import { useAuth } from "../auth";
+import { useAuth, api } from "../auth";
 import { useLocale } from "../locale";
 import { NAV_FOOTER, NAV_GROUPS, type NavItem } from "../nav";
 import { useApi, useInterval } from "../hooks";
@@ -50,11 +50,18 @@ export function Shell() {
   // Close the stacked menu after navigating.
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
-  function submitSearch(e: FormEvent) {
+  // Bookings (which covers customers) first; partners when no booking matches.
+  async function submitSearch(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
-    navigate(q ? `/bookings?q=${encodeURIComponent(q)}` : "/bookings");
     searchRef.current?.blur();
+    if (!q) return navigate("/bookings");
+    const param = `q=${encodeURIComponent(q)}`;
+    const [bookings, partners] = await Promise.all([
+      api.get<{ total: number }>(`/v1/admin/bookings?${param}`).catch(() => null),
+      api.get<unknown[]>(`/v1/admin/partners?filter=all&${param}`).catch(() => []),
+    ]);
+    navigate(bookings?.total === 0 && partners.length ? `/partners?${param}` : `/bookings?${param}`);
   }
 
   function logout() {

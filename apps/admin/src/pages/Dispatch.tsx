@@ -194,7 +194,7 @@ function Suggestions({ bookingId, onChanged }: { bookingId: string; onChanged: (
       ),
     },
     { key: "score", header: tr("disp.score"), align: "right", render: (c) => <b>{c.score}</b> },
-    { key: "dist", header: tr("disp.distance"), render: (c) => tr("disp.miEta", { mi: fmt.miles(c.distanceKm), min: c.etaMin }) },
+    { key: "dist", header: tr("disp.distance"), render: (c) => (c.distanceKm == null ? "—" : tr("disp.miEta", { mi: fmt.miles(c.distanceKm), min: c.etaMin! })) },
     { key: "rating", header: tr("disp.rating"), render: (c) => (c.rating != null ? <span className="row gap4">{c.rating}<Icon name="star" size={13} /></span> : tr("disp.noRating")) },
     { key: "day", header: tr("disp.jobsThatDay"), align: "right", render: (c) => c.jobsThatDay },
     { key: "skills", header: tr("disp.skills"), wrap: true, render: (c) => <span className="small">{c.skills.map((s) => names.catalog?.services.find((x) => x.slug === s)).map((s, i) => (s ? names.name(s) : c.skills[i])).join(", ")}</span> },
