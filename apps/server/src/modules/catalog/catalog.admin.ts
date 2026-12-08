@@ -93,11 +93,38 @@ export async function listStaff(ctx: AppContext) {
   return rows.map(({ u, c }) => ({ id: u.id, name: u.name, email: u.email, status: u.status, adminRole: c.adminRole, twoFactor: !!c.totpEnabledAt, twoFactorOff: !!c.totpDisabledAt, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt }));
 }
 
-/** Creates a staff account and returns a one-time temporary password to hand over. */
+/**
+ * Creates a staff account and emails the sign-in details. The temporary password is also
+ * returned, to hand over by another route if the email could not be sent.
+ */
 export async function inviteStaff(ctx: AppContext, a: Admin, input: { email: string; name: string; adminRole: AdminRole }) {
   const password = randomToken(15);
   const user = await createAdmin(ctx, { ...input, password }, a.id);
-  return { id: user.id, email: user.email, temporaryPassword: password };
+  let emailed = false;
+  if (ctx.mail.enabled) {
+    try {
+      await ctx.mail.send({
+        to: input.email,
+        subject: "Your Petals admin sign-in",
+        text: [
+          `Hi ${input.name},`,
+          "",
+          "An account has been created for you in Petals admin.",
+          "",
+          `Sign in: ${ctx.config.adminWebUrl}`,
+          `Email: ${input.email}`,
+          `Temporary password: ${password}`,
+          "",
+          "After signing in, open Settings > Staff and change your password.",
+          "Don't forward this email.",
+        ].join("\n"),
+      });
+      emailed = true;
+    } catch (err) {
+      ctx.logger.error({ err, userId: user.id }, "Could not email sign-in details");
+    }
+  }
+  return { id: user.id, email: user.email, temporaryPassword: password, emailed };
 }
 
 export async function updateStaff(ctx: AppContext, a: Admin, id: string, input: { adminRole?: AdminRole; disabled?: boolean }) {

@@ -8,6 +8,7 @@ import { pingDb } from "./db/client";
 import { errorHandler, notFound } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
 import { userRoutes } from "./modules/users/routes";
+import { legalRoutes } from "./routes/legal.routes";
 import { publicRoutes, webhookRoutes } from "./routes/public.routes";
 import { customerRoutes, notificationRoutes } from "./routes/customer.routes";
 import { partnerRoutes } from "./routes/partner.routes";
@@ -55,6 +56,7 @@ export function createApp(ctx: AppContext) {
   app.use(authRoutes(ctx));
   app.use(userRoutes(ctx));
   app.use(publicRoutes(ctx));
+  app.use(legalRoutes(ctx));
   app.use(customerRoutes(ctx));
   app.use(notificationRoutes(ctx));
   app.use(partnerRoutes(ctx));

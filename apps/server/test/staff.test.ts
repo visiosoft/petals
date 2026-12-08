@@ -49,6 +49,36 @@ describe("staff accounts", () => {
     await request(t.app).post("/v1/admin/auth/login").send({ email, password: "another-long-password" }).expect(200);
   });
 
+  it("emails the sign-in details to new staff, and says when it couldn't", async () => {
+    const owner = await adminSession(t);
+    const invite = async (email: string) => (await request(t.app).post("/v1/admin/staff").set(owner.auth).send({ email, name: "Sam", adminRole: "ops" }).expect(201)).body;
+    expect((await invite("a@example.com")).emailed).toBe(false);
+
+    const sent: { to: string; text: string }[] = [];
+    t.ctx.mail = { enabled: true, send: async (m) => void sent.push(m) };
+    const made = await invite("b@example.com");
+    expect(made.emailed).toBe(true);
+    expect(sent[0]).toMatchObject({ to: "b@example.com" });
+    expect(sent[0]!.text).toContain(made.temporaryPassword);
+
+    t.ctx.mail = { enabled: true, send: async () => Promise.reject(new Error("down")) };
+    expect((await invite("c@example.com")).emailed).toBe(false);
+  });
+
+  it("changes an admin's own sign-in email", async () => {
+    const me = await adminSession(t, "ops");
+    const other = await adminSession(t, "support");
+    const all = await staff(me.auth);
+    const email = (id: string) => all.find((s) => s.id === id)!.email;
+    const change = (password: string, next: string) => request(t.app).put("/v1/admin/me/email").set(me.auth).send({ password, email: next });
+
+    await change("wrong", "new@example.com").expect(400);
+    await change(PASSWORD, email(other.id)).expect(409);
+    await change(PASSWORD, "New@Example.com").expect(204);
+    await request(t.app).post("/v1/admin/auth/login").send({ email: email(me.id), password: PASSWORD }).expect(401);
+    await login("new@example.com");
+  });
+
   it("lets only a super admin delete other staff, and frees the email", async () => {
     const owner = await adminSession(t);
     const ops = await adminSession(t, "ops");

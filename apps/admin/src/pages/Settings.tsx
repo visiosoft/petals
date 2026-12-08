@@ -151,8 +151,9 @@ function StaffTab() {
   const [inviting, setInviting] = useState(false);
   const { signOut } = useAuth();
   const [changingPassword, setChangingPassword] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
   const [turningOff, setTurningOff] = useState<StaffMember | null>(null);
-  const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword: string; emailed: boolean } | null>(null);
   const roleLabel = (r: AdminRole) => t(`admin.role.${r}` as MessageKey);
 
   const patch = (id: string, body: { adminRole?: AdminRole; disabled?: boolean }) => act.run(() => api.patch(`/v1/admin/staff/${id}`, body), () => staff.reload());
@@ -173,9 +174,14 @@ function StaffTab() {
           </div>
           <div className="muted small">{m.email}</div>
           {m.id === userId && (
-            <button className="btn xs secondary" onClick={() => setChangingPassword(true)}>
-              {tr("set.passwordChange")}
-            </button>
+            <div className="row gap8">
+              <button className="btn xs secondary" onClick={() => setChangingEmail(true)}>
+                {tr("set.emailChange")}
+              </button>
+              <button className="btn xs secondary" onClick={() => setChangingPassword(true)}>
+                {tr("set.passwordChange")}
+              </button>
+            </div>
           )}
         </div>
       ),
@@ -287,6 +293,15 @@ function StaffTab() {
         />
       )}
       {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} onDone={() => void signOut()} />}
+      {changingEmail && (
+        <ChangeEmailDialog
+          onClose={() => setChangingEmail(false)}
+          onDone={() => {
+            setChangingEmail(false);
+            void staff.reload();
+          }}
+        />
+      )}
       {turningOff && (
         <TurnOffTwoFactorDialog
           needsCode={turningOff.twoFactor}
@@ -357,7 +372,33 @@ function ChangePasswordDialog({ onClose, onDone }: { onClose: () => void; onDone
   );
 }
 
-function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { name: string; email: string; temporaryPassword: string }) => void }) {
+function ChangeEmailDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const tr = useT();
+  const act = useAction();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  function submit() {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return act.setError(tr("set.emailInvalid"));
+    void act.run(() => api.put("/v1/admin/me/email", { email: email.trim().toLowerCase(), password }), onDone);
+  }
+
+  return (
+    <Modal open title={tr("set.emailChange")} onClose={onClose} onSubmit={submit} submitLabel={tr("set.emailSave")} busy={act.busy} error={act.error} submitDisabled={!email || !password}>
+      <Notice tone="info">{tr("set.emailNote")}</Notice>
+      <FormGrid cols={1}>
+        <Field label={tr("set.emailNew")}>
+          <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label={tr("set.passwordCurrent")}>
+          <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+      </FormGrid>
+    </Modal>
+  );
+}
+
+function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { name: string; email: string; temporaryPassword: string; emailed: boolean }) => void }) {
   const tr = useT();
   const { t } = useLocale();
   const act = useAction();
@@ -368,8 +409,8 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   async function submit() {
     if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return act.setError(tr("set.inviteInvalid"));
     await act.run(
-      () => api.post<{ id: string; email: string; temporaryPassword: string }>("/v1/admin/staff", { name: name.trim(), email: email.trim().toLowerCase(), adminRole: role }),
-      (r) => onCreated({ name: name.trim(), email: r.email, temporaryPassword: r.temporaryPassword }),
+      () => api.post<{ id: string; email: string; temporaryPassword: string; emailed: boolean }>("/v1/admin/staff", { name: name.trim(), email: email.trim().toLowerCase(), adminRole: role }),
+      (r) => onCreated({ name: name.trim(), email: r.email, temporaryPassword: r.temporaryPassword, emailed: r.emailed }),
     );
   }
 
@@ -390,7 +431,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   );
 }
 
-function TempPasswordDialog({ created, onClose }: { created: { name: string; email: string; temporaryPassword: string }; onClose: () => void }) {
+function TempPasswordDialog({ created, onClose }: { created: { name: string; email: string; temporaryPassword: string; emailed: boolean }; onClose: () => void }) {
   const tr = useT();
   const [copied, setCopied] = useState(false);
   return (
@@ -404,8 +445,8 @@ function TempPasswordDialog({ created, onClose }: { created: { name: string; ema
         </button>
       }
     >
-      <Notice tone="warn">{tr("set.tempWarn")}</Notice>
-      <p>{tr("set.tempBody", { name: created.name, email: created.email })}</p>
+      <Notice tone={created.emailed ? "info" : "warn"}>{created.emailed ? tr("set.tempEmailed", { email: created.email }) : tr("set.tempWarn")}</Notice>
+      {!created.emailed && <p>{tr("set.tempBody", { name: created.name, email: created.email })}</p>}
       <div className="row gap8">
         <div className="secret-box grow">{created.temporaryPassword}</div>
         <button

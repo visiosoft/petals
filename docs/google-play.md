@@ -9,8 +9,8 @@ Two separate listings: **Petals** (customers) and **Petals Partner** (cleaners).
 | 1 | Play developer account | Owner | One-time fee and identity check. A company account needs a D-U-N-S number. A new personal account must run a closed test (12 testers for 14 days) before it can publish to everyone. |
 | 2 | Final package names | Owner | Now `ae.petals.customer` and `ae.petals.partner`. They can never change after the first upload. For a US company, something like `com.<yourdomain>.customer` is the usual form. |
 | 3 | Hosted server with `https` | Owner + developer | API, Postgres, photo storage, Stripe, SMS. Store builds need `EXPO_PUBLIC_API_URL` set to it. Then remove `usesCleartextTraffic` from both `app.json` files. |
-| 4 | Privacy policy at a public URL | Owner (lawyer) | Must cover everything under "Data safety" below. |
-| 5 | Web page for account deletion | Developer | Deletion inside the apps exists; Play also asks for a link that works without the app. Not built yet. |
+| 4 | Privacy policy at a public URL | Owner (lawyer) | Built: `/privacy` on the API site. Needs legal review and `PRIVACY_EMAIL`. |
+| 5 | Web page for account deletion | Done | `/delete-account` on the API site: confirms by texted code. |
 | 6 | Upload signing key | Developer, with owner's OK | Current APKs are signed with Android's debug key, which Play rejects. Back the key and its password up somewhere safe. |
 | 7 | App bundle (`.aab`) | Developer | `gradlew bundleRelease` with the upload key. Drop the arm64-only flag so 32-bit phones are included. |
 | 8 | Google Maps Android key | Owner | Without it, in-app maps show "map isn't available". Restrict it to the package name and to both the upload and Play signing certificates. |

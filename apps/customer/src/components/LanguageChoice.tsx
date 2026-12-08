@@ -22,7 +22,9 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
       <Hero style={{ flex: 1, borderBottomLeftRadius: 44, borderBottomRightRadius: 44 }}>
         <SafeAreaView edges={["top"]} style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 24 }}>
           <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: "100%", flex: 1, maxHeight: 360 }} />
-          <T variant="h4" style={{ color: theme.primary, letterSpacing: 1 }}>Petals Cleaning</T>
+          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <Image source={require("../../assets/images/logo.png")} accessibilityLabel="Petals" resizeMode="contain" style={{ width: 250, height: 80 }} />
+          </View>
         </SafeAreaView>
       </Hero>
       <SafeAreaView edges={["bottom"]} style={{ paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8, gap: 16, borderTopLeftRadius: round.sheet }}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Redirect } from "expo-router";
 import { Button, ErrorBanner, Loading, PhoneScreen, Screen, T, VerifyScreen, useAuth, useTheme } from "@petals/mobile";
@@ -23,6 +23,10 @@ function Welcome({ onStart }: { onStart: () => void }) {
       </HeroPhoto>
       <View style={{ flex: 1, padding: 24, gap: 12, justifyContent: "space-between" }}>
         <View style={{ gap: 10, paddingTop: 8 }}>
+          {/* The logo is dark ink, so it sits on white in either theme. */}
+          <View style={{ alignSelf: "flex-start", backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Image source={require("../../assets/images/logo.png")} accessibilityLabel="Petals" resizeMode="contain" style={{ width: 210, height: 67 }} />
+          </View>
           <T variant="display" style={{ fontWeight: "800" }}>{t("welcome.title")}</T>
           <T variant="bodyL" muted>{t("welcome.body")}</T>
         </View>

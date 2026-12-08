@@ -6,7 +6,7 @@ import type { AppContext } from "../context";
 import { bookings, invoices, users } from "../db/schema";
 import { AppError } from "../lib/errors";
 import { addDays, fromLocal } from "../lib/time";
-import { changeOwnPassword, setOwnTwoFactor } from "../modules/auth/admin.service";
+import { changeOwnEmail, changeOwnPassword, setOwnTwoFactor } from "../modules/auth/admin.service";
 import { requireAuth, requirePermission } from "../modules/auth/middleware";
 import { bookingDetail, cancelBooking, createBooking, findOrCreateCustomer, rescheduleBooking, retryPayment } from "../modules/bookings/booking.service";
 import { getBooking, logEvent, transition } from "../modules/bookings/booking.state";
@@ -499,6 +499,11 @@ export function adminRoutes(ctx: AppContext): Router {
   r.put("/v1/admin/me/password", async (req, res) => {
     const input = z.object({ currentPassword: z.string().max(200), newPassword: createAdminSchema.shape.password }).parse(req.body);
     await changeOwnPassword(ctx, req.auth!.sub, { ...input, ip: req.ip });
+    res.status(204).end();
+  });
+  r.put("/v1/admin/me/email", async (req, res) => {
+    const input = z.object({ password: z.string().max(200), email: z.string().trim().toLowerCase().email() }).parse(req.body);
+    await changeOwnEmail(ctx, req.auth!.sub, { ...input, ip: req.ip });
     res.status(204).end();
   });
   r.get("/v1/admin/audit", async (_req, res) => res.json(await listAudit(ctx)));

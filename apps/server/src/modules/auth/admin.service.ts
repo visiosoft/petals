@@ -123,6 +123,18 @@ export async function changeOwnPassword(ctx: AppContext, userId: string, input: 
   await audit(ctx, { actorId: userId, actorRole: cred.adminRole, action: "admin.password_changed", entity: "user", entityId: userId, ip: input.ip });
 }
 
+/** An admin changes the email they sign in with. Needs the password, so an unattended screen isn't enough. */
+export async function changeOwnEmail(ctx: AppContext, userId: string, input: { password: string; email: string; ip?: string }) {
+  const cred = await ctx.db.query.adminCredentials.findFirst({ where: eq(adminCredentials.userId, userId) });
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.id, userId) });
+  if (!cred || !user) throw new AppError(404, "not_found", "Admin not found");
+  if (!(await verifyPassword(input.password, cred.passwordHash))) throw new AppError(400, "invalid_credentials", "Password is wrong");
+  const other = await ctx.db.query.users.findFirst({ where: eq(users.email, input.email) });
+  if (other && other.id !== userId) throw new AppError(409, "email_taken", "An account with this email already exists");
+  await ctx.db.update(users).set({ email: input.email }).where(eq(users.id, userId));
+  await audit(ctx, { actorId: userId, actorRole: cred.adminRole, action: "admin.email_changed", entity: "user", entityId: userId, meta: { from: user.email, to: input.email }, ip: input.ip });
+}
+
 /**
  * Sets a new password and clears any sign-in lock. With `reset2fa`, the admin
  * sets up their authenticator again on next sign-in (e.g. a lost phone).

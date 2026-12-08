@@ -7,6 +7,7 @@ import { FanoutBus } from "./lib/bus";
 import { ConsolePushSender, ExpoPushSender } from "./lib/push";
 import { LocalStorage } from "./lib/storage";
 import { DevPaymentProvider, StripePaymentProvider, type PaymentProvider } from "./payments/provider";
+import { createMailer } from "./lib/mail";
 import { createSmsProvider } from "./sms";
 import { registerAllJobs } from "./jobs";
 
@@ -43,6 +44,7 @@ export async function bootstrap(overrides: Partial<Config> = {}): Promise<{ ctx:
     db: handle.db,
     dbKind: handle.kind,
     sms: createSmsProvider(config, logger),
+    mail: createMailer(config),
     push: config.push.provider === "expo" ? new ExpoPushSender(logger, config.push.expoAccessToken) : new ConsolePushSender(logger),
     payments: createPaymentProvider(config),
     storage: new LocalStorage(path.resolve(config.uploadsDir), config.publicUrl, config.jwtAccessSecret),

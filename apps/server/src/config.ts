@@ -40,8 +40,17 @@ const envSchema = z.object({
 
   /** Where this API is reachable from phones and browsers (payment pages, file links). */
   PUBLIC_URL: z.string().url().optional(),
-  /** Admin web address (links in emails, payment return pages). */
-  ADMIN_WEB_URL: z.string().url().default("http://localhost:5173"),
+  /** Admin web address (links in emails, payment return pages). In production defaults to PUBLIC_URL, which serves the admin. */
+  ADMIN_WEB_URL: z.string().url().optional(),
+  /** Outgoing email (login details for new staff). Without SMTP_HOST nothing is emailed. */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  /** Sender, e.g. "Petals <office@example.com>". Defaults to SMTP_USER. */
+  MAIL_FROM: z.string().optional(),
+  /** Contact address printed on the privacy policy page. */
+  PRIVACY_EMAIL: z.string().email().optional(),
   /** Customer web app address, used on affiliate invite pages. Without it they only offer the phone app. */
   CUSTOMER_WEB_URL: z.string().url().optional(),
   /** Built admin website to serve from this address (the deployment puts it here). */
@@ -87,6 +96,8 @@ export interface Config {
   tokens: { accessTtlSeconds: number; refreshTtlDays: number; adminRefreshTtlHours: number };
   publicUrl: string;
   adminWebUrl: string;
+  privacyEmail?: string;
+  mail: { host?: string; port: number; user?: string; password?: string; from?: string };
   customerWebUrl?: string;
   adminDistDir: string;
   uploadsDir: string;
@@ -154,7 +165,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     tokens: { accessTtlSeconds: e.ACCESS_TOKEN_TTL_SECONDS, refreshTtlDays: e.REFRESH_TOKEN_TTL_DAYS, adminRefreshTtlHours: e.ADMIN_REFRESH_TOKEN_TTL_HOURS },
     // Development without PUBLIC_URL: use the LAN address so phones can open payment pages and photos.
     publicUrl: (e.PUBLIC_URL ?? (e.NODE_ENV === "development" && lanAddress() ? `http://${lanAddress()}:${e.PORT}` : `http://localhost:${e.PORT}`)).replace(/\/$/, ""),
-    adminWebUrl: e.ADMIN_WEB_URL.replace(/\/$/, ""),
+    adminWebUrl: (e.ADMIN_WEB_URL ?? (isProd ? e.PUBLIC_URL! : "http://localhost:5173")).replace(/\/$/, ""),
+    privacyEmail: e.PRIVACY_EMAIL,
+    mail: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, password: e.SMTP_PASSWORD, from: e.MAIL_FROM ?? e.SMTP_USER },
     customerWebUrl: e.CUSTOMER_WEB_URL?.replace(/\/$/, ""),
     adminDistDir: e.ADMIN_DIST_DIR,
     uploadsDir: e.UPLOADS_DIR,

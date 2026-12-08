@@ -26,6 +26,7 @@ export async function createTestApp(opts: { sms?: SmsProvider; env?: Record<stri
     db: handle.db,
     dbKind: handle.kind,
     sms,
+    mail: { enabled: false, send: async () => {} },
     push,
     payments: new DevPaymentProvider(config.publicUrl),
     storage: new LocalStorage(mkdtempSync(path.join(tmpdir(), "petals-test-")), config.publicUrl, config.jwtAccessSecret),
