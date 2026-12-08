@@ -2,7 +2,7 @@
 const en = {
   // ── Partners list ──
   "pt.add": "Add partner",
-  "pt.addHelp": "They sign in to the Petals partner app with this phone number, upload their documents and finish sign-up. Then you approve them here.",
+  "pt.addHelp": "Next, you can upload their documents and approve them on their page. Or they can sign up themselves in the partner app with this phone number.",
   "pt.addLanguage": "App language",
   "pt.office.title": "Sign them up here",
   "pt.office.help": "Fill in their details and upload photos or scans of their documents, then approve. They can also do this themselves in the partner app, where they add their bank account.",
@@ -288,7 +288,7 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "pt.add": "Añadir profesional",
-  "pt.addHelp": "Entra en la app de profesionales de Petals con este número, sube sus documentos y termina el registro. Después lo apruebas aquí.",
+  "pt.addHelp": "A continuación puedes subir sus documentos y aprobarlo en su ficha. O puede registrarse en la app de profesionales con este número.",
   "pt.addLanguage": "Idioma de la app",
   "pt.office.title": "Registrar aquí",
   "pt.office.help": "Completa sus datos y sube fotos o escaneos de sus documentos; después apruébalo. También puede hacerlo en la app de profesionales, donde añade su cuenta bancaria.",
