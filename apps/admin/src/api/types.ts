@@ -779,6 +779,7 @@ export interface StaffMember {
   status: "active" | "pending" | "suspended";
   adminRole: AdminRole;
   twoFactor: boolean;
+  twoFactorOff: boolean;
   lastLoginAt: Iso | null;
   createdAt: Iso;
 }

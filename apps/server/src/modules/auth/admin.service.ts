@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
-import { adminCredentials, auditLog, users, type User } from "../../db/schema";
+import { adminCredentials, auditLog, refreshTokens, users, type User } from "../../db/schema";
 import { decrypt, dummyPasswordHash, encrypt, hashPassword, verifyPassword } from "../../lib/crypto";
 import { AppError } from "../../lib/errors";
 import { generateTotpSecret, otpauthUrl, verifyTotp } from "../../lib/totp";
@@ -47,8 +47,8 @@ export async function adminPasswordStep(ctx: AppContext, input: { email: string;
   if (user.status === "suspended") throw new AppError(403, "account_suspended", "Account is suspended");
 
   await ctx.db.update(adminCredentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(adminCredentials.userId, user.id));
-  // Demo mode (never in production): password alone signs in.
-  if (!ctx.config.adminRequire2fa) {
+  // Password alone signs in for admins who turned 2FA off, and in demo mode (never in production).
+  if (!ctx.config.adminRequire2fa || cred.totpDisabledAt) {
     const [signedIn] = await ctx.db.update(users).set({ lastLoginAt: now }).where(eq(users.id, user.id)).returning();
     await audit(ctx, { actorId: user.id, actorRole: cred.adminRole, action: "admin.login_no2fa", ip: input.ip });
     return { step: "done" as const, user: signedIn! };
@@ -92,6 +92,38 @@ export async function adminTotpStep(ctx: AppContext, input: { challengeToken: st
 }
 
 /**
+ * An admin turns two-step verification off or on for their own sign-in. Turning it off needs the
+ * password (and a current code if it's set up), so an unattended screen isn't enough.
+ * Turning it back on shows a new QR code at the next sign-in.
+ */
+export async function setOwnTwoFactor(ctx: AppContext, userId: string, input: { enabled: boolean; password?: string; code?: string; ip?: string }) {
+  const cred = await ctx.db.query.adminCredentials.findFirst({ where: eq(adminCredentials.userId, userId) });
+  if (!cred) throw new AppError(404, "not_found", "Admin not found");
+  if (!input.enabled) {
+    if (!input.password || !(await verifyPassword(input.password, cred.passwordHash))) throw new AppError(400, "invalid_credentials", "Password is wrong");
+    if (cred.totpEnabledAt && cred.totpSecretEnc) {
+      const secret = decrypt(cred.totpSecretEnc, ctx.config.dataEncryptionKey);
+      if (verifyTotp(secret, input.code ?? "", { nowMs: ctx.now().getTime(), afterStep: cred.lastTotpStep }) === null) throw new AppError(400, "otp_invalid", "Wrong code");
+    }
+  }
+  await ctx.db
+    .update(adminCredentials)
+    .set(input.enabled ? { totpDisabledAt: null } : { totpDisabledAt: ctx.now(), totpSecretEnc: null, totpEnabledAt: null, lastTotpStep: null })
+    .where(eq(adminCredentials.userId, userId));
+  await audit(ctx, { actorId: userId, actorRole: cred.adminRole, action: input.enabled ? "admin.2fa_turned_on" : "admin.2fa_turned_off", entity: "user", entityId: userId, ip: input.ip });
+}
+
+/** An admin changes their own password. Every signed-in device, including this one, has to sign in again. */
+export async function changeOwnPassword(ctx: AppContext, userId: string, input: { currentPassword: string; newPassword: string; ip?: string }) {
+  const cred = await ctx.db.query.adminCredentials.findFirst({ where: eq(adminCredentials.userId, userId) });
+  if (!cred) throw new AppError(404, "not_found", "Admin not found");
+  if (!(await verifyPassword(input.currentPassword, cred.passwordHash))) throw new AppError(400, "invalid_credentials", "Current password is wrong");
+  await ctx.db.update(adminCredentials).set({ passwordHash: await hashPassword(input.newPassword) }).where(eq(adminCredentials.userId, userId));
+  await ctx.db.update(refreshTokens).set({ revokedAt: ctx.now() }).where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+  await audit(ctx, { actorId: userId, actorRole: cred.adminRole, action: "admin.password_changed", entity: "user", entityId: userId, ip: input.ip });
+}
+
+/**
  * Sets a new password and clears any sign-in lock. With `reset2fa`, the admin
  * sets up their authenticator again on next sign-in (e.g. a lost phone).
  */
@@ -104,7 +136,7 @@ export async function resetAdmin(ctx: AppContext, input: { email: string; passwo
       passwordHash: await hashPassword(input.password),
       failedAttempts: 0,
       lockedUntil: null,
-      ...(input.reset2fa && { totpSecretEnc: null, totpEnabledAt: null, lastTotpStep: null }),
+      ...(input.reset2fa && { totpSecretEnc: null, totpEnabledAt: null, totpDisabledAt: null, lastTotpStep: null }),
     })
     .where(eq(adminCredentials.userId, user.id));
   await audit(ctx, {

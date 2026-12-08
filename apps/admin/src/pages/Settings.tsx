@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ADMIN_PERMISSIONS, ADMIN_ROLES, REFUND_LIMIT_FILS, type AdminPermission, type AdminRole } from "@petals/shared";
 import type { MessageKey } from "@petals/i18n";
-import { api } from "../auth";
+import { api, useAuth } from "../auth";
 import type { AuditRow, SettingsMap, StaffMember } from "../api/types";
 import { Field, FormGrid, Select, TextInput } from "../components/Field";
 import { Modal } from "../components/Modal";
@@ -137,6 +137,8 @@ export function SettingsPage() {
   );
 }
 
+const MIN_PASSWORD = 12; // same rule as the server
+
 // ── Staff and roles ──────────────────────────────────────────────────────────
 function StaffTab() {
   const tr = useT();
@@ -147,10 +149,18 @@ function StaffTab() {
   const staff = useApi<StaffMember[]>("/v1/admin/staff");
   const act = useAction();
   const [inviting, setInviting] = useState(false);
+  const { signOut } = useAuth();
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [turningOff, setTurningOff] = useState<StaffMember | null>(null);
   const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword: string } | null>(null);
   const roleLabel = (r: AdminRole) => t(`admin.role.${r}` as MessageKey);
 
   const patch = (id: string, body: { adminRole?: AdminRole; disabled?: boolean }) => act.run(() => api.patch(`/v1/admin/staff/${id}`, body), () => staff.reload());
+
+  const remove = (m: StaffMember) => {
+    if (window.confirm(tr("set.deleteConfirm", { name: m.name ?? m.email ?? "", email: m.email ?? "" }))) void act.run(() => api.del(`/v1/admin/staff/${m.id}`), () => staff.reload());
+  };
+  const turnOn = () => act.run(() => api.put("/v1/admin/me/2fa", { enabled: true }), () => staff.reload());
 
   const cols: Column<StaffMember>[] = [
     {
@@ -162,6 +172,11 @@ function StaffTab() {
             {m.name ?? "—"} {m.id === userId && <span className="muted small">{tr("set.you")}</span>}
           </div>
           <div className="muted small">{m.email}</div>
+          {m.id === userId && (
+            <button className="btn xs secondary" onClick={() => setChangingPassword(true)}>
+              {tr("set.passwordChange")}
+            </button>
+          )}
         </div>
       ),
     },
@@ -175,7 +190,17 @@ function StaffTab() {
           roleLabel(m.adminRole)
         ),
     },
-    { key: "2fa", header: tr("set.twoFactor"), render: (m) => (m.twoFactor ? <Badge tone="ok">{tr("set.2faOn")}</Badge> : <Badge tone="warn">{tr("set.2faOff")}</Badge>) },
+    { key: "2fa", header: tr("set.twoFactor"), render: (m) => (
+        <div className="row gap8">
+          {m.twoFactor ? <Badge tone="ok">{tr("set.2faOn")}</Badge> : <Badge tone="warn">{tr(m.twoFactorOff ? "set.2faTurnedOff" : "set.2faOff")}</Badge>}
+          {m.id === userId && (
+            <button className="btn xs secondary" disabled={act.busy} onClick={() => (m.twoFactorOff ? void turnOn() : setTurningOff(m))}>
+              {tr(m.twoFactorOff ? "set.2faTurnOn" : "set.2faTurnOff")}
+            </button>
+          )}
+        </div>
+      ),
+    },
     { key: "status", header: tr("c.status"), render: (m) => (m.status === "suspended" ? <Badge tone="bad">{tr("set.disabled")}</Badge> : <Badge tone="ok">{tr("c.active")}</Badge>) },
     { key: "last", header: tr("set.lastActive"), render: (m) => (m.lastLoginAt ? fmt.dateTime(m.lastLoginAt) : tr("set.invitedOn", { date: fmt.date(m.createdAt) })) },
     ...(canManage
@@ -186,9 +211,14 @@ function StaffTab() {
             align: "right" as const,
             render: (m: StaffMember) =>
               m.id === userId ? null : (
-                <button className={`btn xs ${m.status === "suspended" ? "secondary" : "secondary danger"}`} disabled={act.busy} onClick={() => void patch(m.id, { disabled: m.status !== "suspended" })}>
-                  {m.status === "suspended" ? tr("set.enable") : tr("set.disable")}
-                </button>
+                <div className="row gap8" style={{ justifyContent: "flex-end" }}>
+                  <button className="btn xs secondary" disabled={act.busy} onClick={() => void patch(m.id, { disabled: m.status !== "suspended" })}>
+                    {m.status === "suspended" ? tr("set.enable") : tr("set.disable")}
+                  </button>
+                  <button className="btn xs secondary danger" disabled={act.busy} onClick={() => remove(m)}>
+                    {tr("set.delete")}
+                  </button>
+                </div>
               ),
           },
         ]
@@ -256,8 +286,74 @@ function StaffTab() {
           }}
         />
       )}
+      {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} onDone={() => void signOut()} />}
+      {turningOff && (
+        <TurnOffTwoFactorDialog
+          needsCode={turningOff.twoFactor}
+          onClose={() => setTurningOff(null)}
+          onDone={() => {
+            setTurningOff(null);
+            void staff.reload();
+          }}
+        />
+      )}
       {created && <TempPasswordDialog created={created} onClose={() => setCreated(null)} />}
     </>
+  );
+}
+
+function TurnOffTwoFactorDialog({ needsCode, onClose, onDone }: { needsCode: boolean; onClose: () => void; onDone: () => void }) {
+  const tr = useT();
+  const act = useAction();
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const submit = () => void act.run(() => api.put("/v1/admin/me/2fa", { enabled: false, password, code: code.trim() || undefined }), onDone);
+
+  return (
+    <Modal open title={tr("set.2faOffTitle")} onClose={onClose} onSubmit={submit} submitLabel={tr("set.2faTurnOff")} busy={act.busy} error={act.error} danger submitDisabled={!password || (needsCode && code.trim().length < 6)}>
+      <Notice tone="warn">{tr("set.2faOffWarn")}</Notice>
+      <FormGrid cols={1}>
+        <Field label={tr("set.2faPassword")}>
+          <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {needsCode && (
+          <Field label={tr("set.2faCode")}>
+            <TextInput inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+          </Field>
+        )}
+      </FormGrid>
+    </Modal>
+  );
+}
+
+function ChangePasswordDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const tr = useT();
+  const act = useAction();
+  const [currentPassword, setCurrent] = useState("");
+  const [newPassword, setNext] = useState("");
+  const [again, setAgain] = useState("");
+
+  function submit() {
+    if (newPassword.length < MIN_PASSWORD) return act.setError(tr("set.passwordShort", { n: MIN_PASSWORD }));
+    if (newPassword !== again) return act.setError(tr("set.passwordMismatch"));
+    void act.run(() => api.put("/v1/admin/me/password", { currentPassword, newPassword }), onDone);
+  }
+
+  return (
+    <Modal open title={tr("set.passwordChange")} onClose={onClose} onSubmit={submit} submitLabel={tr("set.passwordSave")} busy={act.busy} error={act.error} submitDisabled={!currentPassword || !newPassword || !again}>
+      <Notice tone="info">{tr("set.passwordNote", { n: MIN_PASSWORD })}</Notice>
+      <FormGrid cols={1}>
+        <Field label={tr("set.passwordCurrent")}>
+          <TextInput type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+        <Field label={tr("set.passwordNew")}>
+          <TextInput type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNext(e.target.value)} />
+        </Field>
+        <Field label={tr("set.passwordAgain")}>
+          <TextInput type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+        </Field>
+      </FormGrid>
+    </Modal>
   );
 }
 

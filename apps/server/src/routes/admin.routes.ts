@@ -1,16 +1,17 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
-import { ADMIN_ROLES, JOB_STATUSES, REFUND_LIMIT_FILS, normalizePhone, type AdminRole, type JobStatus } from "@petals/shared";
+import { ADMIN_ROLES, createAdminSchema, JOB_STATUSES, REFUND_LIMIT_FILS, normalizePhone, type AdminRole, type JobStatus } from "@petals/shared";
 import type { AppContext } from "../context";
 import { bookings, invoices, users } from "../db/schema";
 import { AppError } from "../lib/errors";
 import { addDays, fromLocal } from "../lib/time";
+import { changeOwnPassword, setOwnTwoFactor } from "../modules/auth/admin.service";
 import { requireAuth, requirePermission } from "../modules/auth/middleware";
 import { bookingDetail, cancelBooking, createBooking, findOrCreateCustomer, rescheduleBooking, retryPayment } from "../modules/bookings/booking.service";
 import { getBooking, logEvent, transition } from "../modules/bookings/booking.state";
 import { quote, quoteToJson } from "../modules/catalog/catalog.service";
-import { adminCatalog, deleteTimeRule, inviteStaff, listAudit, listPromotions, listStaff, saveAddon, savePromotion, saveService, saveTimeRule, saveZone, updateStaff } from "../modules/catalog/catalog.admin";
+import { adminCatalog, deleteStaff, deleteTimeRule, inviteStaff, listAudit, listPromotions, listStaff, saveAddon, savePromotion, saveService, saveTimeRule, saveZone, updateStaff } from "../modules/catalog/catalog.admin";
 import { affiliateDetail, listAffiliates, recordAffiliatePayout, saveAffiliate } from "../modules/affiliates/affiliate.service";
 import { assignPartner, broadcastOffer, rankCandidates, unassignPartner } from "../modules/dispatch/dispatch.service";
 import { markPaid, refundBooking } from "../modules/money/payment.service";
@@ -463,6 +464,21 @@ export function adminRoutes(ctx: AppContext): Router {
   r.patch("/v1/admin/staff/:id", staffOnly, async (req, res) => {
     const input = z.object({ adminRole: z.enum(ADMIN_ROLES).optional(), disabled: z.boolean().optional() }).parse(req.body);
     await updateStaff(ctx, admin(req), req.params.id, input);
+    res.status(204).end();
+  });
+  r.delete("/v1/admin/staff/:id", staffOnly, async (req, res) => {
+    await deleteStaff(ctx, admin(req), z.string().uuid().parse(req.params.id));
+    res.status(204).end();
+  });
+  // Any admin, for their own sign-in only.
+  r.put("/v1/admin/me/2fa", async (req, res) => {
+    const input = z.object({ enabled: z.boolean(), password: z.string().max(200).optional(), code: z.string().max(10).optional() }).parse(req.body);
+    await setOwnTwoFactor(ctx, req.auth!.sub, { ...input, ip: req.ip });
+    res.status(204).end();
+  });
+  r.put("/v1/admin/me/password", async (req, res) => {
+    const input = z.object({ currentPassword: z.string().max(200), newPassword: createAdminSchema.shape.password }).parse(req.body);
+    await changeOwnPassword(ctx, req.auth!.sub, { ...input, ip: req.ip });
     res.status(204).end();
   });
   r.get("/v1/admin/audit", async (_req, res) => res.json(await listAudit(ctx)));

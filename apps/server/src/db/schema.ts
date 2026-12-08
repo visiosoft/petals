@@ -54,6 +54,8 @@ export const adminCredentials = pgTable("admin_credentials", {
   /** AES-256-GCM encrypted base32 TOTP secret. */
   totpSecretEnc: text(),
   totpEnabledAt: timestamp({ withTimezone: true }),
+  /** Set when the admin turned two-step verification off for their own sign-in. */
+  totpDisabledAt: timestamp({ withTimezone: true }),
   /** Last accepted TOTP time step — stops a code being used twice. */
   lastTotpStep: bigint({ mode: "number" }),
   failedAttempts: integer().notNull().default(0),

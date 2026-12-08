@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
-import { addons, adminCredentials, auditLog, promotions, services, timeRules, users, zones } from "../../db/schema";
+import { addons, adminCredentials, auditLog, promotions, refreshTokens, services, timeRules, users, zones } from "../../db/schema";
 import { randomToken } from "../../lib/crypto";
 import { AppError } from "../../lib/errors";
 import { audit, createAdmin } from "../auth/admin.service";
@@ -90,7 +90,7 @@ export async function listStaff(ctx: AppContext) {
     .from(adminCredentials)
     .innerJoin(users, eq(users.id, adminCredentials.userId))
     .orderBy(asc(users.name));
-  return rows.map(({ u, c }) => ({ id: u.id, name: u.name, email: u.email, status: u.status, adminRole: c.adminRole, twoFactor: !!c.totpEnabledAt, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt }));
+  return rows.map(({ u, c }) => ({ id: u.id, name: u.name, email: u.email, status: u.status, adminRole: c.adminRole, twoFactor: !!c.totpEnabledAt, twoFactorOff: !!c.totpDisabledAt, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt }));
 }
 
 /** Creates a staff account and returns a one-time temporary password to hand over. */
@@ -105,6 +105,20 @@ export async function updateStaff(ctx: AppContext, a: Admin, id: string, input: 
   if (input.adminRole) await ctx.db.update(adminCredentials).set({ adminRole: input.adminRole }).where(eq(adminCredentials.userId, id));
   if (input.disabled != null) await ctx.db.update(users).set({ status: input.disabled ? "suspended" : "active" }).where(eq(users.id, id));
   await log(ctx, a, "staff.updated", "user", id, input);
+}
+
+/**
+ * Removes a staff account: no more sign-in, and the email can be invited again.
+ * The person's row stays so past actions still show who did them.
+ */
+export async function deleteStaff(ctx: AppContext, a: Admin, id: string) {
+  if (id === a.id) throw new AppError(400, "cannot_change_self", "You can't delete yourself");
+  const user = await ctx.db.query.users.findFirst({ where: and(eq(users.id, id), eq(users.role, "admin")) });
+  const [removed] = user ? await ctx.db.delete(adminCredentials).where(eq(adminCredentials.userId, id)).returning() : [];
+  if (!user || !removed) throw new AppError(404, "not_found", "Staff member not found");
+  await ctx.db.update(users).set({ email: null, status: "suspended" }).where(eq(users.id, id));
+  await ctx.db.update(refreshTokens).set({ revokedAt: ctx.now() }).where(and(eq(refreshTokens.userId, id), isNull(refreshTokens.revokedAt)));
+  await log(ctx, a, "staff.deleted", "user", id, { email: user.email, adminRole: removed.adminRole });
 }
 
 export async function listAudit(ctx: AppContext, limit = 200) {
