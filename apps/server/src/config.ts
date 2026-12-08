@@ -70,6 +70,14 @@ const envSchema = z.object({
   /** Run the background worker inside the API process (simplest setup). */
   RUN_WORKER: z.enum(["true", "false"]).default("true"),
 
+  /**
+   * Sign-in for app store reviewers, who can't receive a text: this number gets this code.
+   * Off unless both are set. Only a 555-01XX number (reserved for fiction) is accepted,
+   * so it can never open a real person's account.
+   */
+  REVIEW_PHONE: z.string().regex(/^\+1\d{3}55501\d{2}$/, "must be a +1…55501XX test number").optional(),
+  REVIEW_CODE: z.string().regex(/^\d{6}$/, "must be 6 digits").optional(),
+
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   OTP_RESEND_SECONDS: z.coerce.number().int().positive().default(60),
   OTP_MAX_PER_HOUR: z.coerce.number().int().positive().default(5),
@@ -97,6 +105,7 @@ export interface Config {
   publicUrl: string;
   adminWebUrl: string;
   privacyEmail?: string;
+  review?: { phone: string; code: string };
   mail: { host?: string; port: number; user?: string; password?: string; from?: string };
   customerWebUrl?: string;
   adminDistDir: string;
@@ -167,6 +176,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: (e.PUBLIC_URL ?? (e.NODE_ENV === "development" && lanAddress() ? `http://${lanAddress()}:${e.PORT}` : `http://localhost:${e.PORT}`)).replace(/\/$/, ""),
     adminWebUrl: (e.ADMIN_WEB_URL ?? (isProd ? e.PUBLIC_URL! : "http://localhost:5173")).replace(/\/$/, ""),
     privacyEmail: e.PRIVACY_EMAIL,
+    review: e.REVIEW_PHONE && e.REVIEW_CODE ? { phone: e.REVIEW_PHONE, code: e.REVIEW_CODE } : undefined,
     mail: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, password: e.SMTP_PASSWORD, from: e.MAIL_FROM ?? e.SMTP_USER },
     customerWebUrl: e.CUSTOMER_WEB_URL?.replace(/\/$/, ""),
     adminDistDir: e.ADMIN_DIST_DIR,

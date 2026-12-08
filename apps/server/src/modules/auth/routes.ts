@@ -5,7 +5,7 @@ import { AppError } from "../../lib/errors";
 import { adminPasswordStep, adminTotpStep } from "./admin.service";
 import { requestOtp, verifyOtp } from "./otp.service";
 import { issueSession, revokeRefreshToken, rotateRefreshToken } from "./session.service";
-import { ensurePartnerProfile } from "../partners/partner.service";
+import { approveReviewPartner, ensurePartnerProfile } from "../partners/partner.service";
 import { ensureReferralCode, myBusinesses } from "../customers/customer.service";
 
 /** The admin web keeps its refresh token in this httpOnly cookie, never in JavaScript. */
@@ -35,8 +35,14 @@ export function authRoutes(ctx: AppContext): Router {
   r.post("/v1/auth/otp/verify", async (req, res) => {
     const input = otpVerifySchema.parse(req.body);
     const { user, isNew } = await verifyOtp(ctx, input);
-    if (user.role === "partner") await ensurePartnerProfile(ctx, user.id);
-    else {
+    if (user.role === "partner") {
+      await ensurePartnerProfile(ctx, user.id);
+      if (ctx.config.review?.phone === user.phone) {
+        await approveReviewPartner(ctx, user.id);
+        user.name = "Store Reviewer";
+        user.status = "active";
+      }
+    } else {
       await ensureReferralCode(ctx, user.id);
       await myBusinesses(ctx, user.id); // accepts business invites sent to this phone
     }

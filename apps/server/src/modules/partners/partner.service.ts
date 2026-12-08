@@ -67,6 +67,15 @@ export async function ensurePartnerProfile(ctx: AppContext, userId: string) {
 }
 
 /**
+ * The store reviewer gets an approved account straight away. It has no skills or service
+ * areas, so it is never offered a real customer's job.
+ */
+export async function approveReviewPartner(ctx: AppContext, userId: string) {
+  await ctx.db.update(users).set({ name: "Store Reviewer", status: "active" }).where(eq(users.id, userId));
+  await ctx.db.update(partnerProfiles).set({ fullName: "Store Reviewer", applicationStatus: "approved" }).where(eq(partnerProfiles.userId, userId));
+}
+
+/**
  * The office adds a cleaner. They sign in to the partner app with this number, finish sign-up
  * (documents, bank, training) and are approved like any other applicant.
  */

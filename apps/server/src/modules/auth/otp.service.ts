@@ -54,7 +54,9 @@ export async function requestOtp(ctx: AppContext, input: { phone: string; role: 
     .set({ consumedAt: now })
     .where(and(eq(otpCodes.phone, phone), eq(otpCodes.purpose, purpose), isNull(otpCodes.consumedAt)));
 
-  const code = randomOtp();
+  // The store reviewer's number has a fixed code and is never texted. All limits still apply.
+  const reviewer = ctx.config.review?.phone === phone ? ctx.config.review : undefined;
+  const code = reviewer?.code ?? randomOtp();
   const [row] = await ctx.db
     .insert(otpCodes)
     .values({
@@ -68,7 +70,7 @@ export async function requestOtp(ctx: AppContext, input: { phone: string; role: 
     .returning({ id: otpCodes.id });
 
   try {
-    const result = await ctx.sms.send(phone, otpMessage(code, locale));
+    const result = reviewer ? {} as { providerMessageId?: string } : await ctx.sms.send(phone, otpMessage(code, locale));
     ctx.logger.info({ to: maskPhone(phone), provider: ctx.sms.name, messageId: result.providerMessageId }, "otp sent");
   } catch (err) {
     await ctx.db.delete(otpCodes).where(eq(otpCodes.id, row!.id)); // don't count a failed send against the limits
@@ -81,7 +83,7 @@ export async function requestOtp(ctx: AppContext, input: { phone: string; role: 
     sent: true as const,
     expiresInSeconds: ctx.config.otp.ttlSeconds,
     resendInSeconds: ctx.config.otp.resendSeconds,
-    ...(ctx.sms.name === "console" && !ctx.config.isProd && { devCode: code }),
+    ...(!reviewer && ctx.sms.name === "console" && !ctx.config.isProd && { devCode: code }),
   };
 }
 

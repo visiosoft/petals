@@ -63,4 +63,4 @@ Play reviews this separately and often rejects the first attempt.
 
 ## Review access
 
-Reviewers need to sign in. Both apps use texted codes, so the hosted server needs a test customer and a test approved cleaner with a fixed code, limited to those two numbers. Not built yet.
+Reviewers need to sign in. Both apps use texted codes, so set `REVIEW_PHONE` and `REVIEW_CODE` on the server. That number signs in with that code, and as a cleaner is approved automatically with no skills or areas, so it gets no real jobs. Remove both after review.
