@@ -4,7 +4,7 @@ import { loadConfig, type Config } from "./config";
 import type { AppContext } from "./context";
 import { createDb, type DbHandle } from "./db/client";
 import { FanoutBus } from "./lib/bus";
-import { ConsolePushSender, ExpoPushSender } from "./lib/push";
+import { ConsolePushSender, ExpoPushSender, FcmPushSender, RoutingPushSender, parseServiceAccount, type PushSender } from "./lib/push";
 import { LocalStorage } from "./lib/storage";
 import { DevPaymentProvider, StripePaymentProvider, type PaymentProvider } from "./payments/provider";
 import { createMailer } from "./lib/mail";
@@ -45,7 +45,7 @@ export async function bootstrap(overrides: Partial<Config> = {}): Promise<{ ctx:
     dbKind: handle.kind,
     sms: createSmsProvider(config, logger),
     mail: createMailer(config),
-    push: config.push.provider === "expo" ? new ExpoPushSender(logger, config.push.expoAccessToken) : new ConsolePushSender(logger),
+    push: createPushSender(config, logger),
     payments: createPaymentProvider(config),
     storage: new LocalStorage(path.resolve(config.uploadsDir), config.publicUrl, config.jwtAccessSecret),
     bus,
@@ -54,4 +54,10 @@ export async function bootstrap(overrides: Partial<Config> = {}): Promise<{ ctx:
   };
   registerAllJobs();
   return { ctx, handle, bus };
+}
+
+function createPushSender(config: Config, logger: Logger): PushSender {
+  const expo = new ExpoPushSender(logger, config.push.expoAccessToken);
+  if (config.push.provider === "fcm") return new RoutingPushSender(expo, new FcmPushSender(logger, parseServiceAccount(config.push.fcmServiceAccount!)));
+  return config.push.provider === "expo" ? expo : new ConsolePushSender(logger);
 }

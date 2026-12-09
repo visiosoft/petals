@@ -32,10 +32,11 @@ export async function registerPush(api: ApiClient, onOpenBooking: (bookingId: st
       if (typeof bookingId === "string") onOpenBooking(bookingId);
     });
     try {
-      const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-      await api.post("/v1/me/push-token", { token: data, platform: Platform.OS === "ios" ? "ios" : "android" });
+      // Android: the Firebase device token (the server sends through Firebase). iPhone: an Expo token.
+      const token = Platform.OS === "android" ? (await Notifications.getDevicePushTokenAsync()).data : (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+      if (typeof token === "string") await api.post("/v1/me/push-token", { token, platform: Platform.OS === "ios" ? "ios" : "android" });
     } catch {
-      // No EAS project id (Expo Go / unconfigured build): push isn't available.
+      // No Firebase file in this build (or Expo Go): push isn't available.
     }
     return () => sub.remove();
   } catch {

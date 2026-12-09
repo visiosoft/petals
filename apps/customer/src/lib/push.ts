@@ -56,8 +56,9 @@ export async function registerPushToken(api: Api) {
       await Notifications.setNotificationChannelAsync("default", { name: "Petals", importance: Notifications.AndroidImportance.HIGH });
     }
     const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
-    const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    await api.post("/v1/me/push-token", { token: token.data, platform: Platform.OS === "ios" ? "ios" : "android" });
+    // Android: the Firebase device token (the server sends through Firebase). iPhone: an Expo token.
+    const token = Platform.OS === "android" ? (await Notifications.getDevicePushTokenAsync()).data : (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+    if (typeof token === "string") await api.post("/v1/me/push-token", { token, platform: Platform.OS === "ios" ? "ios" : "android" });
   } catch {
     // No project id, Expo Go, simulator, offline… skip quietly.
   }

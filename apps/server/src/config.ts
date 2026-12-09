@@ -63,7 +63,9 @@ const envSchema = z.object({
   /** Google Routes API key for traffic-aware arrival times. Without it, times are straight-line estimates. */
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
   /** Expo push. Leave empty in development to print pushes to the log. */
-  PUSH_PROVIDER: z.enum(["console", "expo"]).default("console"),
+  PUSH_PROVIDER: z.enum(["console", "expo", "fcm"]).default("console"),
+  /** Firebase service account key (JSON or base64 JSON) for Android push. Needed when PUSH_PROVIDER=fcm. */
+  FCM_SERVICE_ACCOUNT: z.string().optional(),
   EXPO_ACCESS_TOKEN: z.string().optional(),
   /** Admin two-step verification. Can only be turned off outside production (demos). */
   ADMIN_REQUIRE_2FA: z.enum(["true", "false"]).default("true"),
@@ -111,7 +113,7 @@ export interface Config {
   adminDistDir: string;
   uploadsDir: string;
   stripe: { secretKey?: string; webhookSecret?: string };
-  push: { provider: "console" | "expo"; expoAccessToken?: string };
+  push: { provider: "console" | "expo" | "fcm"; expoAccessToken?: string; fcmServiceAccount?: string };
   runWorker: boolean;
   adminRequire2fa: boolean;
   googleMapsServerKey?: string;
@@ -152,6 +154,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     if (!e.QUO_API_KEY) missing.push("QUO_API_KEY");
     if (!e.QUO_FROM) missing.push("QUO_FROM");
   }
+  if (e.PUSH_PROVIDER === "fcm" && !e.FCM_SERVICE_ACCOUNT) missing.push("FCM_SERVICE_ACCOUNT");
   if (e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET) missing.push("STRIPE_WEBHOOK_SECRET");
   if (isProd && !e.STRIPE_SECRET_KEY) missing.push("STRIPE_SECRET_KEY");
   if (isProd && !e.PUBLIC_URL) missing.push("PUBLIC_URL");
@@ -182,7 +185,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     adminDistDir: e.ADMIN_DIST_DIR,
     uploadsDir: e.UPLOADS_DIR,
     stripe: { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET },
-    push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN },
+    push: { provider: e.PUSH_PROVIDER, expoAccessToken: e.EXPO_ACCESS_TOKEN, fcmServiceAccount: e.FCM_SERVICE_ACCOUNT },
     runWorker: e.RUN_WORKER === "true",
     adminRequire2fa: e.ADMIN_REQUIRE_2FA === "true",
     googleMapsServerKey: e.GOOGLE_MAPS_SERVER_KEY,
