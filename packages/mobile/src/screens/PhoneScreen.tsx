@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { ApiRequestError } from "@petals/api-client";
 import { normalizePhone } from "@petals/shared";
 import { useAuth } from "../auth";
 import { useLocale } from "../locale";
@@ -11,6 +12,8 @@ export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCod
   const { t, err, locale, toggle } = useLocale();
   const theme = useTheme();
   const [input, setInput] = useState("");
+  const [email, setEmail] = useState("");
+  const [smsFailed, setSmsFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -20,9 +23,10 @@ export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCod
     setBusy(true);
     setError(null);
     try {
-      const res = await api.requestOtp({ phone, role, locale });
+      const res = await api.requestOtp({ phone, role, locale, ...(smsFailed && email.trim() && { email: email.trim() }) });
       onCodeSent(phone, res.devCode);
     } catch (e) {
+      if (e instanceof ApiRequestError && e.code === "sms_failed") setSmsFailed(true);
       setError(err(e));
     } finally {
       setBusy(false);
@@ -57,6 +61,22 @@ export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCod
         onSubmitEditing={submit}
         error={error}
       />
+      {smsFailed && (
+        <View style={{ gap: 8, marginTop: 8 }}>
+          <T muted>{t("auth.phone.emailFallbackPrompt")}</T>
+          <Field
+            label={t("auth.phone.emailLabel")}
+            placeholder={t("auth.phone.emailPlaceholder")}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            autoComplete="email"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+            onSubmitEditing={submit}
+          />
+        </View>
+      )}
       <ErrorBanner message={error} />
     </Screen>
   );
