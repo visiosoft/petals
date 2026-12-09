@@ -57,6 +57,13 @@
       "when": 1796739848098,
       "tag": "0007_perfect_shatterstar",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796816496878,
+      "tag": "0008_low_rawhide_kid",
+      "breakpoints": true
     }
   ]
 }

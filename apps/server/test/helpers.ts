@@ -10,10 +10,11 @@ import { ConsolePushSender } from "../src/lib/push";
 import { LocalStorage } from "../src/lib/storage";
 import { DevPaymentProvider } from "../src/payments/provider";
 import { ConsoleSmsProvider, type SmsProvider } from "../src/sms";
+import type { Mailer } from "../src/lib/mail";
 import { createApp } from "../src/app";
 import { registerAllJobs } from "../src/jobs";
 
-export async function createTestApp(opts: { sms?: SmsProvider; env?: Record<string, string> } = {}) {
+export async function createTestApp(opts: { sms?: SmsProvider; env?: Record<string, string>; mail?: Mailer } = {}) {
   const config = loadConfig({ NODE_ENV: "test", CORS_ORIGINS: "http://localhost:5173", ...opts.env });
   const handle = await createDb({ pgliteDir: "memory://" });
   await handle.migrate();
@@ -26,7 +27,7 @@ export async function createTestApp(opts: { sms?: SmsProvider; env?: Record<stri
     db: handle.db,
     dbKind: handle.kind,
     sms,
-    mail: { enabled: false, send: async () => {} },
+    mail: opts.mail ?? { enabled: false, send: async () => {} },
     push,
     payments: new DevPaymentProvider(config.publicUrl),
     storage: new LocalStorage(mkdtempSync(path.join(tmpdir(), "petals-test-")), config.publicUrl, config.jwtAccessSecret),

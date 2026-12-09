@@ -28,6 +28,8 @@ export const otpRequestSchema = z.object({
   role: appRoleSchema,
   /** Language of the SMS. */
   locale: localeSchema.default("en"),
+  /** Where to email the code if texting fails. Only used the first time this phone signs in, or when it has no email saved. */
+  email: z.string().trim().toLowerCase().email().optional(),
 });
 export type OtpRequest = z.input<typeof otpRequestSchema>;
 

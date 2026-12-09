@@ -71,6 +71,8 @@ export const otpCodes = pgTable(
     purpose: otpPurpose().notNull(),
     /** HMAC-SHA256 of phone + purpose + code. The code itself is never stored. */
     codeHash: text().notNull(),
+    /** Where the code was actually sent, when it went by email instead of text. */
+    emailedTo: text(),
     attempts: integer().notNull().default(0),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     consumedAt: timestamp({ withTimezone: true }),
