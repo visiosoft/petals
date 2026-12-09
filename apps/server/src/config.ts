@@ -79,6 +79,11 @@ const envSchema = z.object({
    */
   REVIEW_PHONE: z.string().regex(/^\+1\d{3}55501\d{2}$/, "must be a +1…55501XX test number").optional(),
   REVIEW_CODE: z.string().regex(/^\d{6}$/, "must be 6 digits").optional(),
+  /**
+   * More fake numbers with fixed codes, for testing without a texting account — never a real
+   * person's number. "+1…55501XX:NNNNNN,+1…55501YY:NNNNNN". Works for customer and partner sign-in.
+   */
+  TEST_PHONES: z.string().optional(),
 
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   OTP_RESEND_SECONDS: z.coerce.number().int().positive().default(60),
@@ -108,6 +113,7 @@ export interface Config {
   adminWebUrl: string;
   privacyEmail?: string;
   review?: { phone: string; code: string };
+  testPhones: Map<string, string>;
   mail: { host?: string; port: number; user?: string; password?: string; from?: string };
   customerWebUrl?: string;
   adminDistDir: string;
@@ -180,6 +186,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     adminWebUrl: (e.ADMIN_WEB_URL ?? (isProd ? e.PUBLIC_URL! : "http://localhost:5173")).replace(/\/$/, ""),
     privacyEmail: e.PRIVACY_EMAIL,
     review: e.REVIEW_PHONE && e.REVIEW_CODE ? { phone: e.REVIEW_PHONE, code: e.REVIEW_CODE } : undefined,
+    testPhones: parseTestPhones(e.TEST_PHONES, isProd),
     mail: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, password: e.SMTP_PASSWORD, from: e.MAIL_FROM ?? e.SMTP_USER },
     customerWebUrl: e.CUSTOMER_WEB_URL?.replace(/\/$/, ""),
     adminDistDir: e.ADMIN_DIST_DIR,
@@ -190,4 +197,19 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     adminRequire2fa: e.ADMIN_REQUIRE_2FA === "true",
     googleMapsServerKey: e.GOOGLE_MAPS_SERVER_KEY,
   };
+}
+
+/** Only +1…55501XX (the block reserved for fiction) can ever get a free pass, even if entered wrong. */
+function parseTestPhones(raw: string | undefined, isProd: boolean): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!raw) return map;
+  for (const pair of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const [phone, code] = pair.split(":");
+    if (!phone || !code || !/^\+1\d{3}55501\d{2}$/.test(phone) || !/^\d{6}$/.test(code)) {
+      throw new Error(`TEST_PHONES: bad entry "${pair}" — use +1…55501XX:NNNNNN`);
+    }
+    map.set(phone, code);
+  }
+  if (map.size && isProd) throw new Error("TEST_PHONES is for testing only and must stay empty when NODE_ENV=production");
+  return map;
 }

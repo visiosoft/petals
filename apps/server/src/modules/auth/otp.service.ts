@@ -55,7 +55,8 @@ export async function requestOtp(ctx: AppContext, input: { phone: string; role: 
     .where(and(eq(otpCodes.phone, phone), eq(otpCodes.purpose, purpose), isNull(otpCodes.consumedAt)));
 
   // The store reviewer's number has a fixed code and is never texted. All limits still apply.
-  const reviewer = ctx.config.review?.phone === phone ? ctx.config.review : undefined;
+  const fixed = ctx.config.review?.phone === phone ? ctx.config.review.code : ctx.config.testPhones.get(phone);
+  const reviewer = fixed ? { code: fixed } : undefined;
   const code = reviewer?.code ?? randomOtp();
   const [row] = await ctx.db
     .insert(otpCodes)
