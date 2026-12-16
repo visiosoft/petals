@@ -60,6 +60,9 @@ export const adminCredentials = pgTable("admin_credentials", {
   lastTotpStep: bigint({ mode: "number" }),
   failedAttempts: integer().notNull().default(0),
   lockedUntil: timestamp({ withTimezone: true }),
+  /** HMAC of a one-time link for setting or resetting the password; cleared once used or expired. */
+  resetTokenHash: text(),
+  resetTokenExpiresAt: timestamp({ withTimezone: true }),
   ...timestamps,
 });
 

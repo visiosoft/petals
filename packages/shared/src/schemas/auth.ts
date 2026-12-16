@@ -59,6 +59,17 @@ export const admin2faSchema = z.object({
 });
 export type Admin2fa = z.input<typeof admin2faSchema>;
 
+export const adminForgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+});
+export type AdminForgotPassword = z.input<typeof adminForgotPasswordSchema>;
+
+export const adminResetPasswordSchema = z.object({
+  token: z.string().min(20),
+  password: z.string().min(10).max(200),
+});
+export type AdminResetPassword = z.input<typeof adminResetPasswordSchema>;
+
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   locale: localeSchema.optional(),

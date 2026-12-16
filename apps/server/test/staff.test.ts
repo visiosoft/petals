@@ -49,20 +49,48 @@ describe("staff accounts", () => {
     await request(t.app).post("/v1/admin/auth/login").send({ email, password: "another-long-password" }).expect(200);
   });
 
-  it("emails the sign-in details to new staff, and says when it couldn't", async () => {
+  it("emails new staff a link to set their own password, and hands over a temporary one when it couldn't", async () => {
     const owner = await adminSession(t);
     const invite = async (email: string) => (await request(t.app).post("/v1/admin/staff").set(owner.auth).send({ email, name: "Sam", adminRole: "ops" }).expect(201)).body;
-    expect((await invite("a@example.com")).emailed).toBe(false);
+    const noMail = await invite("a@example.com");
+    expect(noMail.emailed).toBe(false);
+    expect(noMail.temporaryPassword).toBeTruthy();
 
     const sent: { to: string; text: string }[] = [];
     t.ctx.mail = { enabled: true, send: async (m) => void sent.push(m) };
     const made = await invite("b@example.com");
     expect(made.emailed).toBe(true);
+    expect(made.temporaryPassword).toBeUndefined();
     expect(sent[0]).toMatchObject({ to: "b@example.com" });
-    expect(sent[0]!.text).toContain(made.temporaryPassword);
+    expect(sent[0]!.text).toContain("/reset-password?token=");
 
     t.ctx.mail = { enabled: true, send: async () => Promise.reject(new Error("down")) };
-    expect((await invite("c@example.com")).emailed).toBe(false);
+    const failed = await invite("c@example.com");
+    expect(failed.emailed).toBe(false);
+    expect(failed.temporaryPassword).toBeTruthy();
+  });
+
+  it("lets a locked-out admin set a new password from the emailed link, and sign in with it", async () => {
+    const owner = await adminSession(t);
+    const email = "needs-reset@example.com";
+    await request(t.app).post("/v1/admin/staff").set(owner.auth).send({ email, name: "Reset Me", adminRole: "ops" }).expect(201);
+
+    const sent: { to: string; text: string }[] = [];
+    t.ctx.mail = { enabled: true, send: async (m) => void sent.push(m) };
+    await request(t.app).post("/v1/admin/auth/forgot-password").send({ email: "unknown@example.com" }).expect(204);
+    expect(sent).toHaveLength(0); // never leaks whether an email exists
+
+    await request(t.app).post("/v1/admin/auth/forgot-password").send({ email }).expect(204);
+    expect(sent).toHaveLength(1);
+    const token = new URL(sent[0]!.text.match(/https?:\/\/\S+/)![0]).searchParams.get("token")!;
+
+    await request(t.app).post("/v1/admin/auth/reset-password").send({ token: "wrong-token-wrong-token-wrong-token", password: "a-brand-new-password" }).expect(400);
+    await request(t.app).post("/v1/admin/auth/reset-password").send({ token, password: "a-brand-new-password" }).expect(204);
+    // Single use.
+    await request(t.app).post("/v1/admin/auth/reset-password").send({ token, password: "another-password-again" }).expect(400);
+
+    const signedIn = await request(t.app).post("/v1/admin/auth/login").send({ email, password: "a-brand-new-password" }).expect(200);
+    expect(signedIn.body.step).toBe("2fa_setup");
   });
 
   it("changes an admin's own sign-in email", async () => {

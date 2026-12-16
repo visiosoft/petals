@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { AdminRole } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { adminCredentials, auditLog, refreshTokens, users, type User } from "../../db/schema";
-import { decrypt, dummyPasswordHash, encrypt, hashPassword, verifyPassword } from "../../lib/crypto";
+import { decrypt, dummyPasswordHash, encrypt, hashPassword, hmacSha256, randomToken, verifyPassword } from "../../lib/crypto";
 import { AppError } from "../../lib/errors";
 import { generateTotpSecret, otpauthUrl, verifyTotp } from "../../lib/totp";
 import { signChallengeToken, verifyChallengeToken } from "./session.service";
@@ -160,6 +160,52 @@ export async function resetAdmin(ctx: AppContext, input: { email: string; passwo
     meta: { reset2fa: input.reset2fa },
   });
   return user;
+}
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+const hashResetToken = (ctx: AppContext, token: string) => hmacSha256(ctx.config.otpPepper, `admin_reset:${token}`);
+
+/** Emails a one-time link to set a new password. Always succeeds, so a stranger can't learn whether the email exists. */
+export async function requestPasswordReset(ctx: AppContext, email: string): Promise<void> {
+  const user = await ctx.db.query.users.findFirst({ where: eq(users.email, email) });
+  if (!user || user.role !== "admin" || !ctx.mail.enabled) return;
+  await issuePasswordSetLink(ctx, { userId: user.id, email, name: user.name ?? "there", isNewAccount: false });
+  await audit(ctx, { actorId: user.id, actorRole: "admin", action: "admin.password_reset_requested", entity: "user", entityId: user.id });
+}
+
+/** Stores a fresh one-time token for this admin and emails them the link to use it. Caller checks ctx.mail.enabled first. */
+export async function issuePasswordSetLink(ctx: AppContext, input: { userId: string; email: string; name: string; isNewAccount: boolean }): Promise<void> {
+  const token = randomToken(32);
+  await ctx.db
+    .update(adminCredentials)
+    .set({ resetTokenHash: hashResetToken(ctx, token), resetTokenExpiresAt: new Date(ctx.now().getTime() + RESET_TOKEN_TTL_MS) })
+    .where(eq(adminCredentials.userId, input.userId));
+  const link = `${ctx.config.adminWebUrl}/reset-password?token=${token}`;
+  await ctx.mail.send({
+    to: input.email,
+    subject: input.isNewAccount ? "Set your Petals admin password" : "Reset your Petals admin password",
+    text: [
+      `Hi ${input.name},`,
+      "",
+      input.isNewAccount ? "An account has been created for you in Petals admin. Set your password to get started:" : "Set a new password for your Petals admin account:",
+      "",
+      link,
+      "",
+      "This link works once and expires in 1 hour. If you didn't request this, you can ignore this email.",
+    ].join("\n"),
+  });
+}
+
+/** Completes a reset: checks the one-time token, sets the new password, and signs the person out everywhere. */
+export async function completePasswordReset(ctx: AppContext, input: { token: string; password: string }): Promise<void> {
+  const cred = await ctx.db.query.adminCredentials.findFirst({ where: eq(adminCredentials.resetTokenHash, hashResetToken(ctx, input.token)) });
+  if (!cred || !cred.resetTokenExpiresAt || cred.resetTokenExpiresAt <= ctx.now()) throw new AppError(400, "invalid_token", "This link has expired or was already used");
+  await ctx.db
+    .update(adminCredentials)
+    .set({ passwordHash: await hashPassword(input.password), resetTokenHash: null, resetTokenExpiresAt: null, failedAttempts: 0, lockedUntil: null })
+    .where(eq(adminCredentials.userId, cred.userId));
+  await ctx.db.update(refreshTokens).set({ revokedAt: ctx.now() }).where(and(eq(refreshTokens.userId, cred.userId), isNull(refreshTokens.revokedAt)));
+  await audit(ctx, { actorId: cred.userId, actorRole: "admin", action: "admin.password_reset", entity: "user", entityId: cred.userId });
 }
 
 /** Creates an admin (used by the seed script; later by Settings › Roles). */

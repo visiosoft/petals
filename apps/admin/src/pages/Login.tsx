@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import { api, useAuth } from "../auth";
 import { useLocale } from "../locale";
 import { AuthCard } from "./AuthCard";
+import { PasswordInput } from "../components/Field";
 
 export function LoginPage() {
   const { t, err } = useLocale();
@@ -39,12 +41,13 @@ export function LoginPage() {
         </label>
         <label className="field">
           <span className="label">{t("admin.login.password")}</span>
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>
           {busy ? t("common.loading") : t("admin.login.submit")}
         </button>
+        <Link to="/forgot-password" className="link">{t("admin.login.forgot")}</Link>
       </form>
     </AuthCard>
   );

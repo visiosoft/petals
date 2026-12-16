@@ -6,6 +6,8 @@ import { AuthProvider, useAuth } from "./auth";
 import { LocaleProvider, useLocale } from "./locale";
 import { LoginPage } from "./pages/Login";
 import { TwoFactorPage } from "./pages/TwoFactor";
+import { ForgotPasswordPage } from "./pages/ForgotPassword";
+import { ResetPasswordPage } from "./pages/ResetPassword";
 import { Shell } from "./pages/Shell";
 import { OverviewPage } from "./pages/Overview";
 import { LiveOpsPage } from "./pages/LiveOps";
@@ -55,6 +57,8 @@ createRoot(document.getElementById("root")!).render(
           <Routes>
             <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
             <Route path="/login/2fa" element={<PublicOnly><TwoFactorPage /></PublicOnly>} />
+            <Route path="/forgot-password" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
+            <Route path="/reset-password" element={<PublicOnly><ResetPasswordPage /></PublicOnly>} />
             <Route element={<Protected><Shell /></Protected>}>
               <Route index element={<OverviewPage />} />
               <Route path="live" element={<LiveOpsPage />} />

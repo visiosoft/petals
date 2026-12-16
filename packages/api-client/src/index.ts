@@ -1,6 +1,8 @@
 import type {
   Admin2fa,
+  AdminForgotPassword,
   AdminLogin,
+  AdminResetPassword,
   ApiError,
   AuthTokens,
   OtpRequest,
@@ -125,6 +127,8 @@ export function createApiClient(opts: ApiClientOptions) {
     // Admin (email + password + TOTP)
     adminLogin: (input: AdminLogin) => request<AdminLoginResult>("POST", "/v1/admin/auth/login", input),
     adminVerify2fa: (input: Admin2fa) => request<SessionResult>("POST", "/v1/admin/auth/2fa", input),
+    adminForgotPassword: (input: AdminForgotPassword) => request<void>("POST", "/v1/admin/auth/forgot-password", input),
+    adminResetPassword: (input: AdminResetPassword) => request<void>("POST", "/v1/admin/auth/reset-password", input),
   };
 }
 

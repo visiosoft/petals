@@ -4,7 +4,7 @@ import type { AppContext } from "../../context";
 import { addons, adminCredentials, auditLog, promotions, refreshTokens, services, timeRules, users, zones } from "../../db/schema";
 import { randomToken } from "../../lib/crypto";
 import { AppError } from "../../lib/errors";
-import { audit, createAdmin } from "../auth/admin.service";
+import { audit, createAdmin, issuePasswordSetLink } from "../auth/admin.service";
 
 type Admin = { id: string; adminRole: AdminRole };
 const log = (ctx: AppContext, a: Admin, action: string, entity: string, entityId: string, meta?: unknown) =>
@@ -94,8 +94,9 @@ export async function listStaff(ctx: AppContext) {
 }
 
 /**
- * Creates a staff account and emails the sign-in details. The temporary password is also
- * returned, to hand over by another route if the email could not be sent.
+ * Creates a staff account. When email works, they're sent a link to set their own password —
+ * nobody, including this admin, ever sees or hands over a password. Without email, a temporary
+ * one is generated here and must be given to them another way.
  */
 export async function inviteStaff(ctx: AppContext, a: Admin, input: { email: string; name: string; adminRole: AdminRole }) {
   const password = randomToken(15);
@@ -103,28 +104,13 @@ export async function inviteStaff(ctx: AppContext, a: Admin, input: { email: str
   let emailed = false;
   if (ctx.mail.enabled) {
     try {
-      await ctx.mail.send({
-        to: input.email,
-        subject: "Your Petals admin sign-in",
-        text: [
-          `Hi ${input.name},`,
-          "",
-          "An account has been created for you in Petals admin.",
-          "",
-          `Sign in: ${ctx.config.adminWebUrl}`,
-          `Email: ${input.email}`,
-          `Temporary password: ${password}`,
-          "",
-          "After signing in, open Settings > Staff and change your password.",
-          "Don't forward this email.",
-        ].join("\n"),
-      });
+      await issuePasswordSetLink(ctx, { userId: user.id, email: input.email, name: input.name, isNewAccount: true });
       emailed = true;
     } catch (err) {
-      ctx.logger.error({ err, userId: user.id }, "Could not email sign-in details");
+      ctx.logger.error({ err, userId: user.id }, "Could not email the set-password link");
     }
   }
-  return { id: user.id, email: user.email, temporaryPassword: password, emailed };
+  return { id: user.id, email: user.email, temporaryPassword: emailed ? undefined : password, emailed };
 }
 
 export async function updateStaff(ctx: AppContext, a: Admin, id: string, input: { adminRole?: AdminRole; disabled?: boolean }) {

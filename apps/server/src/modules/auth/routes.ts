@@ -1,8 +1,8 @@
 import { Router, type CookieOptions, type Request, type Response } from "express";
-import { admin2faSchema, adminLoginSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "@petals/shared";
+import { admin2faSchema, adminForgotPasswordSchema, adminLoginSchema, adminResetPasswordSchema, otpRequestSchema, otpVerifySchema, refreshSchema } from "@petals/shared";
 import type { AppContext } from "../../context";
 import { AppError } from "../../lib/errors";
-import { adminPasswordStep, adminTotpStep } from "./admin.service";
+import { adminPasswordStep, adminTotpStep, completePasswordReset, requestPasswordReset } from "./admin.service";
 import { requestOtp, verifyOtp } from "./otp.service";
 import { issueSession, revokeRefreshToken, rotateRefreshToken } from "./session.service";
 import { approveReviewPartner, ensurePartnerProfile } from "../partners/partner.service";
@@ -101,6 +101,18 @@ export function authRoutes(ctx: AppContext): Router {
     res.cookie(ADMIN_REFRESH_COOKIE, session.tokens.refreshToken, cookieOptions(ctx));
     const { refreshToken: _omit, ...tokens } = session.tokens;
     res.json({ user: session.user, tokens });
+  });
+
+  r.post("/v1/admin/auth/forgot-password", async (req, res) => {
+    const { email } = adminForgotPasswordSchema.parse(req.body);
+    await requestPasswordReset(ctx, email);
+    res.status(204).end();
+  });
+
+  r.post("/v1/admin/auth/reset-password", async (req, res) => {
+    const input = adminResetPasswordSchema.parse(req.body);
+    await completePasswordReset(ctx, input);
+    res.status(204).end();
   });
 
   return r;

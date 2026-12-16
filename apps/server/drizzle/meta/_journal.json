@@ -64,6 +64,13 @@
       "when": 1796816496878,
       "tag": "0008_low_rawhide_kid",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797422853829,
+      "tag": "0009_next_lightspeed",
+      "breakpoints": true
     }
   ]
 }

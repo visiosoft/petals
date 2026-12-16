@@ -4,7 +4,7 @@ import { ADMIN_PERMISSIONS, ADMIN_ROLES, REFUND_LIMIT_FILS, type AdminPermission
 import type { MessageKey } from "@petals/i18n";
 import { api, useAuth } from "../auth";
 import type { AuditRow, SettingsMap, StaffMember } from "../api/types";
-import { Field, FormGrid, Select, TextInput } from "../components/Field";
+import { Field, FormGrid, PasswordInput, Select, TextInput } from "../components/Field";
 import { Modal } from "../components/Modal";
 import { Table, type Column } from "../components/Table";
 import { Icon } from "../components/Icon";
@@ -153,7 +153,7 @@ function StaffTab() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
   const [turningOff, setTurningOff] = useState<StaffMember | null>(null);
-  const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword: string; emailed: boolean } | null>(null);
+  const [created, setCreated] = useState<{ name: string; email: string; temporaryPassword?: string; emailed: boolean } | null>(null);
   const roleLabel = (r: AdminRole) => t(`admin.role.${r}` as MessageKey);
 
   const patch = (id: string, body: { adminRole?: AdminRole; disabled?: boolean }) => act.run(() => api.patch(`/v1/admin/staff/${id}`, body), () => staff.reload());
@@ -329,7 +329,7 @@ function TurnOffTwoFactorDialog({ needsCode, onClose, onDone }: { needsCode: boo
       <Notice tone="warn">{tr("set.2faOffWarn")}</Notice>
       <FormGrid cols={1}>
         <Field label={tr("set.2faPassword")}>
-          <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         {needsCode && (
           <Field label={tr("set.2faCode")}>
@@ -359,13 +359,13 @@ function ChangePasswordDialog({ onClose, onDone }: { onClose: () => void; onDone
       <Notice tone="info">{tr("set.passwordNote", { n: MIN_PASSWORD })}</Notice>
       <FormGrid cols={1}>
         <Field label={tr("set.passwordCurrent")}>
-          <TextInput type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordInput autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrent(e.target.value)} />
         </Field>
         <Field label={tr("set.passwordNew")}>
-          <TextInput type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNext(e.target.value)} />
+          <PasswordInput autoComplete="new-password" value={newPassword} onChange={(e) => setNext(e.target.value)} />
         </Field>
         <Field label={tr("set.passwordAgain")}>
-          <TextInput type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          <PasswordInput autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         </Field>
       </FormGrid>
     </Modal>
@@ -391,14 +391,14 @@ function ChangeEmailDialog({ onClose, onDone }: { onClose: () => void; onDone: (
           <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Field label={tr("set.passwordCurrent")}>
-          <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
       </FormGrid>
     </Modal>
   );
 }
 
-function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { name: string; email: string; temporaryPassword: string; emailed: boolean }) => void }) {
+function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { name: string; email: string; temporaryPassword?: string; emailed: boolean }) => void }) {
   const tr = useT();
   const { t } = useLocale();
   const act = useAction();
@@ -409,7 +409,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   async function submit() {
     if (!name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) return act.setError(tr("set.inviteInvalid"));
     await act.run(
-      () => api.post<{ id: string; email: string; temporaryPassword: string; emailed: boolean }>("/v1/admin/staff", { name: name.trim(), email: email.trim().toLowerCase(), adminRole: role }),
+      () => api.post<{ id: string; email: string; temporaryPassword?: string; emailed: boolean }>("/v1/admin/staff", { name: name.trim(), email: email.trim().toLowerCase(), adminRole: role }),
       (r) => onCreated({ name: name.trim(), email: r.email, temporaryPassword: r.temporaryPassword, emailed: r.emailed }),
     );
   }
@@ -431,7 +431,7 @@ function InviteDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   );
 }
 
-function TempPasswordDialog({ created, onClose }: { created: { name: string; email: string; temporaryPassword: string; emailed: boolean }; onClose: () => void }) {
+function TempPasswordDialog({ created, onClose }: { created: { name: string; email: string; temporaryPassword?: string; emailed: boolean }; onClose: () => void }) {
   const tr = useT();
   const [copied, setCopied] = useState(false);
   return (
@@ -445,22 +445,28 @@ function TempPasswordDialog({ created, onClose }: { created: { name: string; ema
         </button>
       }
     >
-      <Notice tone={created.emailed ? "info" : "warn"}>{created.emailed ? tr("set.tempEmailed", { email: created.email }) : tr("set.tempWarn")}</Notice>
-      {!created.emailed && <p>{tr("set.tempBody", { name: created.name, email: created.email })}</p>}
-      <div className="row gap8">
-        <div className="secret-box grow">{created.temporaryPassword}</div>
-        <button
-          className="btn secondary small"
-          onClick={() =>
-            void navigator.clipboard.writeText(created.temporaryPassword).then(
-              () => setCopied(true),
-              () => setCopied(false),
-            )
-          }
-        >
-          {copied ? tr("c.copied") : tr("c.copy")}
-        </button>
-      </div>
+      {created.emailed ? (
+        <Notice tone="info">{tr("set.linkEmailed", { email: created.email })}</Notice>
+      ) : (
+        <>
+          <Notice tone="warn">{tr("set.tempWarn")}</Notice>
+          <p>{tr("set.tempBody", { name: created.name, email: created.email })}</p>
+          <div className="row gap8">
+            <div className="secret-box grow">{created.temporaryPassword}</div>
+            <button
+              className="btn secondary small"
+              onClick={() =>
+                void navigator.clipboard.writeText(created.temporaryPassword ?? "").then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                )
+              }
+            >
+              {copied ? tr("c.copied") : tr("c.copy")}
+            </button>
+          </div>
+        </>
+      )}
     </Modal>
   );
 }
