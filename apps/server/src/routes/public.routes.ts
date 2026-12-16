@@ -15,6 +15,8 @@ import { firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/avai
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
 import { googleConnectCallback } from "../modules/integrations/google-mail";
+import { adminGoogleLoginCallback, adminGoogleLoginUrl } from "../modules/auth/google-login";
+import { ADMIN_REFRESH_COOKIE, clientInfo, cookieOptions } from "../modules/auth/routes";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
@@ -167,6 +169,16 @@ export function publicRoutes(ctx: AppContext): Router {
   r.get("/v1/admin/integrations/google/callback", async (req, res) => {
     const url = await googleConnectCallback(ctx, { code: req.query.code as string | undefined, state: req.query.state as string | undefined, error: req.query.error as string | undefined });
     res.redirect(302, url);
+  });
+
+  r.get("/v1/admin/auth/google/start", async (_req, res) => {
+    res.redirect(302, await adminGoogleLoginUrl(ctx));
+  });
+  r.get("/v1/admin/auth/google/callback", async (req, res) => {
+    const result = await adminGoogleLoginCallback(ctx, { code: req.query.code as string | undefined, state: req.query.state as string | undefined, error: req.query.error as string | undefined }, clientInfo(req));
+    if (!result.ok) return void res.redirect(302, `${ctx.config.adminWebUrl}/login?google=${result.reason}`);
+    res.cookie(ADMIN_REFRESH_COOKIE, result.session.tokens.refreshToken, cookieOptions(ctx));
+    res.redirect(302, `${ctx.config.adminWebUrl}/`);
   });
 
   return r;

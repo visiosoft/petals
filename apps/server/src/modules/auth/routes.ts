@@ -11,7 +11,7 @@ import { ensureReferralCode, myBusinesses } from "../customers/customer.service"
 /** The admin web keeps its refresh token in this httpOnly cookie, never in JavaScript. */
 export const ADMIN_REFRESH_COOKIE = "petals_admin_rt";
 
-function cookieOptions(ctx: AppContext): CookieOptions {
+export function cookieOptions(ctx: AppContext): CookieOptions {
   return {
     httpOnly: true,
     secure: ctx.config.isProd,
@@ -21,7 +21,7 @@ function cookieOptions(ctx: AppContext): CookieOptions {
   };
 }
 
-const clientInfo = (req: Request) => ({ ip: req.ip, userAgent: req.get("user-agent") });
+export const clientInfo = (req: Request) => ({ ip: req.ip, userAgent: req.get("user-agent") });
 
 export function authRoutes(ctx: AppContext): Router {
   const r = Router();

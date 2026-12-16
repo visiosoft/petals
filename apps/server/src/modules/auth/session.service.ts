@@ -68,7 +68,7 @@ export async function verifyChallengeToken(ctx: AppContext, token: string): Prom
   }
 }
 
-interface IssueOpts {
+export interface IssueOpts {
   userAgent?: string;
   ip?: string;
   familyId?: string;
