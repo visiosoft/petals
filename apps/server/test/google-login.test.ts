@@ -18,10 +18,12 @@ describe("Sign in with Google (admin)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("redirects to Google's consent screen when configured, 400s when it isn't", async () => {
+  it("400s when Google isn't configured", async () => {
     t = await createTestApp();
     await request(t.app).get("/v1/admin/auth/google/start").expect(400);
+  });
 
+  it("redirects to Google's consent screen when configured", async () => {
     t = await createTestApp({ env: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" } });
     const res = await request(t.app).get("/v1/admin/auth/google/start").expect(302);
     expect(res.headers.location).toContain("accounts.google.com");
