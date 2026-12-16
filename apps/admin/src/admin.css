@@ -103,6 +103,8 @@ select.input { padding-right: 8px; }
   background: none; border: 0; color: var(--color-gray-600); cursor: pointer;
 }
 .password-toggle:hover { color: var(--color-gray-900); }
+.integration-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.integration-row:last-child { border-bottom: 0; }
 .money-input { display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; overflow: hidden; }
 .money-input:focus-within { border-color: var(--color-primary-700); box-shadow: var(--ring); }
 .money-input .prefix { padding: 0 0 0 12px; font-size: 13px; font-weight: 700; color: var(--color-gray-600); }

@@ -8,6 +8,7 @@ import { ConsolePushSender, ExpoPushSender, FcmPushSender, RoutingPushSender, pa
 import { LocalStorage } from "./lib/storage";
 import { DevPaymentProvider, StripePaymentProvider, type PaymentProvider } from "./payments/provider";
 import { createMailer } from "./lib/mail";
+import { createGoogleAwareMailer } from "./modules/integrations/google-mail";
 import { createSmsProvider } from "./sms";
 import { registerAllJobs } from "./jobs";
 
@@ -44,7 +45,7 @@ export async function bootstrap(overrides: Partial<Config> = {}): Promise<{ ctx:
     db: handle.db,
     dbKind: handle.kind,
     sms: createSmsProvider(config, logger),
-    mail: createMailer(config),
+    mail: createMailer(config), // wrapped below with the Google-connected mailer, once ctx exists
     push: createPushSender(config, logger),
     payments: createPaymentProvider(config),
     storage: new LocalStorage(path.resolve(config.uploadsDir), config.publicUrl, config.jwtAccessSecret),
@@ -52,6 +53,7 @@ export async function bootstrap(overrides: Partial<Config> = {}): Promise<{ ctx:
     logger,
     now: () => new Date(),
   };
+  ctx.mail = createGoogleAwareMailer(ctx, ctx.mail);
   registerAllJobs();
   return { ctx, handle, bus };
 }

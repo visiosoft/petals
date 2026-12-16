@@ -7,6 +7,7 @@ import { bookings, invoices, users } from "../db/schema";
 import { AppError } from "../lib/errors";
 import { addDays, fromLocal } from "../lib/time";
 import { changeOwnEmail, changeOwnPassword, setOwnTwoFactor } from "../modules/auth/admin.service";
+import { googleConnectUrl, googleMailDisconnect, googleMailStatus } from "../modules/integrations/google-mail";
 import { requireAuth, requirePermission } from "../modules/auth/middleware";
 import { bookingDetail, cancelBooking, createBooking, findOrCreateCustomer, rescheduleBooking, retryPayment } from "../modules/bookings/booking.service";
 import { getBooking, logEvent, transition } from "../modules/bookings/booking.state";
@@ -507,6 +508,14 @@ export function adminRoutes(ctx: AppContext): Router {
     res.status(204).end();
   });
   r.get("/v1/admin/audit", async (_req, res) => res.json(await listAudit(ctx)));
+
+  const manage = requirePermission("admins.manage");
+  r.get("/v1/admin/integrations/google", manage, async (_req, res) => res.json(await googleMailStatus(ctx)));
+  r.get("/v1/admin/integrations/google/connect-url", manage, async (req, res) => res.json({ url: await googleConnectUrl(ctx, req.auth!.sub) }));
+  r.delete("/v1/admin/integrations/google", manage, async (req, res) => {
+    await googleMailDisconnect(ctx, req.auth!.sub);
+    res.status(204).end();
+  });
 
   return r;
 }

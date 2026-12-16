@@ -62,6 +62,9 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   /** Google Routes API key for traffic-aware arrival times. Without it, times are straight-line estimates. */
   GOOGLE_MAPS_SERVER_KEY: z.string().optional(),
+  /** OAuth client for "Connect Google" in Settings (sends email via a connected Gmail account instead of SMTP). */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   /** Expo push. Leave empty in development to print pushes to the log. */
   PUSH_PROVIDER: z.enum(["console", "expo", "fcm"]).default("console"),
   /** Firebase service account key (JSON or base64 JSON) for Android push. Needed when PUSH_PROVIDER=fcm. */
@@ -123,6 +126,7 @@ export interface Config {
   runWorker: boolean;
   adminRequire2fa: boolean;
   googleMapsServerKey?: string;
+  google?: { clientId: string; clientSecret: string };
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -196,6 +200,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     runWorker: e.RUN_WORKER === "true",
     adminRequire2fa: e.ADMIN_REQUIRE_2FA === "true",
     googleMapsServerKey: e.GOOGLE_MAPS_SERVER_KEY,
+    google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : undefined,
   };
 }
 

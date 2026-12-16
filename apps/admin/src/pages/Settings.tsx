@@ -17,8 +17,8 @@ import { SettingsForm } from "./config/SettingsForm";
 import { TrustForm } from "./config/TrustForm";
 import "../styles/config.css";
 
-type Tab = "staff" | "cancellation" | "booking" | "referral" | "company" | "trust" | "audit";
-const TABS: Tab[] = ["staff", "cancellation", "booking", "referral", "company", "trust", "audit"];
+type Tab = "staff" | "cancellation" | "booking" | "referral" | "company" | "trust" | "integrations" | "audit";
+const TABS: Tab[] = ["staff", "cancellation", "booking", "referral", "company", "trust", "integrations", "audit"];
 
 export function SettingsPage() {
   const tr = useT();
@@ -30,7 +30,7 @@ export function SettingsPage() {
   const s = settings.data;
   const save = <K extends keyof SettingsMap>(k: K) => (v: SettingsMap[K]) => settings.setData({ ...s!, [k]: v });
 
-  const settingsTab = tab !== "staff" && tab !== "audit";
+  const settingsTab = tab !== "staff" && tab !== "audit" && tab !== "integrations";
 
   return (
     <div className="page">
@@ -42,6 +42,7 @@ export function SettingsPage() {
 
       {tab === "staff" && <StaffTab />}
       {tab === "audit" && <AuditTab />}
+      {tab === "integrations" && <IntegrationsTab />}
 
       {tab === "cancellation" && s && (
         <Card title={tr("set.cancel.title")}>
@@ -505,6 +506,53 @@ function AuditTab() {
     >
       <ErrorText error={audit.error} onRetry={() => void audit.reload()} />
       <Table columns={cols} rows={rows} loading={audit.loading} rowKey={({ a }) => a.id} maxHeight={640} />
+    </Card>
+  );
+}
+
+function IntegrationsTab() {
+  const tr = useT();
+  const { isSuper } = usePermission();
+  const status = useApi<{ connected: boolean; email?: string }>("/v1/admin/integrations/google");
+  const act = useAction();
+  const [params] = useSearchParams();
+  const flag = params.get("google");
+
+  const connect = () =>
+    void act.run(
+      () => api.get<{ url: string }>("/v1/admin/integrations/google/connect-url"),
+      ({ url }) => {
+        window.location.href = url;
+      },
+    );
+  const disconnect = () => void act.run(() => api.del("/v1/admin/integrations/google"), () => status.reload());
+
+  return (
+    <Card title={tr("set.int.title")}>
+      <p className="muted small">{tr("set.int.hint")}</p>
+      {!isSuper && <Notice tone="warn">{tr("set.readOnly")}</Notice>}
+      {flag === "connected" && <Notice tone="ok">{tr("set.int.justConnected")}</Notice>}
+      {flag === "error" && <Notice tone="warn">{tr("set.int.connectFailed")}</Notice>}
+      <ErrorText error={status.error ?? act.error} onRetry={() => void status.reload()} />
+      {status.loading && <Loading />}
+      {status.data && (
+        <div className="integration-row">
+          <div>
+            <strong>{tr("set.int.google")}</strong>
+            <p className="muted small">{status.data.connected ? tr("set.int.connectedAs", { email: status.data.email! }) : tr("set.int.notConnected")}</p>
+          </div>
+          {isSuper &&
+            (status.data.connected ? (
+              <button type="button" className="btn secondary" disabled={act.busy} onClick={disconnect}>
+                {tr("set.int.disconnect")}
+              </button>
+            ) : (
+              <button type="button" className="btn primary" disabled={act.busy} onClick={connect}>
+                {tr("set.int.connect")}
+              </button>
+            ))}
+        </div>
+      )}
     </Card>
   );
 }

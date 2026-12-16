@@ -66,6 +66,16 @@ export const adminCredentials = pgTable("admin_credentials", {
   ...timestamps,
 });
 
+/** One workspace-wide Gmail connection, used to send outgoing mail instead of SMTP. Single row, id "default". */
+export const googleMailConnections = pgTable("google_mail_connections", {
+  id: text().primaryKey().default("default"),
+  email: text().notNull(),
+  /** AES-256-GCM encrypted OAuth refresh token. */
+  refreshTokenEnc: text().notNull(),
+  connectedByUserId: uuid(),
+  ...timestamps,
+});
+
 export const otpCodes = pgTable(
   "otp_codes",
   {

@@ -14,6 +14,7 @@ import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.servi
 import { firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
+import { googleConnectCallback } from "../modules/integrations/google-mail";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
@@ -162,6 +163,11 @@ export function publicRoutes(ctx: AppContext): Router {
       res.redirect(303, "/pay/done?status=failed");
     });
   }
+
+  r.get("/v1/admin/integrations/google/callback", async (req, res) => {
+    const url = await googleConnectCallback(ctx, { code: req.query.code as string | undefined, state: req.query.state as string | undefined, error: req.query.error as string | undefined });
+    res.redirect(302, url);
+  });
 
   return r;
 }
