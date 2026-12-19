@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { DateStrip, PriceLines, SlotGrid } from "../../components/booking";
+import { LocationPicker } from "../../components/LocationPicker";
 import { Banner, Btn, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
@@ -470,18 +471,7 @@ export default function BookFlow() {
             <LoadingBlock />
           )
         ) : addresses.data ? (
-          <>
-            {addresses.data.map((a) => (
-              <Option
-                key={a.id}
-                title={a.label}
-                sub={[`${a.line1}${a.area ? `, ${a.area}` : ""}`, a.accessNotes ? t("address.access", { notes: a.accessNotes }) : null].filter(Boolean).join("\n")}
-                selected={addressId === a.id}
-                onPress={() => setAddressId(a.id)}
-              />
-            ))}
-            <Btn variant="secondary" label={t("address.addNew")} onPress={() => router.push("/addresses/edit")} />
-          </>
+          <LocationPicker addresses={addresses.data} selectedId={addressId} onSelect={(id) => (setAddressId(id), void addresses.reload(true))} />
         ) : addresses.error ? (
           <ErrorState error={addresses.error} onRetry={() => addresses.reload()} />
         ) : (

@@ -4,7 +4,7 @@ import { formatUsd } from "@petals/shared";
 import { api } from "../../auth";
 import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Service } from "../../api/types";
 import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
-import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextArea, TextInput } from "../../components/Field";
+import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextInput } from "../../components/Field";
 import { PinPicker } from "../../components/MapView";
 import { useNames } from "../../components/pickers";
 import { useAction, usePermission } from "../../hooks";
@@ -288,14 +288,13 @@ export function PhoneBookingPage() {
         })}
       </ol>
 
-      <div className="split wide-side">
+      <div className={step >= 3 ? "split wide-side" : undefined}>
         <div className="stack">
           {step === 1 && (
             <Step n={1} title={tr("pb.locationTitle")}>
               <p className="hint">{tr("pb.locationHint")}</p>
-              <PinPicker lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
-              <FormGrid cols={2}>
-                <Field label={tr("pb.line1")} className="span-all">
+              <FormGrid cols={4}>
+                <Field label={tr("pb.line1")}>
                   <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
                 </Field>
                 <Field label={tr("c.area")}>
@@ -304,10 +303,11 @@ export function PhoneBookingPage() {
                 <Field label={tr("pb.addrLabel")}>
                   <TextInput value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
                 </Field>
+                <Field label={tr("pb.access")}>
+                  <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
+                </Field>
               </FormGrid>
-              <Field label={tr("pb.access")}>
-                <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
-              </Field>
+              <PinPicker height={140} lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
               <details>
                 <summary className="hint">{tr("pb.coords")}</summary>
                 <FormGrid cols={2}>
@@ -319,7 +319,6 @@ export function PhoneBookingPage() {
                   </Field>
                 </FormGrid>
               </details>
-              {!newAddressOk && <p className="hint">{tr("pb.need.address")}</p>}
             </Step>
           )}
 
@@ -457,12 +456,15 @@ export function PhoneBookingPage() {
 
           {step === 4 && (
             <Step n={4} title={tr("pb.step.when")}>
-              <FormGrid cols={2}>
+              <FormGrid cols={3}>
                 <Field label={tr("c.date")}>
                   <input type="date" className="input" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
                 </Field>
                 <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
                   <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
+                </Field>
+                <Field label={tr("pb.notes")}>
+                  <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
                 </Field>
               </FormGrid>
               {slots && slots.length > 0 && (
@@ -476,16 +478,13 @@ export function PhoneBookingPage() {
                 </div>
               )}
               {slotsFree === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
-              <Field label={tr("pb.notes")}>
-                <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
-              </Field>
             </Step>
           )}
 
           {step === 5 && (
             <>
               <Step n={5} title={tr("pb.step.review")}>
-                <dl className="stack gap8" style={{ margin: 0 }}>
+                <dl className="form-grid cols-4" style={{ margin: 0 }}>
                   <div><dt className="label">{tr("pb.step.location")}</dt><dd style={{ margin: 0 }}>{whereLabel}</dd></div>
                   <div><dt className="label">{tr("c.customer")}</dt><dd style={{ margin: 0 }}>{custName || "—"} · {phone}</dd></div>
                   <div><dt className="label">{tr("c.service")}</dt><dd style={{ margin: 0 }}>{service ? name(service) : "—"}</dd></div>
@@ -521,7 +520,7 @@ export function PhoneBookingPage() {
             </>
           )}
 
-          <div className="row gap8" style={{ justifyContent: "space-between" }}>
+          <div className="row gap8" style={{ justifyContent: "space-between", position: "sticky", bottom: 0, padding: "12px 0", background: "var(--color-bg)", borderTop: "1px solid var(--color-gray-200)" }}>
             <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep((n) => Math.max(1, n - 1))}>
               {tr("pb.back")}
             </button>
@@ -533,6 +532,7 @@ export function PhoneBookingPage() {
           </div>
         </div>
 
+        {step >= 3 && (
         <div className="panel-sticky">
           <Card title={tr("pb.price")} actions={quoting ? <span className="spinner" aria-hidden /> : undefined}>
             <ErrorText error={quoteError} />
@@ -581,6 +581,7 @@ export function PhoneBookingPage() {
             )}
           </Card>
         </div>
+        )}
       </div>
     </div>
   );

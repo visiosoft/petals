@@ -19,14 +19,16 @@ const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehou
  * With `businessId` it adds a business site instead (owners only).
  */
 export default function EditAddress() {
-  const { id, businessId } = useLocalSearchParams<{ id?: string; businessId?: string }>();
+  const { id, businessId, lat, lng } = useLocalSearchParams<{ id?: string; businessId?: string; lat?: string; lng?: string }>();
+  /** A position handed in by "Use current location" when the street could not be looked up. */
+  const given = !id && lat && lng && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { latitude: Number(lat), longitude: Number(lng) } : null;
   const { api } = useAuth();
   const theme = useTheme();
   const tr = useT();
   const { t } = tr;
   const existing = useQuery<Address[]>(id ? "/v1/me/addresses" : null);
-  const [stage, setStage] = useState<"ask" | "form" | null>(id ? "form" : null);
-  const [coord, setCoord] = useState<LatLng>(DEFAULT_CENTER);
+  const [stage, setStage] = useState<"ask" | "form" | null>(id || given ? "form" : null);
+  const [coord, setCoord] = useState<LatLng>(given ?? DEFAULT_CENTER);
   const [locating, setLocating] = useState(false);
   const [label, setLabel] = useState<string>("Home");
   const [line1, setLine1] = useState("");
@@ -42,7 +44,7 @@ export default function EditAddress() {
 
   // Ask nicely before the system prompt, only when we haven't asked yet.
   useEffect(() => {
-    if (id) return;
+    if (id || given) return;
     void Location.getForegroundPermissionsAsync()
       .then((p) => {
         if (p.granted) {
