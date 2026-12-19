@@ -18,7 +18,7 @@ type Frequency = "once" | "weekly" | "biweekly" | "monthly";
 type Payment = "card" | "wallet" | "invoice";
 const HOME_TYPES: PropertyType[] = ["apartment", "villa", "other"];
 const BUSINESS_TYPES: PropertyType[] = ["office", "warehouse", "other"];
-const STEPS = 7;
+const STEPS = 4;
 
 type Params = {
   serviceId: string;
@@ -37,9 +37,10 @@ type Params = {
 };
 
 /**
- * Design BookingFlow: 7 steps —
- * 1 property · 2 cleaners × hours (or units) + supplies · 3 extras · 4 date & time ·
- * 5 how often + cleaner + notes · 6 address · 7 review, promo, payment.
+ * BookingFlow: 4 steps (the original 7 merged so a booking takes fewer taps), location first —
+ * 1 where: address and access notes · 2 your home: property, cleaners × hours (or units), supplies, extras ·
+ * 3 when: date & time, how often, cleaner · 4 review, promo, payment.
+ * The address comes first because availability and the property defaults depend on the area.
  */
 export default function BookFlow() {
   const p = useLocalSearchParams<Params>();
@@ -132,7 +133,7 @@ export default function BookFlow() {
   // ── Availability ──
   const zoneId = address?.zoneId;
   const availPath =
-    service && step >= 4 && durationMin > 0
+    service && step >= 3 && durationMin > 0
       ? `/v1/availability?serviceId=${service.id}&durationMin=${durationMin}&cleaners=${perUnit ? 1 : cleaners}${date ? `&date=${date}` : ""}${zoneId ? `&zoneId=${zoneId}` : ""}`
       : null;
   const avail = useQuery<Availability>(availPath);
@@ -227,12 +228,12 @@ export default function BookFlow() {
     );
   }
 
-  const stepTitles = [t("book.step.property"), perUnit ? t("book.step.units") : t("book.step.size"), t("book.step.extras"), t("book.step.when"), t("book.step.often"), t("book.step.address"), t("book.step.review")];
+  const stepTitles = [t("book.step.address"), t("book.step.property"), t("book.step.when"), t("book.step.review")];
   // Cleaning price incl. any tax, for the amounts on time badges. Other percentage discounts would change them, so then the percentage shows.
   const slotBaseFils = quote && quote.subtotalFils > 0 && frequency === "once" && !promo ? Math.round((quote.lines[0]?.amountFils ?? 0) * (1 + quote.vatFils / quote.subtotalFils)) : null;
   const walletShort = quote && wallet.data ? quote.totalFils - wallet.data.balanceFils : 0;
   const canNext =
-    step === 4 ? !!startAt : step === 6 ? !!addressId : step === 7 ? !!quote && !!startAt && !!addressId && !(payment === "wallet" && walletShort > 0) : true;
+    step === 3 ? !!startAt : step === 1 ? !!addressId : step === 4 ? !!quote && !!startAt && !!addressId && !(payment === "wallet" && walletShort > 0) : true;
   const back = () => (step > 1 ? setStep(step - 1) : router.back());
   const next = () => (step < STEPS ? setStep(step + 1) : void submit());
   const unitLabel = tr.pick(service.unitLabelEn, service.unitLabelEs) || t("service.unit");
@@ -279,7 +280,7 @@ export default function BookFlow() {
         <T variant="h1" style={{ fontWeight: "800" }}>{stepTitles[step - 1]}</T>
       </View>
 
-      {step === 1 ? (
+      {step === 2 ? (
         <>
           {serviceImage(service.slug) ? (
             <View style={{ height: 120, borderRadius: 22, overflow: "hidden", backgroundColor: theme.primarySoft, justifyContent: "flex-end" }}>
@@ -352,7 +353,7 @@ export default function BookFlow() {
         )
       ) : null}
 
-      {step === 3 ? (
+      {step === 2 ? (
         <>
           <T variant="bodyS" muted>{t("book.extrasHint")}</T>
           {service.addons.length ? (
@@ -376,7 +377,7 @@ export default function BookFlow() {
         </>
       ) : null}
 
-      {step === 4 ? (
+      {step === 3 ? (
         <>
           {avail.data ? <DateStrip days={avail.data.days} value={date} onChange={(d) => (setDate(d), setStartAt(null))} /> : null}
           <Section title={t("book.startTime")}>
@@ -405,7 +406,7 @@ export default function BookFlow() {
         </>
       ) : null}
 
-      {step === 5 ? (
+      {step === 3 ? (
         <>
           {!isBusiness ? (
             <Section title={t("book.howOften")}>
@@ -454,11 +455,10 @@ export default function BookFlow() {
               <T variant="bodyS" muted>{t("book.favouriteNote")}</T>
             </Section>
           ) : null}
-          <TextArea label={t("book.notes")} placeholder={t("book.notesPlaceholder")} value={notes} onChangeText={setNotes} maxLength={1000} />
         </>
       ) : null}
 
-      {step === 6 ? (
+      {step === 1 ? (
         isBusiness ? (
           site ? (
             <Card>
@@ -489,7 +489,11 @@ export default function BookFlow() {
         )
       ) : null}
 
-      {step === 7 ? (
+      {step === 1 ? (
+        <TextArea label={t("book.notes")} placeholder={t("book.notesPlaceholder")} value={notes} onChangeText={setNotes} maxLength={1000} />
+      ) : null}
+
+      {step === 4 ? (
         <>
           <Card>
             <T variant="h4">

@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petals · Customer app mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600&family=Noto+Serif+Display:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0B1F5B; --navy-2:#13296d; --cream:#FAF9F6; --gold:#C8922A; --gold-2:#E0A93B;
+    --ink:#0B1F5B; --muted:#8B93A8; --line:#E4E7EF; --card:#fff; --ok:#2E7D5B; --soft:#DDE1EB;
+    --serif:"Noto Serif Display",Georgia,serif; --sans:"Noto Sans",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--cream);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);display:flex;align-items:center;gap:10px;font-weight:600}
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--gold)}
+  h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.1}
+  h1{font-size:clamp(40px,6vw,68px)} h2{font-size:30px} h3{font-size:20px}
+
+  /* mockup shell */
+  .shell{background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 24px;gap:16px;flex-wrap:wrap}
+  .shell .brand{letter-spacing:.3em;font-size:13px;font-weight:500}
+  .shell .brand small{letter-spacing:.14em;color:rgba(255,255,255,.55);margin-left:10px;font-size:10px}
+  .pills{display:flex;gap:6px;background:rgba(255,255,255,.08);padding:4px;border-radius:999px}
+  .pills button{padding:6px 16px;border-radius:999px;font-size:12.5px;color:rgba(255,255,255,.66)}
+  .pills button.on{background:#fff;color:var(--navy)}
+  .tabs{display:flex;gap:28px;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tabs button{padding:15px 0;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+  .tabs button.on{color:var(--navy);border-color:var(--gold)}
+  .screen{display:none} .screen.on{display:block}
+
+  /* site header */
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:18px 40px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:12px}
+  .logo{font-family:var(--serif);letter-spacing:.32em;font-size:20px}
+  .logo small{display:block;font-family:var(--sans);letter-spacing:.14em;font-size:8.5px;color:var(--muted);margin-top:2px}
+  .nav nav{display:flex;gap:28px;font-size:14px;color:var(--navy-2)}
+  .nav .r{display:flex;align-items:center;gap:20px;font-size:14px}
+  .btn{background:var(--gold);color:#fff;padding:11px 22px;font-weight:600;font-size:14px;border-radius:2px;display:inline-block}
+  .btn:hover{background:var(--gold-2)}
+  .btn.navy{background:var(--navy)} .btn.ghost{background:none;border:1px solid var(--navy);color:var(--navy)}
+  .btn.sm{padding:8px 16px;font-size:13px}
+
+  /* hero */
+  .hero{background:var(--navy);color:#fff;padding:72px 40px;display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:end}
+  .hero p.lead{max-width:520px;color:rgba(255,255,255,.78);margin:22px 0 30px;font-size:16.5px}
+  .zip{display:flex;gap:0;max-width:420px;margin-top:10px}
+  .zip input{flex:1;padding:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);color:#fff;font:inherit}
+  .zip button{background:var(--gold);padding:0 26px;font-weight:600;color:#fff}
+  .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .hero .label{color:rgba(255,255,255,.6);margin-top:30px}
+  .zip-msg{margin-top:10px;font-size:13.5px;color:var(--gold-2);min-height:20px}
+  .avail{background:#fff;color:var(--navy);padding:22px;border-left:3px solid var(--gold)}
+  .avail b{font-family:var(--serif);font-weight:400;font-size:26px;display:block;margin:4px 0}
+  .trust{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;padding:32px 40px;background:#fff;border-bottom:1px solid var(--line)}
+  .trust div b{display:block;font-size:14px} .trust div span{font-size:13px;color:var(--muted)}
+  .trust i{color:var(--gold);font-style:normal;margin-right:6px}
+
+  /* estimate */
+  .wrap{max-width:1100px;margin:0 auto;padding:56px 40px}
+  .est{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;margin-top:28px}
+  .intro{max-width:620px;color:#4a5578;margin-top:14px}
+  .field{margin-bottom:28px}
+  .stepper{display:inline-flex;align-items:center;border:1px solid var(--line);background:#fff;margin-top:8px}
+  .stepper button{width:44px;height:44px;font-size:20px;color:var(--navy)}
+  .stepper span{width:48px;text-align:center;font-family:var(--serif);font-size:22px}
+  .steps2{display:flex;gap:24px;flex-wrap:wrap}
+  input[type=range]{width:100%;accent-color:var(--gold);margin-top:14px}
+  .range-l{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .sqft{font-family:var(--serif);font-size:24px;margin-top:6px}
+  .addon{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);padding:14px 16px;margin-top:10px;cursor:pointer;width:100%;text-align:left}
+  .addon.on{border-color:var(--gold);background:#fffaf0}
+  .addon .chk{width:22px;height:22px;border:1px solid var(--soft);display:grid;place-items:center;font-size:13px;color:#fff;margin-right:12px;flex:none}
+  .addon.on .chk{background:var(--gold);border-color:var(--gold)}
+  .addon .l{display:flex;align-items:center;flex:1} .addon small{display:block;color:var(--muted);font-size:12.5px}
+  .freq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+  .freq button{background:#fff;border:1px solid var(--line);padding:14px;text-align:left;position:relative}
+  .freq button.on{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+  .freq b{display:block;font-size:14px} .freq small{color:var(--muted);font-size:12px}
+  .freq em{position:absolute;top:-9px;right:8px;background:var(--gold);color:#fff;font-style:normal;font-size:10px;padding:2px 7px;letter-spacing:.06em;font-weight:600}
+  .summary{background:var(--navy);color:#fff;padding:30px;align-self:start;position:sticky;top:20px}
+  .summary .label{color:var(--gold-2)}
+  .total{font-family:var(--serif);font-size:64px;line-height:1;margin:8px 0 2px}
+  .summary .sub{color:rgba(255,255,255,.7);font-size:13.5px;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,.18)}
+  .row{display:flex;justify-content:space-between;padding:9px 0;font-size:14px;color:rgba(255,255,255,.88)}
+  .row.disc{color:var(--gold-2)}
+  .row.tot{border-top:1px solid rgba(255,255,255,.18);margin-top:8px;padding-top:16px;font-weight:600;font-size:16px;color:#fff}
+  .summary .btn{display:block;text-align:center;margin-top:18px;width:100%;padding:14px}
+  .fine{font-size:12px;color:rgba(255,255,255,.6);margin-top:14px}
+
+  /* stepper header */
+  .prog{display:flex;gap:0;margin-bottom:36px}
+  .prog div{flex:1;display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted);padding-bottom:12px;border-bottom:2px solid var(--line)}
+  .prog div.on{color:var(--navy);border-color:var(--gold);font-weight:600}
+  .prog div.done{color:var(--navy);border-color:var(--navy)}
+  .prog i{width:26px;height:26px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;font-style:normal;font-size:12px}
+  .prog div.on i{background:var(--gold);border-color:var(--gold);color:#fff}
+  .prog div.done i{background:var(--navy);border-color:var(--navy);color:#fff}
+  .book{display:grid;grid-template-columns:1.3fr .7fr;gap:40px}
+  .card{background:#fff;border:1px solid var(--line);padding:26px}
+  .cal-h{display:flex;justify-content:space-between;align-items:center;margin:22px 0 10px}
+  .cal-h button{width:34px;height:34px;border:1px solid var(--line);font-size:18px}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .day{border:1px solid var(--line);padding:10px 4px;text-align:center;background:#fff}
+  .day small{display:block;font-size:10.5px;letter-spacing:.1em;color:var(--muted)}
+  .day b{font-family:var(--serif);font-weight:400;font-size:24px;display:block}
+  .day span{font-size:11.5px;color:var(--ok)} .day.low span{color:#B5651D} .day.closed{background:#f3f3f3;color:var(--muted)} .day.closed span{color:var(--muted)}
+  .day.on{background:var(--navy);color:#fff;border-color:var(--navy)} .day.on small,.day.on span{color:var(--gold-2)}
+  .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  .slot{border:1px solid var(--line);padding:12px;text-align:left;background:#fff}
+  .slot b{display:block;font-size:14px} .slot small{font-size:12px;color:var(--ok)}
+  .slot.full{background:#f3f3f3;color:var(--muted);cursor:not-allowed} .slot.full small{color:var(--muted)}
+  .slot.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:#fffaf0}
+  .nav2{display:flex;justify-content:space-between;margin-top:26px}
+  .visit h3{margin-bottom:12px}
+  .visit .row{color:var(--navy);border-bottom:1px dashed var(--line)} .visit .row.disc{color:var(--gold)}
+  .visit .row.tot{border-top:1px solid var(--navy);border-bottom:0;color:var(--navy)}
+  .note{background:#f6f3ea;padding:10px 12px;font-size:13px;margin-top:14px}
+  .note i{color:var(--gold);font-style:normal;margin-right:6px}
+
+  /* account */
+  .acc-h{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:34px}
+  .grid2{display:grid;grid-template-columns:1.4fr .6fr;gap:40px}
+  .visitcard{background:#fff;border:1px solid var(--line);padding:20px 22px;margin-top:12px;display:grid;grid-template-columns:1fr auto;gap:8px 20px}
+  .visitcard h4{font-family:var(--serif);font-weight:400;font-size:21px}
+  .visitcard .m{color:#4a5578;font-size:13.5px}
+  .price{font-family:var(--serif);font-size:24px;text-align:right}
+  .badge{display:inline-block;font-size:10.5px;letter-spacing:.1em;font-weight:600;padding:3px 9px;margin-top:4px}
+  .badge.ok{background:#e6f2ec;color:var(--ok)} .badge.pend{background:#f3efe3;color:#8a6a1f}
+  .acts{grid-column:1/-1;display:flex;gap:18px;font-size:13px;border-top:1px solid var(--line);padding-top:12px;margin-top:6px;flex-wrap:wrap}
+  .acts button{color:var(--navy);text-decoration:underline;text-underline-offset:3px} .acts button:last-child{color:#b3361f;margin-left:auto}
+  .past{display:grid;grid-template-columns:110px 1fr auto auto auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .past .st{color:var(--gold)} .past small{color:var(--muted);display:block}
+  .side .card{margin-bottom:20px;padding:20px}
+  .side h3{font-size:18px;margin-bottom:8px}
+  .addr{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px} .addr small{display:block;color:var(--muted)}
+  .link{color:var(--gold);font-weight:600;font-size:13.5px;margin-top:10px;display:inline-block}
+  .avatar{width:42px;height:42px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}
+  .team{display:flex;align-items:center;gap:12px;padding:8px 0}
+
+  /* live */
+  .live{display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:560px}
+  .map{background:#e9edf3;position:relative;overflow:hidden;min-height:420px}
+  .map svg{position:absolute;inset:0;width:100%;height:100%}
+  .eta{position:absolute;left:18px;bottom:18px;background:var(--navy);color:#fff;padding:12px 16px;font-size:13px;max-width:300px}
+  .eta b{font-family:var(--serif);font-weight:400;font-size:20px;display:block}
+  .liveinfo{padding:40px;background:#fff}
+  .status-h{background:var(--navy);color:#fff;padding:28px 40px}
+  .status-h h2{margin:6px 0 4px;font-size:38px}
+  .timeline{display:grid;grid-template-columns:repeat(4,1fr);margin:24px 0 8px}
+  .timeline div{border-top:3px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted)}
+  .timeline div.done{border-color:var(--gold);color:var(--navy)} .timeline small{display:block;color:var(--muted)}
+  .cleaner{display:flex;gap:14px;align-items:center;border:1px solid var(--line);padding:16px;margin:20px 0}
+  .cleaner .avatar{width:54px;height:54px;font-size:16px}
+  .cleaner .b{margin-left:auto;display:flex;gap:8px}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:8px;font-size:14px;padding:5px 0} .kv span:first-child{color:var(--muted)}
+
+  /* rate */
+  .rate{max-width:640px;margin:0 auto;text-align:center}
+  .stars{font-size:46px;color:var(--soft);margin:18px 0 4px;letter-spacing:6px;cursor:pointer;user-select:none}
+  .stars span.on{color:var(--gold)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:22px 0}
+  .chip{border:1px solid var(--line);padding:8px 16px;border-radius:999px;font-size:13.5px;background:#fff}
+  .chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .tips{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}
+  .tips button{border:1px solid var(--line);background:#fff;padding:12px 4px;font-size:14px}
+  .tips button small{display:block;color:var(--muted)} .tips button.on{border-color:var(--gold);background:#fffaf0;box-shadow:inset 0 0 0 1px var(--gold)}
+  .issue{margin-top:40px;padding-top:28px;border-top:1px solid var(--line);text-align:center}
+  .foot{background:var(--navy);color:rgba(255,255,255,.7);text-align:center;padding:26px;font-size:12.5px}
+  .foot b{display:block;letter-spacing:.3em;color:#fff;margin-bottom:6px;font-weight:500}
+
+  @media(max-width:860px){
+    .hero,.est,.book,.grid2,.live{grid-template-columns:1fr}
+    .trust{grid-template-columns:1fr 1fr}.freq{grid-template-columns:1fr 1fr}
+    .nav nav{display:none}.nav{padding:14px 20px}.wrap,.hero{padding:36px 20px}
+    .past{grid-template-columns:1fr auto}.days{gap:4px}.slots{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <div class="brand">PETALS <small>SERVICE PLATFORM · MOCKUP</small></div>
+  <div class="pills"><button class="on">Customer app</button><button>Operations</button><button>Field app</button></div>
+  <div style="font-size:12.5px;color:rgba(255,255,255,.7)">Thu, September 3 2026</div>
+</div>
+<div class="tabs" id="tabs">
+  <button class="on" data-s="s1">Booking &amp; estimate</button>
+  <button data-s="s2">Booking flow</button>
+  <button data-s="s3">My account</button>
+  <button data-s="s4">Live job status</button>
+  <button data-s="s5">Rate, tip &amp; issues</button>
+</div>
+
+<!-- 1 · BOOKING & ESTIMATE -->
+<section class="screen on" id="s1">
+  <header class="nav">
+    <div class="logo">PETALS<small>RESIDENTIAL &amp; ESTATE CARE</small></div>
+    <nav><span>Services</span><span>Service area</span><span>Pricing</span><span>Estate care</span></nav>
+    <div class="r"><span>(203) 861-0420</span><button class="btn" data-go="s2">Book a clean</button></div>
+  </header>
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Greenwich &amp; Fairfield County</div>
+      <h1 style="margin-top:20px">Immaculate homes, on a schedule you set.</h1>
+      <p class="lead">Hourly residential and estate cleaning by employed, background-checked teams. Transparent rates, the same crew each visit, and live arrival tracking on the day.</p>
+      <div class="label">Check your service area</div>
+      <form class="zip" id="zipForm"><input id="zip" placeholder="Enter ZIP code" maxlength="5" inputmode="numeric"><button>Check</button></form>
+      <div class="zip-msg" id="zipMsg"></div>
+    </div>
+    <div class="avail"><div class="label">Next availability</div><b>Thu, Sep 3 · 9:00 AM</b><span style="color:var(--muted);font-size:13.5px">4 teams open in your area</span></div>
+  </div>
+  <div class="trust">
+    <div><b><i>✦</i>W-2 employees, never gig workers</b><span>Hired, trained and insured by us</span></div>
+    <div><b><i>✦</i>Background checked and bonded</b><span>$2M liability coverage on every visit</span></div>
+    <div><b><i>✦</i>The same team each visit</b><span>They learn your home, so it gets faster</span></div>
+    <div><b><i>✦</i>Flat hourly rate</b><span>No trip fees, no weekend surcharge</span></div>
+  </div>
+  <div class="wrap">
+    <div class="eyebrow">Estimate</div>
+    <h2 style="margin-top:12px;font-size:38px">Build your estimate</h2>
+    <p class="intro">We bill hourly at $52 per cleaner-hour. The estimate below sizes the visit from your home; the invoice reflects actual time on site, to the quarter hour.</p>
+    <div class="est">
+      <div>
+        <div class="steps2">
+          <div class="field"><div class="label">Bedrooms</div><div class="stepper"><button data-k="bed" data-d="-1">−</button><span id="bed">3</span><button data-k="bed" data-d="1">+</button></div></div>
+          <div class="field"><div class="label">Bathrooms</div><div class="stepper"><button data-k="bath" data-d="-1">−</button><span id="bath">2</span><button data-k="bath" data-d="1">+</button></div></div>
+        </div>
+        <div class="field"><div class="label">Interior square footage</div><div class="sqft" id="sqftv">2,400 sq ft</div>
+          <input type="range" id="sqft" min="600" max="8000" step="100" value="2400">
+          <div class="range-l"><span>600</span><span>8,000 sq ft</span></div></div>
+        <div class="field"><div class="label">Add-ons</div><div id="addons"></div></div>
+        <div class="field"><div class="label">Frequency</div><div class="freq" id="freq"></div></div>
+      </div>
+      <aside class="summary">
+        <div class="label">Your estimate</div>
+        <div class="total" id="total">$305</div>
+        <div class="sub" id="sub">per visit<br>6.25 hrs on site · 2 cleaners, 3.1 hrs each</div>
+        <div id="lines"></div>
+        <button class="btn" data-go="s2">Choose a date &amp; time</button>
+        <p class="fine">Billed hourly to the quarter hour. No charge until the visit is complete. Cancel or reschedule free up to 24 hours ahead.</p>
+      </aside>
+    </div>
+  </div>
+  <div class="foot"><b>PETALS</b>Insured &amp; bonded · CT HIC #0672140 · Employees, never subcontractors<br>© 2026 Petals Residential &amp; Estate Care</div>
+</section>
+
+<!-- 2 · BOOKING FLOW -->
+<section class="screen" id="s2">
+  <div class="wrap">
+    <div class="prog"><div class="done"><i>✓</i>Frequency</div><div class="done"><i>✓</i>Location</div><div class="on"><i>3</i>Date &amp; time</div><div><i>4</i>Review &amp; pay</div></div>
+    <div class="book">
+      <div class="card">
+        <h2>Pick a date and arrival window</h2>
+        <p class="intro" style="font-size:14px">Availability is live. Windows show how many teams are open — fewer teams means less flexibility if we run long at an earlier home.</p>
+        <div class="cal-h"><span class="label">September 2026</span><span><button>‹</button> <button>›</button></span></div>
+        <div class="days" id="days"></div>
+        <div class="label" style="margin-top:26px" id="winl">Arrival window · Thursday, September 3</div>
+        <div class="slots" id="slots"></div>
+        <div class="nav2"><button class="btn ghost" data-go="s1">Back</button><button class="btn navy">Continue</button></div>
+      </div>
+      <aside class="card visit">
+        <div class="label">Your visit</div>
+        <h3 style="margin-top:6px">Thursday, September 3</h3>
+        <div style="color:#4a5578;font-size:13.5px;margin-bottom:14px">9:00 AM arrival window · 2 cleaners<br>3 bed · 2 bath · 2,400 sq ft</div>
+        <div class="row"><span>6.25 hrs</span><span></span></div>
+        <div class="row"><span>Cleaning · 5.75 hrs × $52</span><span>$299</span></div>
+        <div class="row"><span>Inside oven</span><span>$40</span></div>
+        <div class="row disc"><span>Bi-weekly discount · 10%</span><span>−$34</span></div>
+        <div class="row tot"><span>Total per visit</span><span>$305</span></div>
+        <div class="note"><i>✦</i>2 cleaners, 3.1 hrs each · 14 Round Hill Rd, Greenwich</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · MY ACCOUNT -->
+<section class="screen" id="s3">
+  <div class="wrap">
+    <div class="acc-h">
+      <div><div class="eyebrow">Account</div><h1 style="font-size:46px;margin-top:12px">Good afternoon, Claire</h1>
+        <p style="color:#4a5578;margin-top:10px">Member since March 2024 · 28 visits · Weekly plan, Thursdays</p></div>
+      <button class="btn" data-go="s1">Book another visit</button>
+    </div>
+    <div class="grid2">
+      <div>
+        <div class="label">Upcoming</div>
+        <div class="visitcard">
+          <div><h4>Thursday, Sep 3 · 9:00 AM</h4><div class="m">14 Round Hill Rd, Greenwich<br>Standard + inside oven · Marisol Vega &amp; Priya Raman</div></div>
+          <div><div class="price">$339</div><span class="badge ok">CLEANER ASSIGNED</span></div>
+          <div class="acts"><button data-go="s4">Track visit</button><button>Reschedule</button><button>Request Marisol again</button><button>Cancel</button></div>
+        </div>
+        <div class="visitcard">
+          <div><h4>Thursday, Sep 17 · 9:00 AM</h4><div class="m">14 Round Hill Rd, Greenwich<br>Bi-weekly recurring · team not yet assigned</div></div>
+          <div><div class="price">$305</div><span class="badge pend">SCHEDULED</span></div>
+          <div class="acts"><button>Track visit</button><button>Reschedule</button><button>Request Marisol again</button><button>Cancel</button></div>
+        </div>
+        <div class="label" style="margin-top:40px">Past visits</div>
+        <div id="past"></div>
+      </div>
+      <div class="side">
+        <div class="card"><h3>Saved addresses</h3>
+          <div class="addr"><b>Home</b><small>14 Round Hill Rd, Greenwich, CT 06831<br>Lockbox 4-1-2-9 · dog, friendly</small></div>
+          <div class="addr"><b>Guest cottage</b><small>14A Round Hill Rd, Greenwich, CT 06831<br>Key with main house</small></div>
+          <a class="link">+ Add an address</a></div>
+        <div class="card"><h3>Payment methods</h3>
+          <div class="addr"><b>Visa ending 4412</b><small>Exp 08/29</small></div>
+          <div class="addr"><b>Amex ending 1007</b><small>Exp 02/28</small></div>
+          <a class="link">+ Add a card</a></div>
+        <div class="card"><h3>Your team</h3><p style="font-size:13.5px;color:#4a5578">Marisol and Priya have cleaned your home 24 of the last 28 visits.</p>
+          <div class="team"><div class="avatar">MV</div><div><b>Marisol Vega</b><br><span style="color:var(--gold)">★ 4.94</span></div></div>
+          <div class="team"><div class="avatar">PR</div><div><b>Priya Raman</b><br><span style="color:var(--gold)">★ 4.97</span></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · LIVE JOB STATUS -->
+<section class="screen" id="s4">
+  <div class="status-h">
+    <div class="eyebrow">On the way</div>
+    <h2>Marisol is 6 minutes away</h2>
+    <p style="color:rgba(255,255,255,.75)">Arriving inside your 9:00 – 9:30 AM window.</p>
+  </div>
+  <div class="live">
+    <div class="map">
+      <svg viewBox="0 0 600 560" preserveAspectRatio="xMidYMid slice">
+        <rect width="600" height="560" fill="#e9edf3"/>
+        <g stroke="#fff" stroke-width="14" fill="none"><path d="M0 120 L600 180"/><path d="M0 420 L600 360"/><path d="M150 0 L210 560"/><path d="M430 0 L380 560"/></g>
+        <g stroke="#fff" stroke-width="6" fill="none"><path d="M0 260 L600 280"/><path d="M300 0 L300 560"/></g>
+        <path d="M110 470 C 160 330, 260 300, 300 270 S 420 160, 470 110" stroke="#0B1F5B" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round" fill="none"/>
+        <circle cx="470" cy="110" r="16" fill="#C8922A"/><text x="470" y="115" text-anchor="middle" fill="#fff" font-size="14">⌂</text>
+        <circle cx="290" cy="282" r="22" fill="#0B1F5B" opacity=".15"/><circle cx="290" cy="282" r="10" fill="#0B1F5B" stroke="#fff" stroke-width="3"/>
+      </svg>
+      <div class="eta"><b>Marisol · 6 min</b>2 stops ahead cleared · 2.4 miles · Old Greenwich → Round Hill</div>
+    </div>
+    <div class="liveinfo">
+      <div class="label">Arrival window</div><div style="font-family:var(--serif);font-size:26px">9:00 – 9:30 AM</div>
+      <div class="timeline">
+        <div class="done"><b>✓ Cleaner assigned</b><small>7:42 AM</small></div>
+        <div class="done"><b>✓ En route</b><small>8:51 AM</small></div>
+        <div><b>In progress</b><small>—</small></div>
+        <div><b>Completed</b><small>—</small></div>
+      </div>
+      <div class="label" style="margin-top:26px">Your cleaner</div>
+      <div class="cleaner"><div class="avatar">MV</div><div><b>Marisol Vega</b><br><small style="color:var(--muted)">Lead Cleaner · 4 years with Petals</small><br><span style="color:var(--gold)">★ 4.94</span> · 412 visits</div>
+        <div class="b"><button class="btn sm navy">Message</button><button class="btn sm ghost">Call dispatch</button></div></div>
+      <div class="label">This visit</div>
+      <div class="kv"><span>Address</span><span>14 Round Hill Rd</span></div>
+      <div class="kv"><span>Scope</span><span>Standard · 5.75 hrs est.</span></div>
+      <div class="kv"><span>Add-ons</span><span>Inside oven</span></div>
+      <div class="kv"><span>Estimate</span><span><b>$339</b></span></div>
+      <button class="btn sm ghost" style="margin-top:18px" data-go="s5">Advance status (demo) →</button>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · RATE, TIP & ISSUES -->
+<section class="screen" id="s5">
+  <div class="wrap"><div class="rate">
+    <div class="eyebrow" style="justify-content:center">Visit complete · Thu, Sep 3</div>
+    <h2 style="font-size:40px;margin-top:14px">How did Marisol do?</h2>
+    <p style="color:#4a5578;margin-top:8px">5 hours 45 minutes on site. Invoiced $339.</p>
+    <div class="stars" id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div class="label" id="tapl">Tap to rate</div>
+    <div class="chips" id="chips"></div>
+    <div class="label" style="text-align:left">Add a tip</div>
+    <div class="tips" id="tips"></div>
+    <p style="font-size:13px;color:var(--muted);text-align:left">100% of tips go to the cleaner, paid on their next cheque.</p>
+    <button class="btn" style="margin-top:20px;width:100%;padding:15px" id="submitRate">Submit review and $68 tip</button>
+    <div class="issue"><div class="label">Something wrong?</div>
+      <p style="color:#4a5578;margin:10px auto 16px;max-width:480px;font-size:14px">Tell us within 48 hours and we send a team back at no charge. Photos help us fix it properly.</p>
+      <button class="btn ghost">Report an issue</button></div>
+  </div></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const money=n=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString();
+// tab navigation
+function show(id){$$('.screen').forEach(e=>e.classList.toggle('on',e.id===id));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===id));scrollTo(0,0)}
+$$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.s));
+$$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
+
+// zip check
+$('#zipForm').onsubmit=e=>{e.preventDefault();const z=$('#zip').value.trim();
+  $('#zipMsg').textContent=/^06\d{3}$/.test(z)?'✓ We serve '+z+' — 4 teams open this week.':'Enter a 5-digit Connecticut ZIP (06xxx) — we serve Greenwich & Fairfield County.'};
+
+// estimate
+const RATE=52;
+const ADDONS=[['Inside refrigerator','Shelves, drawers, seals',.4,35],['Inside oven','Racks, glass, cavity',.5,40],['Interior windows','Glass, sills, tracks',.8,45],['Deep clean','Baseboards, vents, detail work',1.5,75]];
+const FREQ=[['One time','No commitment',0],['Weekly','Same day each week',.15],['Bi-weekly','Every other week',.10],['Monthly','Once a month',.05]];
+const S={bed:3,bath:2,sqft:2400,add:new Set([1]),freq:2};
+$('#addons').innerHTML=ADDONS.map((a,i)=>`<button class="addon" data-i="${i}"><span class="l"><span class="chk">✓</span><span>${a[0]}<small>${a[1]} · +${a[2]} hr</small></span></span><b>+$${a[3]}</b></button>`).join('');
+$('#freq').innerHTML=FREQ.map((f,i)=>`<button data-i="${i}">${f[2]?`<em>SAVE ${f[2]*100}%</em>`:''}<b>${f[0]}</b><small>${f[1]}</small></button>`).join('');
+$$('.stepper button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S[k]=Math.min(8,Math.max(1,S[k]+ +b.dataset.d));calc()});
+$('#sqft').oninput=e=>{S.sqft=+e.target.value;calc()};
+$$('.addon').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;S.add.has(i)?S.add.delete(i):S.add.add(i);calc()});
+$$('#freq button').forEach(b=>b.onclick=()=>{S.freq=+b.dataset.i;calc()});
+function calc(){
+  const base=Math.round((0.5+0.5*S.bed+0.75*S.bath+S.sqft/1000*0.9)*4)/4;
+  const addHrs=[...S.add].reduce((t,i)=>t+ADDONS[i][2],0), addPay=[...S.add].reduce((t,i)=>t+ADDONS[i][3],0);
+  const hrs=Math.round((base+addHrs)*4)/4, cleaners=hrs>=5?2:1;
+  const clean=base*RATE, disc=(clean+addPay)*FREQ[S.freq][2], tot=clean+addPay-disc;
+  $('#bed').textContent=S.bed;$('#bath').textContent=S.bath;$('#sqftv').textContent=S.sqft.toLocaleString()+' sq ft';
+  $$('.addon').forEach(b=>b.classList.toggle('on',S.add.has(+b.dataset.i)));
+  $$('#freq button').forEach(b=>b.classList.toggle('on',+b.dataset.i===S.freq));
+  $('#total').textContent=money(tot);
+  $('#sub').innerHTML=`per visit<br>${hrs} hrs on site · ${cleaners} cleaner${cleaners>1?'s':''}${cleaners>1?`, ${(hrs/cleaners).toFixed(1)} hrs each`:''}`;
+  $('#lines').innerHTML=`<div class="row"><span>Cleaning · ${base} hrs × $${RATE}</span><span>${money(clean)}</span></div>`+
+   [...S.add].map(i=>`<div class="row"><span>${ADDONS[i][0]}</span><span>$${ADDONS[i][3]}</span></div>`).join('')+
+   (disc?`<div class="row disc"><span>${FREQ[S.freq][0]} discount · ${FREQ[S.freq][2]*100}%</span><span>${money(-disc)}</span></div>`:'')+
+   `<div class="row tot"><span>Total per visit</span><span>${money(tot)}</span></div>`;
+}
+calc();
+
+// calendar
+const D=[['MON',31,2],['TUE',1,5],['WED',2,3],['THU',3,4],['FRI',4,6],['SAT',5,1],['SUN',6,0]];
+const SL=[['8:00 AM',4],['9:00 AM',3],['10:00 AM',1],['11:00 AM',0],['12:00 PM',2],['1:00 PM',3],['2:00 PM',0],['3:00 PM',2]];
+let selDay=3,selSlot=1;
+function drawCal(){
+  $('#days').innerHTML=D.map((d,i)=>`<button class="day ${d[2]==0?'closed':d[2]==1?'low':''} ${i===selDay?'on':''}" data-i="${i}"><small>${d[0]}</small><b>${d[1]}</b><span>${d[2]==0?'Closed':d[2]+' team'+(d[2]>1?'s':'')}</span></button>`).join('');
+  $('#slots').innerHTML=SL.map((s,i)=>`<button class="slot ${s[1]==0?'full':''} ${i===selSlot?'on':''}" data-i="${i}"><b>${s[0]}</b><small>${s[1]?s[1]+' team'+(s[1]>1?'s':'')+' open':'Fully booked'}</small></button>`).join('');
+  $$('.day').forEach(b=>b.onclick=()=>{if(D[+b.dataset.i][2]){selDay=+b.dataset.i;drawCal()}});
+  $$('.slot').forEach(b=>b.onclick=()=>{if(SL[+b.dataset.i][1]){selSlot=+b.dataset.i;drawCal()}});
+}
+drawCal();
+
+// past visits
+const PAST=[['Aug 20, 2026','Marisol Vega','Standard · 5.5 hrs on site',5,286],['Aug 6, 2026','Priya Raman','Standard + windows · 6.25 hrs',5,331],['Jul 23, 2026','Marisol Vega','Deep clean · 7.25 hrs',4,412],['Jul 9, 2026','Grace Lindqvist','Standard · 5.5 hrs',5,286]];
+$('#past').innerHTML=PAST.map(p=>`<div class="past"><span>${p[0]}</span><span><b>${p[1]}</b><small>${p[2]}</small></span><span class="st">★ ${p[3]}.0</span><b>$${p[4]}</b><button class="btn sm ghost">Re-book</button></div>`).join('');
+
+// rating
+let stars=0,tip=4;
+$('#stars').innerHTML=[1,2,3,4,5].map(i=>`<span data-i="${i}">★</span>`).join('');
+$$('#stars span').forEach(s=>s.onclick=()=>{stars=+s.dataset.i;$$('#stars span').forEach(x=>x.classList.toggle('on',+x.dataset.i<=stars));$('#tapl').textContent=['','Poor','Fair','Good','Very good','Excellent'][stars]});
+['On time','Thorough','Careful with pets','Great communication','Left it spotless','Respectful'].forEach(t=>{const c=document.createElement('button');c.className='chip';c.textContent=t;c.onclick=()=>c.classList.toggle('on');$('#chips').append(c)});
+const TIPS=[['None',0],['—',0],['10%',34],['15%',51],['20%',68],['25%',85]];
+function drawTips(){$('#tips').innerHTML=TIPS.map((t,i)=>`<button class="${i===tip?'on':''}" data-i="${i}">${t[0]}${t[1]?`<small>$${t[1]}</small>`:''}</button>`).join('');
+  $$('#tips button').forEach(b=>b.onclick=()=>{tip=+b.dataset.i;drawTips()});
+  $('#submitRate').textContent=TIPS[tip][1]?`Submit review and $${TIPS[tip][1]} tip`:'Submit review'}
+drawTips();
+</script>
+</body>
+</html>

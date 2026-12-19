@@ -47,6 +47,10 @@ export function PhoneBookingPage() {
   const { can } = usePermission();
   const { catalog, name } = useNames();
 
+  // The visit is booked one screen at a time: location → customer → service → when → payment and review.
+  const [step, setStep] = useState(1);
+  const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.when", "pb.step.review"] as const;
+
   // ── Customer ──
   const [phone, setPhone] = useState(params.get("phone") ?? "");
   const [custName, setCustName] = useState("");
@@ -55,8 +59,8 @@ export function PhoneBookingPage() {
   const [lookingUp, setLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  async function doLookup() {
-    if (phone.trim().length < 7) return;
+  async function doLookup(): Promise<boolean> {
+    if (phone.trim().length < 7) return false;
     setLookingUp(true);
     setLookupError(null);
     try {
@@ -65,11 +69,14 @@ export function PhoneBookingPage() {
       setDetail(null);
       if (out) {
         setCustName(out.name ?? "");
-        setAddressId(out.addresses.find((a) => a.isDefault)?.id ?? out.addresses[0]?.id ?? "new");
+        // The location placed in step 1 wins; otherwise fall back to the customer's default saved address.
+        setAddressId(newAddressOk ? "new" : out.addresses.find((a) => a.isDefault)?.id ?? out.addresses[0]?.id ?? "new");
         api.get<CustomerDetail>(`/v1/admin/customers/${out.id}`).then(setDetail).catch(() => undefined);
       } else setAddressId("new");
+      return true;
     } catch (e) {
       setLookupError(err(e));
+      return false;
     } finally {
       setLookingUp(false);
     }
@@ -239,158 +246,71 @@ export function PhoneBookingPage() {
       </div>
     );
 
+  const customerOk = phone.trim().length >= 7 && !(lookup === null && !custName.trim());
+  const locationOk = newAddressOk || addressId !== "new";
+  const canNext = step === 1 ? locationOk : step === 2 ? customerOk : step === 3 ? !!service : step === 4 ? !!date && !!time : true;
+  async function next() {
+    if (step === 2 && lookup === undefined) {
+      // Look the customer up first (this also fills in their name and saved addresses).
+      const ok = await doLookup();
+      if (!ok) return;
+    }
+    setStep((n) => Math.min(5, n + 1));
+  }
+  const whereLabel = chosenAddress ? `${chosenAddress.line1}${chosenAddress.area ? `, ${chosenAddress.area}` : ""}` : `${addr.line1}${addr.area ? `, ${addr.area}` : ""}`;
+  const slotsFree = slots?.find((sl) => sl.time === time)?.free;
+
   return (
     <div className="page">
       <PageHeader back={{ to: "/bookings", label: t("admin.nav.bookings") }} title={tr("pb.title")} />
+
+      <ol className="row gap8" style={{ listStyle: "none", padding: 0, margin: "0 0 16px", flexWrap: "wrap" }} aria-label={tr("pb.title")}>
+        {STEP_KEYS.map((k, i) => {
+          const n = i + 1;
+          const done = n < step;
+          return (
+            <li key={k} className="row gap8" style={{ opacity: n > step ? 0.55 : 1 }} aria-current={n === step ? "step" : undefined}>
+              <button
+                type="button"
+                className="row gap8"
+                disabled={n > step}
+                onClick={() => setStep(n)}
+                style={{ background: "none", border: 0, padding: "4px 8px 4px 0", cursor: n > step ? "default" : "pointer", font: "inherit", fontWeight: n === step ? 700 : 500 }}
+              >
+                <span className="avatar" style={{ width: 28, height: 28, fontSize: 13 }}>
+                  {done ? "✓" : n}
+                </span>
+                {tr(k)}
+              </button>
+              {n < STEP_KEYS.length && <span aria-hidden style={{ opacity: 0.4 }}>›</span>}
+            </li>
+          );
+        })}
+      </ol>
+
       <div className="split wide-side">
         <div className="stack">
-          <Step n={1} title={tr("c.customer")}>
-            <FormGrid cols={2}>
-              <Field label={tr("c.phone")} hint={tr("pb.phoneHint")}>
-                <div className="row gap8">
-                  <TextInput
-                    type="tel"
-                    value={phone}
-                    placeholder="(310) 555-0123"
-                    onChange={(e) => {
-                      setPhone(e.target.value);
-                      setLookup(undefined);
-                    }}
-                    onBlur={() => lookup === undefined && void doLookup()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void doLookup();
-                      }
-                    }}
-                  />
-                  <button type="button" className="btn secondary small" onClick={() => void doLookup()} disabled={lookingUp}>
-                    {lookingUp ? tr("c.loading") : tr("pb.lookup")}
-                  </button>
-                </div>
+          {step === 1 && (
+            <Step n={1} title={tr("pb.locationTitle")}>
+              <p className="hint">{tr("pb.locationHint")}</p>
+              <PinPicker lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
+              <FormGrid cols={2}>
+                <Field label={tr("pb.line1")} className="span-all">
+                  <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
+                </Field>
+                <Field label={tr("c.area")}>
+                  <TextInput value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
+                </Field>
+                <Field label={tr("pb.addrLabel")}>
+                  <TextInput value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
+                </Field>
+              </FormGrid>
+              <Field label={tr("pb.access")}>
+                <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
               </Field>
-              <Field label={tr("c.name")}>
-                <TextInput value={custName} onChange={(e) => setCustName(e.target.value)} maxLength={120} disabled={!!lookup?.name} />
-              </Field>
-            </FormGrid>
-            <ErrorText error={lookupError} />
-            {lookup && (
-              <Notice tone="ok">
-                {tr("pb.existing", {
-                  bookings: lookup.pastBookings,
-                  addresses: lookup.addresses.length,
-                  lang: lookup.locale === "es" ? "Español" : "English",
-                })}
-                {detail && <> · {tr("pb.wallet", { amount: fmt.money(detail.walletFils) })}</>}
-              </Notice>
-            )}
-            {lookup === null && <Notice tone="info">{tr("pb.newCustomer")}</Notice>}
-          </Step>
-
-          <Step n={2} title={tr("c.service")}>
-            {!catalog ? (
-              <Loading />
-            ) : (
-              <>
-                {(["home", "business"] as const).map((cat) => {
-                  const list = services.filter((s) => s.category === cat);
-                  if (!list.length) return null;
-                  return (
-                    <div key={cat} className="stack gap8">
-                      <p className="section-title">{tr(cat === "home" ? "pb.home" : "pb.business")}</p>
-                      <Chips options={list.map((s) => ({ value: s.id, label: name(s) }))} value={[serviceId]} onChange={(v) => setServiceId(v[0] ?? "")} />
-                    </div>
-                  );
-                })}
-                {service && (
-                  <>
-                    <FormGrid cols={4}>
-                      <Field label={tr("pb.property")}>
-                        <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((p) => ({ value: p, label: tr(`bk.ptype.${p}` as StringKey) }))} />
-                      </Field>
-                      <Field label={tr("pb.bedrooms")}>
-                        <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
-                      </Field>
-                      {perUnit ? (
-                        <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatUsd(service.rateFils, locale) })}>
-                          <input type="number" className="input" min={1} max={50} value={units} onChange={(e) => setUnits(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
-                        </Field>
-                      ) : (
-                        <>
-                          <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatUsd(service.rateFils, locale) })}>
-                            <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: service.maxCleaners }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
-                          </Field>
-                          <Field label={tr("pb.hours")}>
-                            <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))} options={hourOptions.map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
-                          </Field>
-                        </>
-                      )}
-                    </FormGrid>
-                    {!perUnit && service.suppliesPerHourFils > 0 && (
-                      <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatUsd(service.suppliesPerHourFils, locale) })} />
-                    )}
-                    {addons.length > 0 && (
-                      <div className="stack gap8">
-                        <span className="label">{tr("bk.addons")}</span>
-                        <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={addonIds} onChange={setAddonIds} />
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-          </Step>
-
-          <Step n={3} title={tr("pb.whenWhere")}>
-            <FormGrid cols={2}>
-              <Field label={tr("c.date")}>
-                <input type="date" className="input" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
-              </Field>
-              <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
-                <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
-              </Field>
-            </FormGrid>
-            {slots && slots.length > 0 && (
-              <div className="stack gap8">
-                <span className="label">{tr("pb.slots")}</span>
-                <Chips
-                  options={slots.map((s) => ({ value: s.time, label: `${fmt.clock(s.time)} · ${tr("pb.free", { n: s.free })}${s.hint ? ` · ${s.hint}` : ""}` }))}
-                  value={[time]}
-                  onChange={(v) => v[0] && setTime(v[0])}
-                />
-              </div>
-            )}
-            {slots?.find((s) => s.time === time)?.free === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
-            <div className="stack gap8">
-              <span className="label">{tr("bk.address")}</span>
-              {addresses.map((a) => (
-                <Radio
-                  key={a.id}
-                  name="address"
-                  checked={addressId === a.id}
-                  onChange={() => setAddressId(a.id)}
-                  label={
-                    <span>
-                      <b>{a.label}</b> · {a.line1}
-                      {a.area ? `, ${a.area}` : ""}
-                    </span>
-                  }
-                />
-              ))}
-              <Radio name="address" checked={addressId === "new"} onChange={() => setAddressId("new")} label={tr("pb.newAddress")} />
-            </div>
-            {addressId === "new" && (
-              <div className="stack gap12">
-                <FormGrid cols={3}>
-                  <Field label={tr("pb.addrLabel")}>
-                    <TextInput value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
-                  </Field>
-                  <Field label={tr("pb.line1")} className="span-all">
-                    <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
-                  </Field>
-                  <Field label={tr("c.area")}>
-                    <TextInput value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
-                  </Field>
+              <details>
+                <summary className="hint">{tr("pb.coords")}</summary>
+                <FormGrid cols={2}>
                   <Field label={tr("c.lat")}>
                     <input type="number" step="any" className="input" value={addr.lat ?? ""} onChange={(e) => setAddr({ ...addr, lat: e.target.value === "" ? null : Number(e.target.value) })} />
                   </Field>
@@ -398,42 +318,219 @@ export function PhoneBookingPage() {
                     <input type="number" step="any" className="input" value={addr.lng ?? ""} onChange={(e) => setAddr({ ...addr, lng: e.target.value === "" ? null : Number(e.target.value) })} />
                   </Field>
                 </FormGrid>
-                <PinPicker lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
-                <Field label={tr("pb.access")}>
-                  <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
-                </Field>
-              </div>
-            )}
-            <Field label={tr("pb.notes")}>
-              <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
-            </Field>
-          </Step>
+              </details>
+              {!newAddressOk && <p className="hint">{tr("pb.need.address")}</p>}
+            </Step>
+          )}
 
-          <Step n={4} title={tr("pb.payment")}>
-            <div className="stack gap4">
-              <Radio name="pay" checked={payment === "link"} onChange={() => setPayment("link")} label={tr("pb.pay.link")} />
-              <Radio name="pay" checked={payment === "cash"} onChange={() => setPayment("cash")} label={tr("pb.pay.cash")} />
-              <Radio name="pay" checked={payment === "wallet"} onChange={() => setPayment("wallet")} disabled={!lookup} label={detail ? tr("pb.pay.walletBal", { amount: fmt.money(detail.walletFils) }) : tr("pb.pay.wallet")} />
-              <Radio name="pay" checked={payment === "invoice"} onChange={() => setPayment("invoice")} disabled={!businesses.length} label={tr("pb.pay.invoice")} />
-            </div>
-            {payment === "invoice" && businesses.length > 0 && (
-              <Field label={tr("bk.business")}>
-                <Select value={businessId} onChange={(e) => setBusinessId(e.target.value)} options={businesses.map((b) => ({ value: b.id, label: b.name }))} />
+          {step === 2 && (
+            <Step n={2} title={tr("c.customer")}>
+              <FormGrid cols={2}>
+                <Field label={tr("c.phone")} hint={tr("pb.phoneHint")}>
+                  <div className="row gap8">
+                    <TextInput
+                      type="tel"
+                      value={phone}
+                      placeholder="(310) 555-0123"
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setLookup(undefined);
+                      }}
+                      onBlur={() => lookup === undefined && void doLookup()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void doLookup();
+                        }
+                      }}
+                    />
+                    <button type="button" className="btn secondary small" onClick={() => void doLookup()} disabled={lookingUp}>
+                      {lookingUp ? tr("c.loading") : tr("pb.lookup")}
+                    </button>
+                  </div>
+                </Field>
+                <Field label={tr("c.name")}>
+                  <TextInput value={custName} onChange={(e) => setCustName(e.target.value)} maxLength={120} disabled={!!lookup?.name} />
+                </Field>
+              </FormGrid>
+              <ErrorText error={lookupError} />
+              {lookup && (
+                <Notice tone="ok">
+                  {tr("pb.existing", {
+                    bookings: lookup.pastBookings,
+                    addresses: lookup.addresses.length,
+                    lang: lookup.locale === "es" ? "Español" : "English",
+                  })}
+                  {detail && <> · {tr("pb.wallet", { amount: fmt.money(detail.walletFils) })}</>}
+                </Notice>
+              )}
+              {lookup === null && <Notice tone="info">{tr("pb.newCustomer")}</Notice>}
+              {lookup && addresses.length > 0 && (
+                <div className="stack gap8">
+                  <span className="label">{tr("pb.visitAddress")}</span>
+                  {newAddressOk && (
+                    <Radio
+                      name="address"
+                      checked={addressId === "new"}
+                      onChange={() => setAddressId("new")}
+                      label={
+                        <span>
+                          <b>{tr("pb.fromStep1")}</b> · {whereLabel === "" ? addr.line1 : `${addr.line1}${addr.area ? `, ${addr.area}` : ""}`}
+                        </span>
+                      }
+                    />
+                  )}
+                  {addresses.map((a) => (
+                    <Radio
+                      key={a.id}
+                      name="address"
+                      checked={addressId === a.id}
+                      onChange={() => setAddressId(a.id)}
+                      label={
+                        <span>
+                          <b>{a.label}</b> · {a.line1}
+                          {a.area ? `, ${a.area}` : ""}
+                        </span>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </Step>
+          )}
+
+          {step === 3 && (
+            <Step n={3} title={tr("c.service")}>
+              {!catalog ? (
+                <Loading />
+              ) : (
+                <>
+                  {(["home", "business"] as const).map((cat) => {
+                    const list = services.filter((sv) => sv.category === cat);
+                    if (!list.length) return null;
+                    return (
+                      <div key={cat} className="stack gap8">
+                        <p className="section-title">{tr(cat === "home" ? "pb.home" : "pb.business")}</p>
+                        <Chips options={list.map((sv) => ({ value: sv.id, label: name(sv) }))} value={[serviceId]} onChange={(v) => setServiceId(v[0] ?? "")} />
+                      </div>
+                    );
+                  })}
+                  {service && (
+                    <>
+                      <FormGrid cols={4}>
+                        <Field label={tr("pb.property")}>
+                          <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
+                        </Field>
+                        <Field label={tr("pb.bedrooms")}>
+                          <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
+                        </Field>
+                        {perUnit ? (
+                          <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatUsd(service.rateFils, locale) })}>
+                            <input type="number" className="input" min={1} max={50} value={units} onChange={(e) => setUnits(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
+                          </Field>
+                        ) : (
+                          <>
+                            <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatUsd(service.rateFils, locale) })}>
+                              <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: service.maxCleaners }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
+                            </Field>
+                            <Field label={tr("pb.hours")}>
+                              <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))} options={hourOptions.map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
+                            </Field>
+                          </>
+                        )}
+                      </FormGrid>
+                      {!perUnit && service.suppliesPerHourFils > 0 && (
+                        <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatUsd(service.suppliesPerHourFils, locale) })} />
+                      )}
+                      {addons.length > 0 && (
+                        <div className="stack gap8">
+                          <span className="label">{tr("bk.addons")}</span>
+                          <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={addonIds} onChange={setAddonIds} />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </Step>
+          )}
+
+          {step === 4 && (
+            <Step n={4} title={tr("pb.step.when")}>
+              <FormGrid cols={2}>
+                <Field label={tr("c.date")}>
+                  <input type="date" className="input" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
+                </Field>
+                <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
+                  <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
+                </Field>
+              </FormGrid>
+              {slots && slots.length > 0 && (
+                <div className="stack gap8">
+                  <span className="label">{tr("pb.slots")}</span>
+                  <Chips
+                    options={slots.map((sl) => ({ value: sl.time, label: `${fmt.clock(sl.time)} · ${tr("pb.free", { n: sl.free })}${sl.hint ? ` · ${sl.hint}` : ""}` }))}
+                    value={[time]}
+                    onChange={(v) => v[0] && setTime(v[0])}
+                  />
+                </div>
+              )}
+              {slotsFree === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
+              <Field label={tr("pb.notes")}>
+                <TextArea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
               </Field>
+            </Step>
+          )}
+
+          {step === 5 && (
+            <>
+              <Step n={5} title={tr("pb.step.review")}>
+                <dl className="stack gap8" style={{ margin: 0 }}>
+                  <div><dt className="label">{tr("pb.step.location")}</dt><dd style={{ margin: 0 }}>{whereLabel}</dd></div>
+                  <div><dt className="label">{tr("c.customer")}</dt><dd style={{ margin: 0 }}>{custName || "—"} · {phone}</dd></div>
+                  <div><dt className="label">{tr("c.service")}</dt><dd style={{ margin: 0 }}>{service ? name(service) : "—"}</dd></div>
+                  <div><dt className="label">{tr("pb.step.when")}</dt><dd style={{ margin: 0 }}>{date} · {fmt.clock(time)}</dd></div>
+                </dl>
+              </Step>
+              <section className="card">
+                <h2 className="h3">{tr("pb.payment")}</h2>
+                <div className="stack gap4">
+                  <Radio name="pay" checked={payment === "link"} onChange={() => setPayment("link")} label={tr("pb.pay.link")} />
+                  <Radio name="pay" checked={payment === "cash"} onChange={() => setPayment("cash")} label={tr("pb.pay.cash")} />
+                  <Radio name="pay" checked={payment === "wallet"} onChange={() => setPayment("wallet")} disabled={!lookup} label={detail ? tr("pb.pay.walletBal", { amount: fmt.money(detail.walletFils) }) : tr("pb.pay.wallet")} />
+                  <Radio name="pay" checked={payment === "invoice"} onChange={() => setPayment("invoice")} disabled={!businesses.length} label={tr("pb.pay.invoice")} />
+                </div>
+                {payment === "invoice" && businesses.length > 0 && (
+                  <Field label={tr("bk.business")}>
+                    <Select value={businessId} onChange={(e) => setBusinessId(e.target.value)} options={businesses.map((b) => ({ value: b.id, label: b.name }))} />
+                  </Field>
+                )}
+                <p className="hint">{tr(`pb.payHint.${payment}` as StringKey)}</p>
+                <FormGrid cols={3}>
+                  <Field label={tr("pb.promo")}>
+                    <TextInput value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} maxLength={40} />
+                  </Field>
+                  <Field label={tr("pb.manualDiscount")}>
+                    <MoneyInput value={discount} onChange={setDiscount} />
+                  </Field>
+                  <Field label={tr("pb.discountReason")} hint={discountFils > 0 ? tr("c.required") : undefined}>
+                    <TextInput value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} maxLength={200} />
+                  </Field>
+                </FormGrid>
+              </section>
+            </>
+          )}
+
+          <div className="row gap8" style={{ justifyContent: "space-between" }}>
+            <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep((n) => Math.max(1, n - 1))}>
+              {tr("pb.back")}
+            </button>
+            {step < 5 && (
+              <button type="button" className="btn primary" disabled={!canNext || lookingUp} onClick={() => void next()}>
+                {tr("pb.next")}
+              </button>
             )}
-            <p className="hint">{tr(`pb.payHint.${payment}` as StringKey)}</p>
-            <FormGrid cols={3}>
-              <Field label={tr("pb.promo")}>
-                <TextInput value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} maxLength={40} />
-              </Field>
-              <Field label={tr("pb.manualDiscount")}>
-                <MoneyInput value={discount} onChange={setDiscount} />
-              </Field>
-              <Field label={tr("pb.discountReason")} hint={discountFils > 0 ? tr("c.required") : undefined}>
-                <TextInput value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} maxLength={200} />
-              </Field>
-            </FormGrid>
-          </Step>
+          </div>
         </div>
 
         <div className="panel-sticky">
@@ -465,19 +562,23 @@ export function PhoneBookingPage() {
             ) : (
               !quoteError && <Loading />
             )}
-            <Notice tone="brand">{tr("pb.readTotal")}</Notice>
-            {problems.length > 0 && (
-              <ul className="hint" style={{ margin: 0, paddingInlineStart: 18 }}>
-                {problems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
+            {step === 5 && (
+              <>
+                <Notice tone="brand">{tr("pb.readTotal")}</Notice>
+                {problems.length > 0 && (
+                  <ul className="hint" style={{ margin: 0, paddingInlineStart: 18 }}>
+                    {problems.map((pr) => (
+                      <li key={pr}>{pr}</li>
+                    ))}
+                  </ul>
+                )}
+                <ErrorText error={act.error} />
+                <button className="btn primary" disabled={act.busy || problems.length > 0 || !!quoteError} onClick={() => void submit()}>
+                  {act.busy ? tr("c.saving") : tr(payment === "link" ? "pb.submitLink" : "pb.submit")}
+                </button>
+                <p className="hint">{tr("pb.dispatchHint")}</p>
+              </>
             )}
-            <ErrorText error={act.error} />
-            <button className="btn primary" disabled={act.busy || problems.length > 0 || !!quoteError} onClick={() => void submit()}>
-              {act.busy ? tr("c.saving") : tr(payment === "link" ? "pb.submitLink" : "pb.submit")}
-            </button>
-            <p className="hint">{tr("pb.dispatchHint")}</p>
           </Card>
         </div>
       </div>

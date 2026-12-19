@@ -32,7 +32,7 @@ export const colors = {
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
   primary100: "#DDF3EC",
-  primary800: "#115E59",
+  primary800: "#0B1F5B",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",
   star: "#F59E0B",

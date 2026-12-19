@@ -259,6 +259,18 @@ const en = {
   "pb.submit": "Create booking",
   "pb.submitLink": "Create booking and send link",
   "pb.dispatchHint": "Once confirmed, dispatch offers it to the best partner automatically.",
+  "pb.step.location": "Location",
+  "pb.step.customer": "Customer",
+  "pb.step.service": "Service",
+  "pb.step.when": "When",
+  "pb.step.review": "Payment and review",
+  "pb.next": "Next",
+  "pb.back": "Back",
+  "pb.locationTitle": "Where is the visit?",
+  "pb.locationHint": "Drop the pin on the customer's door, then add the street address. Start here: the area decides which times are free.",
+  "pb.coords": "Exact coordinates",
+  "pb.visitAddress": "Visit address",
+  "pb.fromStep1": "Location from step 1",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -517,6 +529,18 @@ const es: Record<keyof typeof en, string> = {
   "pb.submit": "Crear reserva",
   "pb.submitLink": "Crear reserva y enviar enlace",
   "pb.dispatchHint": "Una vez confirmada, la asignación automática la ofrece al mejor profesional.",
+  "pb.step.location": "Ubicación",
+  "pb.step.customer": "Cliente",
+  "pb.step.service": "Servicio",
+  "pb.step.when": "Cuándo",
+  "pb.step.review": "Pago y revisión",
+  "pb.next": "Siguiente",
+  "pb.back": "Atrás",
+  "pb.locationTitle": "¿Dónde es la visita?",
+  "pb.locationHint": "Coloca el pin en la puerta del cliente y añade la dirección. Empieza aquí: la zona decide qué horarios hay libres.",
+  "pb.coords": "Coordenadas exactas",
+  "pb.visitAddress": "Dirección de la visita",
+  "pb.fromStep1": "Ubicación del paso 1",
 };
 
 export const bookingsStrings = { en, es };

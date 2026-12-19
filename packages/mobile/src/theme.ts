@@ -33,23 +33,23 @@ export interface Theme {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: "#F3FBF8", // pale mint, so the white cards and teal accents stand out
+  bg: "#FAF9F6", // warm cream, so white cards and navy accents stand out
   surface: "#FFFFFF",
-  raised: "#E4F4EE",
-  text: "#0F2A26", // deep green-black
-  textMuted: "#4F6B65",
-  border: "#D8EDE6",
-  primary: "#0F766E", // white text on this is above 5:1
-  primaryAlt: "#107A70",
+  raised: "#EEF0F8",
+  text: "#0B1F5B", // deep navy
+  textMuted: "#5B6788",
+  border: "#E4E7EF",
+  primary: "#0B1F5B", // white text on this is above 14:1
+  primaryAlt: "#13296D",
   onPrimary: "#FFFFFF",
-  primarySoft: "#DDF3EC",
-  onPrimaryMuted: "#EFFCF8",
+  primarySoft: "#EEF0F8",
+  onPrimaryMuted: "#DDE1EB",
   errorBg: color.error.bg,
   errorText: color.error.ink,
-  heroFrom: "#CBEEE2",
-  heroTo: "#F3FBF8",
-  accent: "#9A6200", // amber dark enough for icons on accentSoft
-  accentSoft: "#FFF1C9",
+  heroFrom: "#E3E7F4",
+  heroTo: "#FAF9F6",
+  accent: "#8A5F0A", // gold dark enough for icons on accentSoft
+  accentSoft: "#FBEFD3",
 };
 
 export const darkTheme: Theme = {

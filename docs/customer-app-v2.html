@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petals · Customer app v2 (combined mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif+Display:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B1F5B;--navy2:#13296d;--cream:#FAF9F6;--gold:#C8922A;--gold2:#E0A93B;--line:#E4E7EF;--muted:#8B93A8;--ok:#2E7D5B;--tint:#EEF0F8;
+--serif:"Noto Serif Display",Georgia,serif;--sans:"Noto Sans",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--sans);background:#e7e9f0;color:var(--navy);font-size:14.5px;line-height:1.45}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+.stage{display:grid;grid-template-columns:minmax(360px,420px) 1fr;gap:32px;max-width:1180px;margin:0 auto;padding:28px 20px;align-items:start}
+.cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:10px}
+/* phone */
+.phone{background:var(--cream);width:100%;max-width:420px;height:800px;border-radius:34px;border:10px solid #111a3d;overflow:hidden;position:relative;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(11,31,91,.25)}
+.view{flex:1;overflow-y:auto;display:none;flex-direction:column}.view.on{display:flex}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:#fff;border-bottom:1px solid var(--line);gap:10px}
+.logo{font-family:var(--serif);letter-spacing:.3em;font-size:17px}
+.loc{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12.5px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--cream)}
+.pad{padding:20px 18px}
+h1{font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.1}
+h2{font-family:var(--serif);font-weight:400;font-size:24px;line-height:1.15}
+.sub{color:#4a5578;font-size:13.5px;margin-top:6px}
+.eyebrow{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.icons{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:16px}
+.icons button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;text-align:center}
+.icons span{width:100%;aspect-ratio:1;border-radius:12px;background:var(--tint);display:grid;place-items:center;font-size:24px}
+.icons button:hover span{background:#e2e6f5}
+.stats{display:flex;gap:18px;margin:18px 2px}.stats b{font-size:18px;display:block}.stats small{color:var(--muted);font-size:12px}
+.hrow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;margin:12px -18px 0;padding-left:18px;padding-right:18px}
+.pcard{flex:none;width:150px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left}
+.pcard i{display:grid;place-items:center;height:70px;background:var(--tint);border-radius:10px;font-size:30px;font-style:normal;margin-bottom:8px}
+.pcard b{display:block;font-size:13px}.pcard small{color:var(--muted);font-size:11.5px}.pcard em{display:block;font-style:normal;font-weight:700;margin-top:4px}
+.trust{background:var(--navy);color:#fff;border-radius:16px;padding:16px;margin-top:20px;display:grid;gap:8px;font-size:13px}
+.trust b{color:var(--gold2)}
+/* footer bar */
+.cta{padding:12px 18px 16px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px}
+.cta .t small{display:block;color:var(--muted);font-size:11px}.cta .t b{font-family:var(--serif);font-weight:400;font-size:24px}
+.btn{background:var(--gold);color:#fff;font-weight:700;border-radius:12px;padding:14px 22px;text-align:center}
+.btn.block{flex:1}.btn:disabled{background:#d9dce6;cursor:not-allowed}
+.btn.navy{background:var(--navy)}.btn.ghost{background:#fff;border:1px solid var(--navy);color:var(--navy)}
+/* wizard */
+.top{padding:12px 18px;background:#fff;border-bottom:1px solid var(--line)}
+.top .r{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.back{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:16px;color:var(--navy)}
+.prog{display:flex;gap:5px;margin-top:10px}.prog i{flex:1;height:4px;border-radius:2px;background:var(--line)}.prog i.on{background:var(--gold)}
+.lbl{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:20px 0 8px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.opt.on{border-color:var(--navy);background:#f6f7fc}.opt small{display:block;color:var(--muted);font-size:12px}
+.opt .tag{background:var(--gold);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;letter-spacing:.05em;margin-left:6px}
+.opt .chk{width:22px;height:22px;border-radius:6px;border:1.5px solid #c5cadb;display:grid;place-items:center;color:#fff;font-size:13px;flex:none}
+.opt.on .chk{background:var(--gold);border-color:var(--gold)}
+.step{display:inline-flex;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px}
+.step button{width:42px;height:42px;font-size:20px}.step span{width:38px;text-align:center;font-family:var(--serif);font-size:20px}
+.two{display:flex;gap:22px;flex-wrap:wrap}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.days{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:0 18px 6px}
+.day{flex:none;width:58px;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:9px 0;text-align:center}
+.day small{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.08em}.day b{font-family:var(--serif);font-weight:400;font-size:22px;display:block}.day span{font-size:10.5px;color:var(--ok)}
+.day.on{background:var(--navy);color:#fff;border-color:var(--navy)}.day.on small,.day.on span{color:var(--gold2)}.day.x{background:#f1f1f1;color:var(--muted);cursor:not-allowed}.day.x span{color:var(--muted)}
+.slots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.slot{border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:10px 4px;text-align:center;font-size:13px;font-weight:600}
+.slot small{display:block;font-weight:400;font-size:10.5px;color:var(--ok)}.slot.on{border-color:var(--gold);background:#fffaf0}.slot.x{background:#f1f1f1;color:var(--muted);cursor:not-allowed}.slot.x small{color:var(--muted)}
+.map{height:170px;border-radius:16px;position:relative;overflow:hidden;background:#e9edf3;border:1px solid var(--line)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}.pin{position:absolute;left:50%;top:44%;transform:translate(-50%,-100%);font-size:34px;filter:drop-shadow(0 3px 2px rgba(0,0,0,.3))}
+.map .hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;font-size:11px;padding:4px 10px;border-radius:99px}
+.fld{display:block;margin-top:12px}.fld span{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.fld input,.fld textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.fld input:focus,.fld textarea:focus{outline:0;border-color:var(--navy)}
+.sum{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+.sum .row{display:flex;justify-content:space-between;padding:6px 0;font-size:13.5px}.sum .row.d{color:var(--gold)}
+.sum .row.t{border-top:1px solid var(--navy);margin-top:6px;padding-top:12px;font-weight:700;font-size:16px}
+.ok{text-align:center;padding:50px 24px}.ok .big{width:76px;height:76px;border-radius:50%;background:var(--ok);color:#fff;font-size:38px;display:grid;place-items:center;margin:0 auto 18px}
+/* operations */
+.ops{background:#fff;border-radius:18px;border:1px solid var(--line);overflow:hidden;box-shadow:0 10px 30px rgba(11,31,91,.08)}
+.ops .h{background:var(--navy);color:#fff;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+.ops .h b{letter-spacing:.2em;font-size:13px;font-weight:500}.live{font-size:11px;color:var(--gold2)}.live::before{content:"● ";animation:b 1.4s infinite}@keyframes b{50%{opacity:.2}}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
+.kpis div{padding:14px 20px;border-right:1px solid var(--line)}.kpis div:last-child{border:0}.kpis b{font-family:var(--serif);font-weight:400;font-size:28px;display:block}.kpis small{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:10px 20px;background:#f7f8fc}
+td{padding:14px 20px;border-top:1px solid var(--line);vertical-align:top}td small{display:block;color:var(--muted)}
+.pill{font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:3px 9px;border-radius:99px;display:inline-block}
+.pill.new{background:#fdf0d5;color:#8a6a1f}.pill.conf{background:#e6f2ec;color:var(--ok)}
+.empty{padding:36px 20px;text-align:center;color:var(--muted)}
+.new-row{animation:fl 2s}@keyframes fl{from{background:#fff3cf}}
+.ops .acts button{font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--navy);margin-right:6px}.ops .acts button.p{background:var(--navy);color:#fff}
+.notes{margin-top:18px;font-size:13px;color:#4a5578;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px}.notes li{margin:6px 0 6px 18px}
+@media(max-width:900px){.stage{grid-template-columns:1fr}.phone{margin:auto}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div>
+    <div class="cap">Customer app · try it</div>
+    <div class="phone" id="phone">
+
+      <!-- HOME -->
+      <div class="view on" id="home">
+        <div class="bar"><div class="logo">PETALS</div><div class="loc">📍 Greenwich, CT ▾</div></div>
+        <div class="pad">
+          <div class="eyebrow">Residential &amp; estate care</div>
+          <h1 style="margin-top:8px">Book a clean in under a minute.</h1>
+          <p class="sub">Same trusted team each visit. Pay only after the visit.</p>
+          <div class="icons" id="icons"></div>
+          <div class="stats"><div><b>4.9 ★</b><small>Service rating</small></div><div><b>28K+</b><small>Visits completed</small></div><div><b>$0</b><small>Until job is done</small></div></div>
+          <div class="eyebrow" style="margin-top:6px">Most booked</div>
+          <div class="hrow" id="popular"></div>
+          <div class="trust"><div><b>✦</b> W-2 employees, never gig workers</div><div><b>✦</b> Background checked · $2M coverage</div><div><b>✦</b> Free reschedule up to 24 hours ahead</div></div>
+        </div>
+      </div>
+
+      <!-- WIZARD -->
+      <div class="view" id="wiz">
+        <div class="top"><div class="r"><button class="back" id="back">‹</button><span id="stepl">Step 1 of 4</span><span style="margin-left:auto;color:var(--navy);font-weight:600" id="svcname"></span></div><div class="prog" id="prog"></div></div>
+        <div class="pad" id="body" style="flex:1"></div>
+        <div class="cta"><div class="t"><small>Total</small><b id="tot">$0</b></div><button class="btn block" id="next">Next</button></div>
+      </div>
+
+      <!-- DONE -->
+      <div class="view" id="done">
+        <div class="ok"><div class="big">✓</div><h2>Request sent</h2>
+          <p class="sub" id="doneTxt"></p>
+          <div class="sum" style="margin-top:22px;text-align:left" id="doneSum"></div>
+          <button class="btn navy" style="width:100%;margin-top:18px" id="again">Back to home</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="cap">Operations page · requests arrive here instantly</div>
+    <div class="ops">
+      <div class="h"><b>PETALS OPERATIONS</b><span class="live">LIVE</span></div>
+      <div class="kpis"><div><b id="kNew">0</b><small>New requests</small></div><div><b id="kConf">0</b><small>Confirmed</small></div><div><b id="kRev">$0</b><small>Booked value</small></div></div>
+      <table><thead><tr><th>Request</th><th>When</th><th>Value</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="empty" id="empty">No requests yet — book a service in the app on the left.</div>
+    </div>
+    <ul class="notes">
+      <li><b>From Yammak:</b> start on a service icon grid and show “most booked” with price and rating, so people pick in one tap.</li>
+      <li><b>From Justlife:</b> a short numbered flow, saving packages up front, and a map pin for the address.</li>
+      <li><b>From the Petals reference:</b> live estimate that updates as you size the home, live team availability, and pay after the visit.</li>
+      <li><b>Result:</b> 4 steps, price always visible at the bottom, one big button. The request lands on the Operations list with a “New” status for staff to confirm and assign.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const $$$=(id)=>{$$('.view').forEach(v=>v.classList.toggle('on',v.id===id))};
+const m=n=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString();
+const RATE=52;
+const SERV=[
+ {id:'clean',n:'Home cleaning',ic:'🧹',kind:'hourly',rating:'4.9 (12K)',from:99},
+ {id:'deep',n:'Deep cleaning',ic:'✨',kind:'hourly',deep:true,rating:'4.8 (6K)',from:199},
+ {id:'pkg',n:'Monthly plans',ic:'📅',kind:'hourly',plan:true,rating:'4.9 (9K)',from:89},
+ {id:'iron',n:'Ironing',ic:'👔',kind:'fixed',price:45,rating:'4.8 (3K)',from:45},
+ {id:'ac',n:'AC cleaning',ic:'❄️',kind:'fixed',price:89,rating:'4.7 (4K)',from:89},
+ {id:'fix',n:'Home repairs',ic:'🔧',kind:'fixed',price:79,rating:'4.6 (2K)',from:79},
+ {id:'win',n:'Windows',ic:'🪟',kind:'fixed',price:120,rating:'4.8 (2K)',from:120},
+ {id:'move',n:'Move-out clean',ic:'📦',kind:'hourly',deep:true,rating:'4.8 (1K)',from:249}];
+$('#icons').innerHTML=SERV.map(s=>`<button data-s="${s.id}"><span>${s.ic}</span>${s.n}</button>`).join('');
+$('#popular').innerHTML=SERV.slice(0,6).map(s=>`<button class="pcard" data-s="${s.id}"><i>${s.ic}</i><b>${s.n}</b><small>★ ${s.rating}</small><em>from ${m(s.from)}</em></button>`).join('');
+const ADD=[['Inside fridge',.4,35],['Inside oven',.5,40],['Interior windows',.8,45],['Laundry fold',.5,30]];
+const FREQ=[['One time','No commitment',0],['Weekly','Same day each week',.15],['Bi-weekly','Every other week',.10],['Monthly','Once a month',.05]];
+const DAYS=[['THU',3,4],['FRI',4,6],['SAT',5,1],['SUN',6,0],['MON',7,5],['TUE',8,5],['WED',9,3]];
+const SLOTS=[['8:00 AM',4],['9:00 AM',3],['10:00 AM',1],['11:00 AM',0],['12:00 PM',2],['1:00 PM',3],['2:00 PM',0],['3:00 PM',2],['4:00 PM',2]];
+let svc,st,step,reqs=[];
+const reset=s=>{svc=s;st={bed:3,bath:2,sqft:2400,add:new Set(),freq:svc.plan?2:0,day:null,slot:null,addr:'',name:'',phone:'',notes:''};step=0};
+function steps(){return svc.kind==='hourly'?['Home','When','Where','Review']:['Details','When','Where','Review']}
+function price(){
+  if(svc.kind==='fixed'){return {lines:[[svc.n,svc.price]],disc:0,total:svc.price,info:'Fixed price'}}
+  let base=Math.round((0.5+0.5*st.bed+0.75*st.bath+st.sqft/1000*0.9+(svc.deep?1.5:0))*4)/4;
+  const ah=[...st.add].reduce((t,i)=>t+ADD[i][1],0),ap=[...st.add].reduce((t,i)=>t+ADD[i][2],0);
+  const hrs=Math.round((base+ah)*4)/4,n=hrs>=5?2:1,clean=base*RATE,d=(clean+ap)*FREQ[st.freq][2];
+  return {lines:[[`${svc.n} · ${base} hrs × $${RATE}`,clean],...[...st.add].map(i=>[ADD[i][0],ADD[i][2]])],disc:d,discLbl:`${FREQ[st.freq][0]} discount · ${FREQ[st.freq][2]*100}%`,total:clean+ap-d,info:`${hrs} hrs on site · ${n} cleaner${n>1?'s':''}`}
+}
+function sumHtml(){const p=price();return `<div class="sum">${p.lines.map(l=>`<div class="row"><span>${l[0]}</span><span>${m(l[1])}</span></div>`).join('')}${p.disc?`<div class="row d"><span>${p.discLbl}</span><span>${m(-p.disc)}</span></div>`:''}<div class="row t"><span>Total per visit</span><span>${m(p.total)}</span></div></div>`}
+function render(){
+  const S=steps();$('#svcname').textContent=svc.ic+' '+svc.n;$('#stepl').textContent=`Step ${step+1} of 4 · ${S[step]}`;
+  $('#prog').innerHTML=S.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('');
+  const p=price();$('#tot').textContent=m(p.total);let h='';
+  if(step===0){
+    if(svc.kind==='hourly'){
+      h=`<h2>Tell us about your home</h2><p class="sub">${p.info} — price updates as you go.</p>
+      <div class="two"><div><div class="lbl">Bedrooms</div><div class="step"><button data-k="bed" data-d="-1">−</button><span>${st.bed}</span><button data-k="bed" data-d="1">+</button></div></div>
+      <div><div class="lbl">Bathrooms</div><div class="step"><button data-k="bath" data-d="-1">−</button><span>${st.bath}</span><button data-k="bath" data-d="1">+</button></div></div></div>
+      <div class="lbl">Size · ${st.sqft.toLocaleString()} sq ft</div><input type="range" id="sq" min="600" max="8000" step="100" value="${st.sqft}">
+      <div class="lbl">How often?</div>${FREQ.map((f,i)=>`<button class="opt ${st.freq===i?'on':''}" data-f="${i}"><span><b>${f[0]}</b>${f[2]?`<span class="tag">SAVE ${f[2]*100}%</span>`:''}<small>${f[1]}</small></span><span class="chk">✓</span></button>`).join('')}
+      <div class="lbl">Add-ons (optional)</div>${ADD.map((a,i)=>`<button class="opt ${st.add.has(i)?'on':''}" data-a="${i}"><span><b>${a[0]}</b><small>+${a[1]} hr</small></span><span><b>+$${a[2]}</b> </span></button>`).join('')}`;
+    } else h=`<h2>${svc.n}</h2><p class="sub">Fixed price, no surprises. Our trained, background-checked professional comes to you.</p><div class="sum" style="margin-top:18px">${sumHtml().replace(/<div class="sum">|<\/div>$/g,'')}</div>`;
+  }
+  if(step===1){
+    h=`<h2>When should we come?</h2><p class="sub">Live availability — more teams means more flexibility.</p><div class="lbl">Date · December</div>
+    <div class="days">${DAYS.map((d,i)=>`<button class="day ${d[2]?'':'x'} ${st.day===i?'on':''}" data-d="${i}"><small>${d[0]}</small><b>${d[1]}</b><span>${d[2]?d[2]+' open':'Closed'}</span></button>`).join('')}</div>
+    <div class="lbl">Arrival window</div><div class="slots">${SLOTS.map((s,i)=>`<button class="slot ${s[1]?'':'x'} ${st.slot===i?'on':''}" data-t="${i}">${s[0]}<small>${s[1]?s[1]+' open':'Full'}</small></button>`).join('')}</div>`;
+  }
+  if(step===2){
+    h=`<h2>Where is the visit?</h2><p class="sub">Drop the pin on your door — helps the team arrive on time.</p>
+    <div class="map" style="margin-top:14px"><svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice"><rect width="400" height="170" fill="#e9edf3"/><g stroke="#fff" stroke-width="12" fill="none"><path d="M0 50 L400 80"/><path d="M0 130 L400 110"/><path d="M120 0 L150 170"/><path d="M290 0 L260 170"/></g></svg><div class="pin">📍</div><div class="hint">Move the map to set the exact position</div></div>
+    <label class="fld"><span>Street address</span><input id="addr" placeholder="14 Round Hill Rd, Greenwich" value="${st.addr}"></label>
+    <label class="fld"><span>Your name</span><input id="nm" placeholder="Full name" value="${st.name}"></label>
+    <label class="fld"><span>Mobile number</span><input id="ph" placeholder="(203) 555-0100" inputmode="tel" value="${st.phone}"></label>
+    <label class="fld"><span>Notes for the team (access, pets…)</span><textarea id="nt" rows="2">${st.notes}</textarea></label>`;
+  }
+  if(step===3){
+    const d=DAYS[st.day],s=SLOTS[st.slot];
+    h=`<h2>Review your request</h2><p class="sub">Nothing is charged until the visit is complete.</p>
+    <div class="sum" style="margin:16px 0"><div class="row"><span>📅 ${d[0]} Dec ${d[1]}</span><b>${s[0]} window</b></div><div class="row"><span>📍 ${st.addr}</span></div><div class="row"><span>👤 ${st.name} · ${st.phone}</span></div></div>
+    ${sumHtml()}<p class="sub" style="margin-top:12px">Free cancel or reschedule up to 24 hours ahead. ${p.info}.</p>`;
+  }
+  $('#body').innerHTML=h;$('#next').textContent=step===3?'Send request':'Next';$('#next').disabled=!valid();bind();
+}
+function valid(){if(step===1)return st.day!==null&&st.slot!==null;if(step===2)return st.addr.trim().length>3&&st.name.trim().length>1&&st.phone.replace(/\D/g,'').length>=7;return true}
+function bind(){
+  $$('#body [data-k]').forEach(b=>b.onclick=()=>{st[b.dataset.k]=Math.min(8,Math.max(1,st[b.dataset.k]+ +b.dataset.d));render()});
+  const sq=$('#sq');if(sq)sq.oninput=e=>{st.sqft=+e.target.value;$('#tot').textContent=m(price().total);$$('.lbl').forEach(l=>{if(l.textContent.startsWith('Size'))l.textContent='Size · '+st.sqft.toLocaleString()+' sq ft'})};
+  $$('#body [data-f]').forEach(b=>b.onclick=()=>{st.freq=+b.dataset.f;render()});
+  $$('#body [data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.a;st.add.has(i)?st.add.delete(i):st.add.add(i);render()});
+  $$('#body [data-d]:not([data-k])').forEach(b=>b.onclick=()=>{if(DAYS[+b.dataset.d][2]){st.day=+b.dataset.d;render()}});
+  $$('#body [data-t]').forEach(b=>b.onclick=()=>{if(SLOTS[+b.dataset.t][1]){st.slot=+b.dataset.t;render()}});
+  [['addr','addr'],['nm','name'],['ph','phone'],['nt','notes']].forEach(([id,k])=>{const e=$('#'+id);if(e)e.oninput=()=>{st[k]=e.value;$('#next').disabled=!valid()}});
+}
+function open(id){reset(SERV.find(s=>s.id===id));$$$('wiz');render()}
+$$('[data-s]').forEach(b=>b.onclick=()=>open(b.dataset.s));
+$('#back').onclick=()=>{step===0?$$$('home'):(step--,render())};
+$('#next').onclick=()=>{
+  if(step<3){step++;render();$('#body').scrollTop=0;return}
+  const p=price(),d=DAYS[st.day],s=SLOTS[st.slot];
+  const r={id:1040+reqs.length+1,svc:svc.n,ic:svc.ic,when:`Dec ${d[1]} · ${s[0]}`,who:st.name,ph:st.phone,addr:st.addr,total:p.total,status:'New',info:p.info};
+  reqs.unshift(r);drawOps(true);
+  $('#doneTxt').textContent=`Thanks ${st.name.split(' ')[0]} — our operations team will confirm your visit shortly.`;
+  $('#doneSum').innerHTML=`<div class="row" style="display:flex;justify-content:space-between"><b>#${r.id} · ${r.svc}</b><b>${m(r.total)}</b></div><div class="sub">${r.when}<br>${r.addr}</div>`;$$$('done')};
+$('#again').onclick=()=>$$$('home');
+function drawOps(flash){
+  $('#empty').style.display=reqs.length?'none':'block';
+  $('#rows').innerHTML=reqs.map((r,i)=>`<tr class="${flash&&i===0?'new-row':''}"><td><b>#${r.id} ${r.ic} ${r.svc}</b><small>${r.who} · ${r.ph}</small><small>${r.addr}</small></td><td>${r.when}<small>${r.info}</small></td><td><b>${m(r.total)}</b></td><td><span class="pill ${r.status==='New'?'new':'conf'}">${r.status.toUpperCase()}</span>${r.status==='New'?`<div class="acts" style="margin-top:8px"><button class="p" data-c="${i}">Confirm &amp; assign</button></div>`:`<small>Assigned: Marisol V.</small>`}</td></tr>`).join('');
+  $$('[data-c]').forEach(b=>b.onclick=()=>{reqs[+b.dataset.c].status='Confirmed';drawOps()});
+  $('#kNew').textContent=reqs.filter(r=>r.status==='New').length;$('#kConf').textContent=reqs.filter(r=>r.status!=='New').length;$('#kRev').textContent=m(reqs.reduce((t,r)=>t+r.total,0));
+}
+drawOps();
+</script>
+</body>
+</html>
