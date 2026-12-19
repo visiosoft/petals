@@ -31,7 +31,7 @@ export const colors = {
   warningBg: "#FEF3C7",
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
-  primary100: "#DDF3EC",
+  primary100: "#DDE3F5",
   primary800: "#0B1F5B",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",

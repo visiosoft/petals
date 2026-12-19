@@ -8,7 +8,7 @@ import { SOS_RED } from "./common";
 /** Corner radii used across the partner app. */
 export const R = { card: 22, tile: 20, sheet: 28 } as const;
 
-const shadow = { shadowColor: "#0F766E", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
+const shadow = { shadowColor: "#13296D", shadowOffset: { width: 0, height: 5 }, shadowRadius: 16, elevation: 2 } as const;
 
 /** Soft rounded card (radius 22). */
 export function Card({ children, style, onPress, accent }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; accent?: string }) {
@@ -165,7 +165,7 @@ export function CheckCircle({ state, size = 28 }: { state: "done" | "skipped" | 
 export function BrandGradient({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   return (
-    <LinearGradient colors={theme.dark ? ["#143029", "#10201D"] : ["#0F766E", "#115E59"]} style={[{ borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, overflow: "hidden" }, style]}>
+    <LinearGradient colors={theme.dark ? ["#141B34", "#0B1020"] : ["#13296D", "#0B1F5B"]} style={[{ borderBottomLeftRadius: R.sheet, borderBottomRightRadius: R.sheet, overflow: "hidden" }, style]}>
       {children}
     </LinearGradient>
   );
@@ -235,7 +235,7 @@ export function Heading({ children, right }: { children: string; right?: ReactNo
 const styles = StyleSheet.create({
   headerButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)" },
   headerDot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: "#FACC15" },
-  summary: { marginTop: -OVERLAP, marginHorizontal: 16, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  summary: { marginTop: -OVERLAP, marginHorizontal: 16, borderRadius: 24, padding: 16, gap: 12, shadowColor: "#13296D", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   summaryStat: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 6 },
   pill: { minHeight: 54, borderRadius: 999, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 22, paddingVertical: 8 },

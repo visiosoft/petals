@@ -28,7 +28,7 @@ const COLUMN_STATUSES: Record<LiveColumn, string> = {
 const PER_COLUMN = 20;
 
 const COLOR = {
-  onSchedule: "#0F766E",
+  onSchedule: "#13296D",
   late: "#B91C1C",
   unassigned: "#B45309",
 };
