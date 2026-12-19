@@ -271,6 +271,10 @@ const en = {
   "pb.coords": "Exact coordinates",
   "pb.visitAddress": "Visit address",
   "pb.fromStep1": "Location from step 1",
+  "pb.useMyLocation": "Use my current location",
+  "pb.locating": "Finding the address…",
+  "pb.locateFailed": "Couldn't get this device's location. Allow location access in the browser, or click the map.",
+  "pb.noAddress": "No street was found at that spot. Type the address.",
 } as const;
 
 const es: Record<keyof typeof en, string> = {
@@ -541,6 +545,10 @@ const es: Record<keyof typeof en, string> = {
   "pb.coords": "Coordenadas exactas",
   "pb.visitAddress": "Dirección de la visita",
   "pb.fromStep1": "Ubicación del paso 1",
+  "pb.useMyLocation": "Usar mi ubicación actual",
+  "pb.locating": "Buscando la dirección…",
+  "pb.locateFailed": "No se pudo obtener la ubicación de este dispositivo. Permite el acceso a la ubicación en el navegador o haz clic en el mapa.",
+  "pb.noAddress": "No se encontró ninguna calle en ese punto. Escribe la dirección.",
 };
 
 export const bookingsStrings = { en, es };

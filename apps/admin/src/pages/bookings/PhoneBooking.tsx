@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { formatUsd } from "@petals/shared";
 import { api } from "../../auth";
 import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Service } from "../../api/types";
 import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
 import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextInput } from "../../components/Field";
-import { PinPicker } from "../../components/MapView";
+import { PinPicker, reverseGeocode } from "../../components/MapView";
 import { useNames } from "../../components/pickers";
 import { useAction, usePermission } from "../../hooks";
 import { addDays, localIso, localToday, toFils, useFmt } from "../../format";
@@ -23,9 +23,9 @@ interface Slot {
   hint: string | null;
 }
 
-function Step({ n, title, children }: { n: number; title: ReactNode; children: ReactNode }) {
+function Step({ n, title, children, className }: { n: number; title: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className="card">
+    <section className={`card${className ? ` ${className}` : ""}`}>
       <div className="row gap12">
         <span className="avatar" style={{ width: 28, height: 28, fontSize: 13 }}>
           {n}
@@ -50,6 +50,43 @@ export function PhoneBookingPage() {
   // The visit is booked one screen at a time: location → customer → service → when → payment and review.
   const [step, setStep] = useState(1);
   const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.when", "pb.step.review"] as const;
+
+  // ── Location: the map click and "use my location" fill the street and area ──
+  const geoSeq = useRef(0);
+  const [geoBusy, setGeoBusy] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  async function placePin(lat: number, lng: number) {
+    setAddr((a) => ({ ...a, lat, lng }));
+    setGeoMsg(null);
+    const mine = ++geoSeq.current;
+    setGeoBusy(true);
+    try {
+      const found = await reverseGeocode(lat, lng);
+      if (mine !== geoSeq.current) return;
+      if (found) setAddr((a) => ({ ...a, line1: found.line1 || a.line1, area: found.area || a.area }));
+      else setGeoMsg(tr("pb.noAddress"));
+    } catch {
+      if (mine === geoSeq.current) setGeoMsg(tr("pb.noAddress"));
+    } finally {
+      if (mine === geoSeq.current) setGeoBusy(false);
+    }
+  }
+  function locateMe() {
+    if (!navigator.geolocation) {
+      setGeoMsg(tr("pb.locateFailed"));
+      return;
+    }
+    setGeoBusy(true);
+    setGeoMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => void placePin(pos.coords.latitude, pos.coords.longitude),
+      () => {
+        setGeoBusy(false);
+        setGeoMsg(tr("pb.locateFailed"));
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  }
 
   // ── Customer ──
   const [phone, setPhone] = useState(params.get("phone") ?? "");
@@ -261,7 +298,7 @@ export function PhoneBookingPage() {
   const slotsFree = slots?.find((sl) => sl.time === time)?.free;
 
   return (
-    <div className="page">
+    <div className="page pb-large">
       <PageHeader back={{ to: "/bookings", label: t("admin.nav.bookings") }} title={tr("pb.title")} />
 
       <ol className="row gap8" style={{ listStyle: "none", padding: 0, margin: "0 0 16px", flexWrap: "wrap" }} aria-label={tr("pb.title")}>
@@ -288,11 +325,21 @@ export function PhoneBookingPage() {
         })}
       </ol>
 
-      <div className={step >= 3 ? "split wide-side" : undefined}>
+      <div className={step >= 3 ? "split wide-side" : "pb-body"}>
         <div className="stack">
           {step === 1 && (
-            <Step n={1} title={tr("pb.locationTitle")}>
-              <p className="hint">{tr("pb.locationHint")}</p>
+            <Step n={1} title={tr("pb.locationTitle")} className="pb-fill">
+              <div className="row gap12" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+                <p className="hint" style={{ margin: 0 }}>{tr("pb.locationHint")}</p>
+                {addr.lat != null && addr.lng != null && (
+                  <span className="hint" style={{ marginInlineStart: "auto" }}>
+                    {addr.lat.toFixed(5)}, {addr.lng.toFixed(5)}
+                  </span>
+                )}
+                <button type="button" className="btn secondary small" onClick={locateMe} disabled={geoBusy}>
+                  {geoBusy ? tr("pb.locating") : tr("pb.useMyLocation")}
+                </button>
+              </div>
               <FormGrid cols={4}>
                 <Field label={tr("pb.line1")}>
                   <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
@@ -307,18 +354,10 @@ export function PhoneBookingPage() {
                   <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
                 </Field>
               </FormGrid>
-              <PinPicker height={140} lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => setAddr({ ...addr, lat, lng })} />
-              <details>
-                <summary className="hint">{tr("pb.coords")}</summary>
-                <FormGrid cols={2}>
-                  <Field label={tr("c.lat")}>
-                    <input type="number" step="any" className="input" value={addr.lat ?? ""} onChange={(e) => setAddr({ ...addr, lat: e.target.value === "" ? null : Number(e.target.value) })} />
-                  </Field>
-                  <Field label={tr("c.lng")}>
-                    <input type="number" step="any" className="input" value={addr.lng ?? ""} onChange={(e) => setAddr({ ...addr, lng: e.target.value === "" ? null : Number(e.target.value) })} />
-                  </Field>
-                </FormGrid>
-              </details>
+              <div className="pb-map">
+                <PinPicker height="auto" lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => void placePin(lat, lng)} />
+              </div>
+              {geoMsg && <p className="hint err" style={{ margin: 0 }}>{geoMsg}</p>}
             </Step>
           )}
 
