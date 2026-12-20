@@ -3,23 +3,23 @@
  * Same names in the React Native theme and the admin web CSS variables.
  */
 export const color = {
-  primary: { 50: "#EEF0F8", 100: "#DDE3F5", 700: "#0B1F5B", 800: "#081747" },
+  primary: { 50: "#E6F4FB", 100: "#D9F1FA", 700: "#0088C4", 800: "#006FA3" },
   sand: "#F5E9D3",
   coral: "#FF6B5B", // decoration only
   coralInk: "#B42318", // coral text on light
   bg: "#FAFAF7",
   surface: "#FFFFFF",
-  gray: { 900: "#141B34", 800: "#2A3350", 700: "#4A5373", 600: "#6B7391", 400: "#9AA2BD", 300: "#D5D9E6", 200: "#ECEEF5", 100: "#F4F5FA" },
+  gray: { 900: "#232A34", 800: "#3A4350", 700: "#566069", 600: "#6B7680", 400: "#9AA4AD", 300: "#D9DFE4", 200: "#E8EDF0", 100: "#F4F7F9" },
   success: { fg: "#15803D", bg: "#DCFCE7", ink: "#166534" },
   warning: { fg: "#B45309", bg: "#FEF3C7", ink: "#92400E" },
   error: { fg: "#B91C1C", bg: "#FEE2E2", ink: "#991B1B" },
   info: { fg: "#1D4ED8", bg: "#DBEAFE", ink: "#1E40AF" },
   sos: "#DC2626",
-  dark: { bg: "#0B1020", surface: "#141B34", raised: "#1E2747", text: "#F4F5FA", muted: "#A3AAC4", primary: "#9DB2F5" },
+  dark: { bg: "#151B24", surface: "#1D2530", raised: "#26303D", text: "#F4F5FA", muted: "#A5B0BB", primary: "#4FC3EE" },
 } as const;
 
 export const font = {
-  sans: "Plus Jakarta Sans",
+  sans: "Roboto Slab",
 } as const;
 
 /** [size, lineHeight, weight] */

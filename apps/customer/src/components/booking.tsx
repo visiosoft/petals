@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Divider, Icon, PriceLine, ProviderRow, StatusBadge, T, round, useTheme } from "@petals/mobile";
 import { STATUS_BADGE } from "@petals/shared";
@@ -42,38 +42,70 @@ export function BookingCard({ b, onPress }: { b: BookingRow; onPress: () => void
   );
 }
 
-/** Horizontal day strip ("Sat 7"). */
+/**
+ * Month calendar (GoWash style): grey month bar, dark weekday row, a grid of days.
+ * Only the days in `days` (the ones the server offers) can be picked; the rest are greyed out.
+ */
 export function DateStrip({ days, value, onChange }: { days: string[]; value: string | null; onChange: (d: string) => void }) {
   const theme = useTheme();
   const { locale } = useT();
-  const first = days[0] ? dayParts(days[0], locale) : null;
-  const last = days.length ? dayParts(days[days.length - 1]!, locale) : null;
+  const months = useMemo(() => [...new Set(days.map((d) => d.slice(0, 7)))], [days]);
+  const startMonth = Math.max(0, months.indexOf((value ?? days[0] ?? "").slice(0, 7)));
+  const [mi, setMi] = useState(startMonth);
+  const key = months[Math.min(mi, months.length - 1)];
+  if (!key) return null;
+  const [y, m] = key.split("-").map(Number) as [number, number];
+  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells: (number | null)[] = [...Array(offset).fill(null), ...Array.from({ length: count }, (_, k) => k + 1)];
+  while (cells.length % 7) cells.push(null);
+  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const dow = Array.from({ length: 7 }, (_, k) => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + k))));
+  const open = new Set(days);
+  const arrow = (dir: -1 | 1, name: "chevron-back" | "chevron-forward") => {
+    const to = mi + dir;
+    const off = to < 0 || to >= months.length;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={name} disabled={off} onPress={() => setMi(to)} hitSlop={10} style={{ opacity: off ? 0.3 : 1, padding: 4 }}>
+        <Icon name={name} size={20} color="#FFFFFF" />
+      </Pressable>
+    );
+  };
   return (
-    <View style={{ gap: 10 }}>
-      {first && last ? (
-        <T style={{ fontWeight: "700", textTransform: "capitalize" }}>
-          {first.month === last.month ? `${first.month} ${first.year}` : `${first.month} – ${last.month} ${last.year}`}
-        </T>
-      ) : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
-        {days.map((d) => {
-          const p = dayParts(d, locale);
-          const on = d === value;
+    <View style={[styles.cal, { borderColor: theme.border }]}>
+      <View style={styles.calBar}>
+        {arrow(-1, "chevron-back")}
+        <T style={{ color: "#FFFFFF", fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, fontSize: 13 }}>{title}</T>
+        {arrow(1, "chevron-forward")}
+      </View>
+      <View style={styles.calDow}>
+        {dow.map((d, k) => (
+          <T key={k} style={{ flex: 1, textAlign: "center", color: "#FFFFFF", fontWeight: "700", textTransform: "uppercase", fontSize: 11, letterSpacing: 0.6 }}>{d}</T>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", backgroundColor: theme.surface }}>
+        {cells.map((n, k) => {
+          const iso = n ? `${key}-${String(n).padStart(2, "0")}` : "";
+          const can = !!n && open.has(iso);
+          const on = iso === value;
           return (
-            <Pressable
-              key={d}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`${p.dow} ${p.num} ${p.month}`}
-              onPress={() => onChange(d)}
-              style={[styles.day, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.border }]}
-            >
-              <T variant="caption" style={{ color: on ? theme.onPrimary : theme.textMuted, textTransform: "capitalize" }}>{p.dow}</T>
-              <T variant="h3" style={{ color: on ? theme.onPrimary : theme.text }}>{p.num}</T>
-            </Pressable>
+            <View key={k} style={styles.calCell}>
+              {n ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on, disabled: !can }}
+                  accessibilityLabel={can ? iso : undefined}
+                  disabled={!can}
+                  onPress={() => onChange(iso)}
+                  style={[styles.calDay, { backgroundColor: on ? "#17C8CA" : can ? theme.surface : theme.raised }]}
+                >
+                  <T style={{ fontSize: 16, fontWeight: on ? "700" : "400", color: on ? "#FFFFFF" : can ? theme.text : "#C3CAD0" }}>{n}</T>
+                </Pressable>
+              ) : null}
+            </View>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -104,7 +136,7 @@ export function SlotGrid({ slots, value, onChange, cleaningFils, prices = true }
               onPress={() => onChange(s)}
               style={[styles.slot, { backgroundColor: on ? theme.primary : theme.surface, borderColor: on ? theme.primary : theme.border, opacity: s.available ? 1 : 0.45 }]}
             >
-              <T variant="bodyM" style={{ fontWeight: "700", color: on ? theme.onPrimary : theme.text }}>{clockTime(s.time, locale)}</T>
+              <T variant="bodyM" style={{ fontWeight: "700", letterSpacing: 0.8, color: on ? theme.onPrimary : theme.text }}>{clockTime(s.time, locale)}</T>
               {hint ? (
                 <View style={[styles.hint, { backgroundColor: on ? "rgba(255,255,255,0.22)" : tone[0] }]}>
                   <T variant="caption" numberOfLines={1} style={{ color: on ? theme.onPrimary : tone[1], fontWeight: "700" }}>{hint}</T>
@@ -208,8 +240,12 @@ export function StatusDot({ status }: { status: JobStatus }) {
 }
 
 const styles = StyleSheet.create({
-  day: { width: 60, height: 76, borderRadius: round.tile, borderWidth: 1.5, alignItems: "center", justifyContent: "center", gap: 2 },
-  slot: { minHeight: 52, borderRadius: round.input, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, gap: 3 },
+  cal: { borderWidth: 1, borderRadius: 4, overflow: "hidden" },
+  calBar: { backgroundColor: "#9A9C9E", paddingVertical: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  calDow: { backgroundColor: "#3E3E3E", flexDirection: "row", paddingVertical: 9 },
+  calCell: { width: "14.2857%", height: 48, borderWidth: StyleSheet.hairlineWidth, borderColor: "#ECEFF1" },
+  calDay: { flex: 1, alignItems: "center", justifyContent: "center" },
+  slot: { minHeight: 52, borderRadius: 999, borderWidth: 1.5, alignItems: "center", justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, gap: 3 },
   hint: { paddingHorizontal: 8, height: 18, borderRadius: 9, justifyContent: "center" },
   slots: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
   slotCell: { width: "33.33%", padding: 4 },

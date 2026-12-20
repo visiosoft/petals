@@ -98,17 +98,28 @@ export default function Home() {
         </Pressable>
       </View>
 
-      <LinearGradient colors={[theme.heroFrom, theme.primarySoft]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <Image source={bannerCleaner} resizeMode="cover" accessibilityIgnoresInvertColors style={styles.heroArt} />
+      <LinearGradient colors={[theme.primary, theme.primaryAlt]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={styles.hero}>
+        <Image source={bannerCleaner} resizeMode="cover" accessibilityIgnoresInvertColors style={[styles.heroArt, { opacity: 0.9 }]} />
         <View style={{ width: "64%" }}>
-          <T variant="h2" style={{ fontWeight: "800" }}>{headLead}</T>
+          <T variant="h2" style={{ fontWeight: "700", color: "#FFFFFF" }}>{headLead}</T>
           {headAccent ? (
             <View style={{ alignSelf: "flex-start" }}>
-              <T variant="h1" style={{ fontWeight: "800", color: theme.primary }}>{headAccent}</T>
-              <View style={[styles.underline, { backgroundColor: theme.primaryAlt }]} />
+              <T variant="h1" style={{ fontWeight: "700", color: "#FFFFFF" }}>{headAccent}</T>
+              <View style={[styles.underline, { backgroundColor: "#17C8CA" }]} />
             </View>
           ) : null}
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("home.orderNow")}
+          onPress={() => {
+            const first = weekly ?? services[0];
+            if (first) open(first);
+          }}
+          style={styles.orderNow}
+        >
+          <T style={{ color: "#FFFFFF", fontWeight: "700", letterSpacing: 1.4, textTransform: "uppercase" }}>{t("home.orderNow")}</T>
+        </Pressable>
         <View style={{ width: "74%" }}>
           <SearchBar value={query} onChangeText={setQuery} placeholder={t("home.searchShort")} />
         </View>
@@ -176,24 +187,24 @@ export default function Home() {
 
           {weekly && catalog.plans.weeklyBps > 0 ? (
             <Pressable accessibilityRole="button" onPress={() => router.push(bookHref({ serviceId: weekly.id, frequency: "weekly" }))}>
-              <LinearGradient colors={["#0B1F5B", "#13296D"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.subscribe}>
+              <LinearGradient colors={["#0088C4", "#12B5D5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.subscribe}>
                 <View style={styles.subscribeArt}>
                   <Image source={subscribeArt} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: "100%" }} />
                   {/* Covers the badge in the artwork so the real discount is shown. */}
                   <View style={styles.badge}>
-                    <T style={{ color: "#0B1F5B", fontWeight: "800", fontSize: 14, lineHeight: 16 }}>{catalog.plans.weeklyBps / 100}%</T>
-                    <T style={{ color: "#0B1F5B", fontWeight: "800", fontSize: 11, lineHeight: 13 }}>{t("home.off")}</T>
+                    <T style={{ color: "#0088C4", fontWeight: "800", fontSize: 14, lineHeight: 16 }}>{catalog.plans.weeklyBps / 100}%</T>
+                    <T style={{ color: "#0088C4", fontWeight: "800", fontSize: 11, lineHeight: 13 }}>{t("home.off")}</T>
                   </View>
                 </View>
                 <View style={{ width: "60%", gap: 6 }}>
                   <View style={styles.kicker}>
-                    <T variant="caption" style={{ color: "#0B1F5B", fontWeight: "800", fontSize: 10 }}>{t("home.subscribe.kicker")}</T>
+                    <T variant="caption" style={{ color: "#0088C4", fontWeight: "800", fontSize: 10 }}>{t("home.subscribe.kicker")}</T>
                   </View>
                   <View>
                     <T variant="h4" style={{ color: "#FFFFFF", fontWeight: "800" }}>{t("home.subscribe.line1")}</T>
-                    <T variant="h4" style={{ color: "#FFE04D", fontWeight: "800" }}>{t("home.subscribe.line2", { pct: catalog.plans.weeklyBps / 100 })}</T>
+                    <T variant="h4" style={{ color: "#CFFAFA", fontWeight: "800" }}>{t("home.subscribe.line2", { pct: catalog.plans.weeklyBps / 100 })}</T>
                   </View>
-                  <T variant="caption" style={{ color: "#EEF0F8" }}>{t("home.subscribe.body")}</T>
+                  <T variant="caption" style={{ color: "#E6F4FB" }}>{t("home.subscribe.body")}</T>
                 </View>
               </LinearGradient>
             </Pressable>
@@ -269,13 +280,14 @@ const styles = StyleSheet.create({
   resultIcon: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   logo: { width: 48, height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   logoSpark: { position: "absolute", top: -6, left: -6 },
-  bell: { width: 50, height: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", shadowColor: "#13296D", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  orderNow: { alignSelf: "flex-start", backgroundColor: "#17C8CA", minHeight: 48, paddingHorizontal: 28, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  bell: { width: 50, height: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", shadowColor: "#0088C4", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   dot: { position: "absolute", top: 11, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: "#EF3340", borderWidth: 1.5 },
   hero: { borderRadius: 28, padding: 18, gap: 18, minHeight: 220, justifyContent: "space-between", overflow: "hidden" },
   heroArt: { position: "absolute", right: 0, bottom: 0, height: "100%", width: "50%" },
   underline: { height: 4, borderRadius: 2, width: "88%", marginTop: 1, opacity: 0.7 },
   subscribe: { borderRadius: 24, padding: 18, minHeight: 150, justifyContent: "center", overflow: "hidden" },
   subscribeArt: { position: "absolute", right: 0, bottom: 0, width: 132, height: 109 },
-  badge: { position: "absolute", right: 4, bottom: 12, width: 54, height: 54, borderRadius: 27, backgroundColor: "#E0A93B", alignItems: "center", justifyContent: "center" },
+  badge: { position: "absolute", right: 4, bottom: 12, width: 54, height: 54, borderRadius: 27, backgroundColor: "#17C8CA", alignItems: "center", justifyContent: "center" },
   kicker: { alignSelf: "flex-start", backgroundColor: "#FFFFFF", borderRadius: 99, paddingHorizontal: 10, height: 22, justifyContent: "center" },
 });

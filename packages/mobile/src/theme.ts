@@ -2,8 +2,7 @@ import { color, radius, space, type as typeScale, touchTarget, type TypeStyle } 
 import type { TextStyle } from "react-native";
 
 /**
- * Mobile palette: deep teal on a mint-tinted white with a warm yellow accent (chosen by the owner, Dec 2026),
- * in line with the admin web's teal in @petals/tokens.
+ * Mobile palette: the GoWash look (blue to aqua gradient, slate text, white cards), chosen by the owner Dec 2026.
  * Change the look of both apps here — screens should use these theme values, not hex codes.
  */
 export interface Theme {
@@ -33,42 +32,42 @@ export interface Theme {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: "#FAF9F6", // warm cream, so white cards and navy accents stand out
+  bg: "#FFFFFF",
   surface: "#FFFFFF",
-  raised: "#EEF0F8",
-  text: "#0B1F5B", // deep navy
-  textMuted: "#5B6788",
-  border: "#E4E7EF",
-  primary: "#0B1F5B", // white text on this is above 14:1
-  primaryAlt: "#13296D",
+  raised: "#F4F7F9", // GoWash light grey panels
+  text: "#232A34", // GoWash slate
+  textMuted: "#5D6670",
+  border: "#E3E8EC",
+  primary: "#0088C4", // GoWash blue, a little deeper so white text stays readable
+  primaryAlt: "#12B5D5", // gradient end (GoWash blue to aqua)
   onPrimary: "#FFFFFF",
-  primarySoft: "#EEF0F8",
-  onPrimaryMuted: "#DDE1EB",
+  primarySoft: "#E6F4FB",
+  onPrimaryMuted: "#E3F6FB",
   errorBg: color.error.bg,
   errorText: color.error.ink,
-  heroFrom: "#E3E7F4",
-  heroTo: "#FAF9F6",
-  accent: "#8A5F0A", // gold dark enough for icons on accentSoft
-  accentSoft: "#FBEFD3",
+  heroFrom: "#D9F1FA",
+  heroTo: "#FFFFFF",
+  accent: "#0E9EA0", // GoWash aqua, darkened for text on accentSoft
+  accentSoft: "#DDF7F7",
 };
 
 export const darkTheme: Theme = {
   dark: true,
-  bg: "#0B1020",
-  surface: "#141B34",
-  raised: "#1E2747",
-  text: "#F4F5FA",
-  textMuted: "#A3AAC4",
-  border: "#2A3560",
-  primary: "#9DB2F5", // dark text on this
-  primaryAlt: "#7F98EE",
-  onPrimary: "#0B1020",
-  primarySoft: "#1E2747",
-  onPrimaryMuted: "#141B34",
+  bg: "#151B24",
+  surface: "#1D2530",
+  raised: "#26303D",
+  text: "#F2F5F7",
+  textMuted: "#A5B0BB",
+  border: "#33404F",
+  primary: "#4FC3EE", // dark text on this
+  primaryAlt: "#2DD4D6",
+  onPrimary: "#151B24",
+  primarySoft: "#26303D",
+  onPrimaryMuted: "#1D2530",
   errorBg: "#3B1414",
   errorText: "#FCA5A5",
-  heroFrom: "#141B34",
-  heroTo: "#0B1020",
+  heroFrom: "#1D2530",
+  heroTo: "#151B24",
   accent: "#FFD666",
   accentSoft: "#3A2F12",
 };

@@ -209,8 +209,8 @@ function page(title: string, body: string, lang = "en") {
 <style>body{font-family:system-ui,sans-serif;background:#FAFAF7;color:#14201F;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}
 main{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(20,32,31,.08);padding:32px;max-width:420px;width:100%}
 h1{font-size:22px;margin:0 0 12px}p{color:#4B5856;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:12px;cursor:pointer}
-.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:12px}.alt{background:#E6F2EF;color:#0B1F5B}
-.code{display:block;margin:12px 0;padding:14px;border:2px dashed #0B1F5B;border-radius:12px;text-align:center;font-size:26px;letter-spacing:2px;color:#0B1F5B}
-.pay{background:#0B1F5B;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
+.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:12px}.alt{background:#E6F2EF;color:#0088C4}
+.code{display:block;margin:12px 0;padding:14px;border:2px dashed #0088C4;border-radius:12px;text-align:center;font-size:26px;letter-spacing:2px;color:#0088C4}
+.pay{background:#0088C4;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
 <body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
 }

@@ -86,7 +86,7 @@ export default function Home() {
           <SafeAreaView edges={["top"]}>
             <View style={styles.header}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("tabs.profile")} onPress={() => router.push("/profile")} style={styles.avatar}>
-                <T variant="h4" style={{ color: "#13296D", fontWeight: "800" }}>{first.slice(0, 1).toUpperCase()}</T>
+                <T variant="h4" style={{ color: "#0088C4", fontWeight: "800" }}>{first.slice(0, 1).toUpperCase()}</T>
               </Pressable>
               <View style={{ flex: 1 }}>
                 <T variant="caption" numberOfLines={1} style={{ color: ON_HEADER_MUTED }}>{t("home.welcomeShort")}</T>
@@ -219,7 +219,7 @@ function Quick({ icon, label, onPress, badge }: { icon: IconName; label: string;
   );
 }
 
-const shadow = { shadowColor: "#13296D", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 } as const;
+const shadow = { shadowColor: "#0088C4", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 } as const;
 
 const styles = StyleSheet.create({
   top: { paddingHorizontal: 16, paddingBottom: OVERLAP + 14 },

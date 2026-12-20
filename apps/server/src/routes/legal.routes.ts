@@ -149,8 +149,8 @@ function layout(title: string, body: string) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Petals</title>
 <style>body{font-family:system-ui,sans-serif;background:#FAFAF7;color:#14201F;margin:0;padding:24px;line-height:1.6}
 main{max-width:720px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(20,32,31,.08);padding:32px}
-.brand{color:#0F1F56;font-weight:700;letter-spacing:4px}h1{margin:8px 0 12px}h2{margin:28px 0 8px;font-size:19px}a{color:#0B1F5B}
+.brand{color:#0F1F56;font-weight:700;letter-spacing:4px}h1{margin:8px 0 12px}h2{margin:28px 0 8px;font-size:19px}a{color:#0088C4}
 label{display:block;font-weight:600;margin-top:14px}input,select{display:block;box-sizing:border-box;width:100%;height:48px;margin-top:6px;padding:0 12px;border:1px solid #C9D1CF;border-radius:10px;font-size:16px}
-button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:18px;background:#0B1F5B;color:#fff;cursor:pointer}.danger{background:#B91C1C}.err{color:#991B1B;font-weight:600}</style></head>
+button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:18px;background:#0088C4;color:#fff;cursor:pointer}.danger{background:#B91C1C}.err{color:#991B1B;font-weight:600}</style></head>
 <body><main><div class="brand">PETALS</div><h1>${title}</h1>${body}</main></body></html>`;
 }

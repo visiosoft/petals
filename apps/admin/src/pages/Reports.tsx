@@ -178,7 +178,7 @@ function RevenueChart({ data }: { data: Reports["revenueByMonth"] }) {
           return (
             <g key={d.month}>
               <title>{`${fmt.month(d.month)}: ${fmt.money(d.revenueFils)} · ${tr("rep.bookingsN", { n: d.bookings })}`}</title>
-              <rect x={x} y={y(d.revenueFils)} width={barW} height={Math.max(0, h)} rx={6} fill={last ? "#0B1F5B" : "#AEB9DD"} />
+              <rect x={x} y={y(d.revenueFils)} width={barW} height={Math.max(0, h)} rx={6} fill={last ? "#0088C4" : "#9ED7EE"} />
               {d.revenueFils > 0 && (
                 <text x={x + barW / 2} y={y(d.revenueFils) - 6} textAnchor="middle" style={{ fontWeight: 700 }}>
                   {short(d.revenueFils)}

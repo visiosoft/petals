@@ -287,7 +287,7 @@ function Evidence({ d }: { d: IssueDetail }) {
   const points: MapPoint[] = useMemo(() => {
     const pts: MapPoint[] = [];
     if (b) pts.push({ id: "addr", lat: b.address.lat, lng: b.address.lng, color: "#FF6B5B", radius: 9, label: tr("sup.address") });
-    if (gpsLast) pts.push({ id: "last", lat: gpsLast.lat, lng: gpsLast.lng, color: "#13296D", label: tr("sup.lastPing", { time: fmt.time(gpsLast.at) }) });
+    if (gpsLast) pts.push({ id: "last", lat: gpsLast.lat, lng: gpsLast.lng, color: "#0088C4", label: tr("sup.lastPing", { time: fmt.time(gpsLast.at) }) });
     return pts;
   }, [b, gpsLast, tr, fmt]);
 

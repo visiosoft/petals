@@ -36,14 +36,14 @@ function FitTo({ points, fit }: { points: [number, number][]; fit: boolean }) {
 
 /**
  * OpenStreetMap with coloured dots (no image icons, so nothing to bundle).
- *   <MapView points={[{ id, lat, lng, color: "#13296D", label: "Maria" }]} height={360} />
+ *   <MapView points={[{ id, lat, lng, color: "#0088C4", label: "Maria" }]} height={360} />
  */
 export function MapView({ points, height = 360, center = DEFAULT_CENTER, zoom = 11, fit = true, line, children }: { points: MapPoint[]; height?: number | string; center?: [number, number]; zoom?: number; fit?: boolean; line?: [number, number][]; children?: ReactNode }) {
   return (
     <div className="map" style={{ height }}>
       <MapContainer center={center} zoom={zoom} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        {line && line.length > 1 && <Polyline positions={line} pathOptions={{ color: "#13296D", weight: 3, opacity: 0.7 }} />}
+        {line && line.length > 1 && <Polyline positions={line} pathOptions={{ color: "#0088C4", weight: 3, opacity: 0.7 }} />}
         {points.map((p) => (
           <CircleMarker
             key={p.id}

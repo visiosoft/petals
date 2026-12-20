@@ -79,7 +79,7 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={primary ? theme.onPrimary : theme.primary} />
       ) : (
-        <Text style={withFont([textStyle("button"), { color: primary ? theme.onPrimary : theme.primary }])}>{label}</Text>
+        <Text style={withFont([textStyle("button"), { color: primary ? theme.onPrimary : theme.primary, textTransform: "uppercase", letterSpacing: 1.2, fontWeight: "700" }])}>{label}</Text>
       )}
     </Pressable>
   );
