@@ -85,17 +85,18 @@ export function Button({
   );
 }
 
-export function Field({ label, error, prefix, ...input }: TextInputProps & { label: string; error?: string | null; prefix?: string }) {
+export function Field({ label, hideLabel, error, prefix, ...input }: TextInputProps & { label: string; hideLabel?: boolean; error?: string | null; prefix?: string }) {
   const theme = useTheme();
   return (
     <View style={styles.fieldWrap}>
-      <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>
+      {hideLabel ? null : <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>}
       <View style={[styles.field, { borderColor: error ? theme.errorText : theme.border, backgroundColor: theme.surface }]}>
         {prefix && <Text style={withFont([textStyle("bodyL"), { color: theme.textMuted }])}>{prefix}</Text>}
         <TextInput
           placeholderTextColor={theme.textMuted}
           selectionColor={theme.primary}
           maxFontSizeMultiplier={2}
+          accessibilityLabel={label}
           {...input}
           style={withFont([textStyle("bodyL"), styles.input, { color: theme.text }, input.style])}
         />

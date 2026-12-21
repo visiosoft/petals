@@ -183,8 +183,8 @@ export default function EditAddress() {
       <Btn small variant="secondary" label={t("address.useMyLocation")} loading={locating} onPress={locate} />
       {businessId ? (
         <>
-          <Field label={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
-          <Field label={t("biz.areaSqft")} value={areaSqft} onChangeText={(v) => setAreaSqft(v.replace(/\D/g, ""))} keyboardType="number-pad" />
+          <Field hideLabel label={t("biz.siteName")} placeholder={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
+          <Field hideLabel label={t("biz.areaSqft")} placeholder={t("biz.areaSqft")} value={areaSqft} onChangeText={(v) => setAreaSqft(v.replace(/\D/g, ""))} keyboardType="number-pad" />
         </>
       ) : (
         <Section title={t("address.label")}>
@@ -195,9 +195,9 @@ export default function EditAddress() {
           </ChipRow>
         </Section>
       )}
-      <Field label={t("address.line1")} placeholder={t("address.line1Placeholder")} value={line1} onChangeText={setLine1} />
-      <Field label={t("address.area")} placeholder={t("address.areaPlaceholder")} value={area} onChangeText={setArea} />
-      <TextArea label={t("address.accessNotes")} placeholder={t("address.accessPlaceholder")} value={notes} onChangeText={setNotes} maxLength={500} />
+      <Field hideLabel label={t("address.line1")} placeholder={t("address.line1Placeholder")} value={line1} onChangeText={setLine1} />
+      <Field hideLabel label={t("address.area")} placeholder={t("address.areaPlaceholder")} value={area} onChangeText={setArea} />
+      <TextArea hideLabel label={t("address.accessNotes")} placeholder={t("address.accessPlaceholder")} value={notes} onChangeText={setNotes} maxLength={500} />
       <Section title={t("book.propertyType")}>
         <ChipRow>
           {PROPERTY_TYPES.map((p) => (

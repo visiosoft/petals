@@ -489,12 +489,13 @@ export function KV({ label, value, strong }: { label: string; value: string; str
   );
 }
 
-export function TextArea({ label, ...input }: TextInputProps & { label: string }) {
+export function TextArea({ label, hideLabel, ...input }: TextInputProps & { label: string; hideLabel?: boolean }) {
   const theme = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>
+      {hideLabel ? null : <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>}
       <TextInput
+        accessibilityLabel={label}
         multiline
         textAlignVertical="top"
         placeholderTextColor={theme.textMuted}
