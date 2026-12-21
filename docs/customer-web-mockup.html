@@ -105,6 +105,20 @@ header{background:rgba(253,247,230,.9)}
 #homefields .hl:empty{display:none}
 #homefields input.txt{margin-top:8px}
 #homefields .hchips{margin-top:8px}
+
+/* Step window: a light version of the navy staff shirt. */
+#view{background:#e3e9f6;border-color:#c5d0e8}
+#view .nav{background:#e3e9f6;border-color:#c5d0e8}
+#view input.txt,#view textarea,#view .box,#view .btn:not(.go),#view .hchips button:not(.on),#view .chips button:not(.on){border-color:#c5d0e8}
+#view input.txt,#view .btn:not(.go){background:#fff}
+/* Address window: rows spread evenly down the whole window. */
+#view:has(#homefields) .addr{margin-top:16px}
+#homefields{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:14px;padding:14px 0}
+#homefields .hrow{gap:14px 12px}
+#homefields input.txt{margin:0;padding:14px 12px}
+#homefields .hchips{margin:0;gap:10px}
+#homefields .hchips button{padding:9px 16px;font-size:13px}
+#homefields .hl:not(:empty){margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -133,7 +147,7 @@ function homeFields(){
   ${hField("entry","","How do we get in? Gate or door code, intercom, directions")}
   ${hChips("help",HELP)}
   <input class="txt" data-h="helpNote" aria-label="Other assistance" placeholder="Do you need any other assistance? Tell us here" value="${hesc(H.helpNote)}">
-  <span class="hl">Pets at home</span>${hChips("pets",PETS)}
+  <div><span class="hl">Pets at home</span>${hChips("pets",PETS)}</div>
   ${H.pets.some(p=>p!=="No pets")?`<input class="txt" data-h="petNote" aria-label="Pet details" placeholder="Pet name, temperament, where it will stay" value="${hesc(H.petNote)}">`:""}</div>`;
 }
 function homeSummary(){
