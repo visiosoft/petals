@@ -17,6 +17,9 @@ export interface Theme {
   /** Second stop of the primary gradient (banners). */
   primaryAlt: string;
   onPrimary: string;
+  /** The main call-to-action buttons. */
+  cta: string;
+  onCta: string;
   primarySoft: string;
   /** Text/icons on top of a primary-coloured banner, softer than pure white. */
   onPrimaryMuted: string;
@@ -41,6 +44,8 @@ export const lightTheme: Theme = {
   primary: "#0088C4", // GoWash blue, a little deeper so white text stays readable
   primaryAlt: "#12B5D5", // gradient end (GoWash blue to aqua)
   onPrimary: "#FFFFFF",
+  cta: "#0088C4",
+  onCta: "#FFFFFF",
   primarySoft: "#E6F4FB",
   onPrimaryMuted: "#E3F6FB",
   errorBg: color.error.bg,
@@ -62,6 +67,8 @@ export const darkTheme: Theme = {
   primary: "#4FC3EE", // dark text on this
   primaryAlt: "#2DD4D6",
   onPrimary: "#151B24",
+  cta: "#4FC3EE",
+  onCta: "#151B24",
   primarySoft: "#26303D",
   onPrimaryMuted: "#1D2530",
   errorBg: "#3B1414",
@@ -70,6 +77,26 @@ export const darkTheme: Theme = {
   heroTo: "#151B24",
   accent: "#FFD666",
   accentSoft: "#3A2F12",
+};
+
+/** The customer website: the navy and gold of petalsre.com on cream. The partner app keeps the themes above. */
+export const customerTheme: Theme = {
+  ...lightTheme,
+  bg: "#FDF7E6",
+  raised: "#F4EEDC",
+  text: "#1C2333",
+  textMuted: "#5B6274",
+  border: "#E9E2CC",
+  primary: "#0B1F5B",
+  primaryAlt: "#1B3577",
+  primarySoft: "#E8ECF6",
+  onPrimaryMuted: "#D5DCF0",
+  cta: "#C88A1A",
+  onCta: "#0B1F5B",
+  heroFrom: "#EEEEEE",
+  heroTo: "#FDF7E6",
+  accent: "#0B1F5B",
+  accentSoft: "#F8EBD0",
 };
 
 /** Corner sizes for the softer, rounder look (mobile only; the admin keeps its own). */

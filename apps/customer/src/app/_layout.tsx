@@ -3,15 +3,15 @@ import { Stack, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
-import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
+import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, customerTheme, useAuth } from "@petals/mobile";
 import { useCaptureInvite } from "../lib/invite";
 import { registerPushToken, setupForegroundNotifications } from "../lib/push";
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={lightTheme}>
-        <FontGate background={lightTheme.bg}>
+      <ThemeProvider value={customerTheme}>
+        <FontGate background={customerTheme.bg}>
           <LocaleProvider>
             <AuthProvider role="customer">
               <RealtimeProvider>
@@ -61,7 +61,7 @@ function Shell() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: lightTheme.bg } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: customerTheme.bg } }}>
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
       </Stack>
     </>

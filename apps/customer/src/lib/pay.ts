@@ -9,7 +9,7 @@ export async function openCheckout(url: string) {
   try {
     await WebBrowser.openBrowserAsync(url, {
       toolbarColor: "#FFFFFF",
-      controlsColor: "#0088C4",
+      controlsColor: "#0B1F5B",
       dismissButtonStyle: "close",
       presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
     });

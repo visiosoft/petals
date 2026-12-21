@@ -97,7 +97,7 @@ export function DateStrip({ days, value, onChange }: { days: string[]; value: st
                   accessibilityLabel={can ? iso : undefined}
                   disabled={!can}
                   onPress={() => onChange(iso)}
-                  style={[styles.calDay, { backgroundColor: on ? "#17C8CA" : can ? theme.surface : theme.raised }]}
+                  style={[styles.calDay, { backgroundColor: on ? theme.primary : can ? theme.surface : theme.raised }]}
                 >
                   <T style={{ fontSize: 16, fontWeight: on ? "700" : "400", color: on ? "#FFFFFF" : can ? theme.text : "#C3CAD0" }}>{n}</T>
                 </Pressable>

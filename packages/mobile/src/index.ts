@@ -1,6 +1,6 @@
 export { AuthProvider, useAuth, resolveApiUrl } from "./auth";
 export { LocaleProvider, useLocale } from "./locale";
-export { lightTheme, darkTheme, round, type Theme } from "./theme";
+export { lightTheme, darkTheme, customerTheme, round, type Theme } from "./theme";
 export { Avatar, CategoryTile, GlassButton, Hero, Icon, ProviderRow, PromoBanner, RoundButton, SearchBar, SectionHeader, ServiceCard, StickyCTA, type IconName } from "./components/design";
 export { Button, ErrorBanner, Field, Screen, T, ThemeProvider, useTheme } from "./components/ui";
 export { PhoneScreen } from "./screens/PhoneScreen";

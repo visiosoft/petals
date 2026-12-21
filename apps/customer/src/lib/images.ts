@@ -4,6 +4,9 @@ export const cleanerHero = require("../../assets/images/cleaner-hero.webp");
 // Friendly surprised helper with cleaning bottles: empty, error and "sorry" states.
 export const surprisedHelper = require("../../assets/images/surprised-helper.webp");
 
+/** The company logo, from petalsre.com (2138 x 736). */
+export const logo = require("../../assets/images/brand/petals-logo.png");
+
 // Artwork from the design mockup (see assets/images/mockup/README.md).
 export const bannerCleaner = require("../../assets/images/mockup/home-banner-cleaner.webp");
 export const subscribeArt = require("../../assets/images/mockup/subscribe-art.webp");

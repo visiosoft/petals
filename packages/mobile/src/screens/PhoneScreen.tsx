@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { ApiRequestError } from "@petals/api-client";
@@ -7,7 +8,7 @@ import { useLocale } from "../locale";
 import { Button, ErrorBanner, Field, Screen, T, useTheme } from "../components/ui";
 
 /** Step 1 of sign-in. Calls `onCodeSent` with the E.164 number once the SMS is on its way. */
-export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCode?: string) => void }) {
+export function PhoneScreen({ onCodeSent, brand }: { onCodeSent: (phone: string, devCode?: string) => void; brand?: ReactNode }) {
   const { api, role } = useAuth();
   const { t, err, locale, toggle } = useLocale();
   const theme = useTheme();
@@ -36,7 +37,7 @@ export function PhoneScreen({ onCodeSent }: { onCodeSent: (phone: string, devCod
   return (
     <Screen footer={<Button label={t("common.continue")} onPress={submit} loading={busy} disabled={input.trim().length < 8} />}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <T variant="h4" style={{ color: theme.primary }}>{t("app.name")}</T>
+        {brand ?? <T variant="h4" style={{ color: theme.primary }}>{t("app.name")}</T>}
         <Pressable accessibilityRole="button" onPress={toggle} hitSlop={12} style={{ minHeight: 44, justifyContent: "center" }}>
           <T variant="button" style={{ color: theme.primary }}>{t("common.switchLanguage")}</T>
         </Pressable>

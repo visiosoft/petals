@@ -17,7 +17,7 @@ export default function Account() {
   const s = q.data;
 
   return (
-    <Page edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
+    <Page title={t("tabs.account")} edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
       <Card style={{ alignItems: "center", gap: 6, paddingVertical: 24 }}>
         <Avatar name={user?.name} size={88} />
         <T variant="h2" style={{ marginTop: 6 }}>{user?.name ?? ""}</T>

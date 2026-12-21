@@ -301,6 +301,7 @@ export default function BookFlow() {
 
   return (
     <Page
+      maxWidth={1160}
       onBack={back}
       title={service ? tr.name(service) : t("book.title")}
       footer={

@@ -191,9 +191,9 @@ export function StickyCTA({ label, onPress, total, totalLabel, loading, disabled
             accessibilityState={{ disabled: !!inactive, busy: !!loading }}
             disabled={inactive}
             onPress={onPress}
-            style={({ pressed }) => [styles.ctaBtn, { backgroundColor: theme.primary, opacity: inactive ? 0.5 : pressed ? 0.88 : 1 }]}
+            style={({ pressed }) => [styles.ctaBtn, { backgroundColor: theme.cta, opacity: inactive ? 0.5 : pressed ? 0.88 : 1 }]}
           >
-            <T variant="button" style={{ color: theme.onPrimary, fontSize: 16 }}>{loading ? "…" : label}</T>
+            <T variant="button" style={{ color: theme.onCta, fontSize: 16 }}>{loading ? "…" : label}</T>
           </Pressable>
           {secondary}
         </View>

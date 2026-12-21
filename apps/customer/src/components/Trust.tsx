@@ -53,21 +53,17 @@ export function TrustSection() {
   const quotes = catalog?.trust?.testimonials ?? [];
   return (
     <View style={{ gap: 12 }}>
-      <T variant="h3" style={{ fontWeight: "800" }}>{t("trust.title")}</T>
-      <RatingBadges />
-      <Card style={{ gap: 14 }}>
+      <T variant="h2" style={{ fontWeight: "800", color: theme.primary, textAlign: "center" }}>{t("trust.title")}</T>
+      <RatingBadges center />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 22, paddingVertical: 8 }}>
         {POINTS.map(([icon, key]) => (
-          <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
-              <Icon name={icon} size={20} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <T variant="bodyS" style={{ fontWeight: "800" }}>{t(`${key}.title`)}</T>
-              <T variant="caption" muted>{t(`${key}.body`)}</T>
-            </View>
+          <View key={key} style={{ width: "50%", alignItems: "center", gap: 6, paddingHorizontal: 8 }}>
+            <Icon name={icon} size={30} color={theme.primary} />
+            <T variant="bodyM" style={{ fontWeight: "800", color: theme.primary, textAlign: "center" }}>{t(`${key}.title`)}</T>
+            <T variant="caption" muted style={{ textAlign: "center" }}>{t(`${key}.body`)}</T>
           </View>
         ))}
-      </Card>
+      </View>
       {quotes.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
           {quotes.map((q, i) => (

@@ -21,6 +21,7 @@ import { router } from "expo-router";
 import { Avatar as KitAvatar, ErrorBanner, Icon, T, round, textStyle, withFont, useTheme, type IconName } from "@petals/mobile";
 import { serviceImage, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
+import { Scallops, SiteNav } from "./site";
 
 export const colors = {
   sand: "#FFF6DC",
@@ -31,8 +32,8 @@ export const colors = {
   warningBg: "#FEF3C7",
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
-  primary100: "#D9F1FA",
-  primary800: "#0088C4",
+  primary100: "#E8ECF6",
+  primary800: "#0B1F5B",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",
   star: "#F59E0B",
@@ -50,6 +51,7 @@ export function Page({
   edges = ["top", "bottom"],
   scroll = true,
   gap = 16,
+  maxWidth = 760,
 }: {
   title?: string;
   onBack?: boolean | (() => void);
@@ -61,33 +63,43 @@ export function Page({
   edges?: Edge[];
   scroll?: boolean;
   gap?: number;
+  /** Widest the content column gets on a desktop screen. */
+  maxWidth?: number;
 }) {
   const theme = useTheme();
   const back = onBack === true ? () => (router.canGoBack() ? router.back() : router.replace("/")) : onBack || undefined;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={footer ? edges.filter((e) => e !== "bottom") : edges}>
+      <SiteNav />
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {title !== undefined || back ? (
-          <View style={styles.header}>
-            <View style={styles.headerRow}>
-              {back ? <BackButton onPress={back} /> : null}
-              <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>{title ?? ""}</T>
-              {right}
+          <View>
+            <View style={[styles.header, { backgroundColor: theme.primary }]}>
+              <View style={[styles.headerRow, styles.column, { maxWidth }]}>
+                <View style={styles.headerSide}>{back ? <BackButton onPress={back} /> : null}</View>
+                <T variant="h2" style={styles.headerTitle} numberOfLines={1}>{title ?? ""}</T>
+                <View style={[styles.headerSide, { alignItems: "flex-end" }]}>{right}</View>
+              </View>
             </View>
+            <Scallops />
           </View>
         ) : null}
         {scroll ? (
           <ScrollView
-            contentContainerStyle={[styles.body, { gap }]}
+            contentContainerStyle={[styles.body, styles.column, { gap, maxWidth }]}
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} /> : undefined}
           >
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.fill, { gap }]}>{children}</View>
+          <View style={[styles.fill, styles.column, { gap, maxWidth }]}>{children}</View>
         )}
-        {footer ? <Footer>{footer}</Footer> : null}
+        {footer ? (
+          <Footer>
+            <View style={[styles.column, { maxWidth, gap: 8 }]}>{footer}</View>
+          </Footer>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -208,7 +220,7 @@ export function Btn({
   const theme = useTheme();
   const inactive = disabled || loading;
   const look: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: theme.primary, fg: theme.onPrimary },
+    primary: { bg: theme.cta, fg: theme.onCta },
     secondary: { bg: theme.primarySoft, fg: theme.primary, border: theme.primary },
     ghost: { bg: "transparent", fg: theme.primary },
     danger: { bg: "#B91C1C", fg: "#FFFFFF" },
@@ -524,7 +536,10 @@ export { ErrorBanner };
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 4 },
+  header: { paddingHorizontal: 20, paddingVertical: 10 },
+  column: { width: "100%", alignSelf: "center" },
+  headerSide: { minWidth: 44 },
+  headerTitle: { flex: 1, textAlign: "center", color: "#FFFFFF", fontWeight: "800" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   card: { borderRadius: round.card, padding: 16, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
