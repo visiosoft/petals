@@ -3,9 +3,9 @@ import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
-import { cleanerHero, logo, serviceImage } from "../lib/images";
+import { homeHero, logo, serviceImage } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
-import { Scallops, ServiceBand, useWide } from "./site";
+import { Backdrop, Scallops, ServiceBand, useWide } from "./site";
 import { TrustSection } from "./Trust";
 
 const PHONE = "408-883-8003";
@@ -143,19 +143,16 @@ export function Landing({ onStart }: { onStart: () => void }) {
       </View>
 
       <ScrollView ref={scroll}>
-        <View style={{ backgroundColor: theme.heroFrom }}>
-          <View style={[column, { flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-end" : "stretch", gap: 20 }]}>
-            <View style={{ flex: wide ? 1 : undefined, alignSelf: wide ? "center" : "stretch", gap: 18, paddingVertical: wide ? 56 : 28 }}>
-              <T variant="h1" style={{ fontWeight: "800", color: theme.primary, fontSize: wide ? 58 : 36, lineHeight: wide ? 66 : 44 }}>{c.title}</T>
-              <T muted style={{ fontSize: 18, lineHeight: 28, maxWidth: 460 }}>{c.lead}</T>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
-                {button(c.book, onStart)}
-                {button(c.explore, () => go("services"), true)}
-              </View>
+        <Backdrop source={homeHero} tint={0.55}>
+          <View style={[column, { gap: 18, justifyContent: "center", minHeight: wide ? 540 : 440, paddingVertical: 40 }]}>
+            <T variant="h1" style={{ fontWeight: "800", color: "#FFFFFF", fontSize: wide ? 60 : 36, lineHeight: wide ? 68 : 44, maxWidth: 640 }}>{c.title}</T>
+            <T style={{ color: "#FFFFFF", fontSize: 18, lineHeight: 28, maxWidth: 460 }}>{c.lead}</T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+              {button(c.book, onStart)}
+              {button(c.explore, () => go("services"), true, true)}
             </View>
-            <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={{ width: wide ? "46%" : "100%", height: wide ? 440 : 260 }} />
           </View>
-        </View>
+        </Backdrop>
 
         {services.length ? <ServiceBand names={services.slice(0, 10).map((s) => tr.name(s))} /> : null}
 
@@ -234,14 +231,14 @@ export function Landing({ onStart }: { onStart: () => void }) {
         </View>
 
         <Scallops up />
-        <View style={{ backgroundColor: theme.primary, alignItems: "center", gap: 16, paddingVertical: 48, paddingHorizontal: 20 }}>
+        <Backdrop source={serviceImage("deep-cleaning")!} tint={0.82} style={{ alignItems: "center", gap: 16, paddingVertical: 64, paddingHorizontal: 20 }}>
           <T variant="h1" style={[serif, { color: "#FFFFFF" }]}>{c.ready}</T>
           <T style={{ color: theme.onPrimaryMuted, textAlign: "center" }}>{c.talk}</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
             {button(c.book, onStart)}
             {button(PHONE, call, true, true)}
           </View>
-        </View>
+        </Backdrop>
       </ScrollView>
     </View>
   );

@@ -5,13 +5,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { CategoryTile, Icon, ProviderRow, SearchBar, SectionHeader, Segmented, ServiceCard, T, useAuth, useTheme } from "@petals/mobile";
 import { BookingCard } from "../../components/booking";
 import { TrustSection } from "../../components/Trust";
-import { ServiceBand, useWide } from "../../components/site";
+import { Backdrop, ServiceBand, useWide } from "../../components/site";
 import { Btn, Card, ErrorState, Inline, LoadingBlock, Page, ServiceThumb } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { localHour, hoursLabel } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
-import { cardImage, cleanerHero, logo, subscribeArt } from "../../lib/images";
+import { cardImage, homeHero, logo, subscribeArt } from "../../lib/images";
 import { bookHref } from "../../lib/nav";
 import { serviceIcon } from "../../lib/serviceIcon";
 import type { Address, AppNotification, BookingDetail, BookingRow, Favourite, Service } from "../../lib/types";
@@ -91,9 +91,9 @@ export default function Home() {
         </Pressable>
       </View>
 
-      <View style={[styles.hero, { backgroundColor: theme.heroFrom, flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-end" : "stretch" }]}>
-        <View style={wide ? { flex: 1, alignSelf: "center", padding: 40, gap: 18 } : { padding: 20, paddingBottom: 0, gap: 14 }}>
-          <T variant="h1" style={{ fontWeight: "800", color: theme.primary, fontSize: wide ? 48 : 34, lineHeight: wide ? 56 : 40 }}>{t("home.headline")}</T>
+      <View style={styles.hero}>
+        <Backdrop source={homeHero} style={{ padding: wide ? 48 : 20, gap: 16, minHeight: wide ? 340 : 280, justifyContent: "center" }}>
+          <T variant="h1" style={{ fontWeight: "800", color: "#FFFFFF", fontSize: wide ? 48 : 34, lineHeight: wide ? 56 : 40, maxWidth: 560 }}>{t("home.headline")}</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <Btn
               small
@@ -103,11 +103,12 @@ export default function Home() {
                 if (first) open(first);
               }}
             />
-            <Btn small variant="ghost" label={t("home.viewAll")} onPress={() => setAllServices(true)} style={{ borderWidth: 1.5, borderColor: theme.primary }} />
+            <Btn small variant="secondary" label={t("home.viewAll")} onPress={() => setAllServices(true)} />
           </View>
-          <SearchBar value={query} onChangeText={setQuery} placeholder={t("home.searchShort")} />
-        </View>
-        <Image source={cleanerHero} resizeMode="contain" accessibilityIgnoresInvertColors style={wide ? { width: "44%", height: 360 } : styles.heroArt} />
+          <View style={{ maxWidth: 520 }}>
+            <SearchBar value={query} onChangeText={setQuery} placeholder={t("home.searchShort")} />
+          </View>
+        </Backdrop>
       </View>
 
       {catalog ? <ServiceBand names={catalog.services.slice(0, 8).map((s) => tr.name(s))} /> : null}
@@ -268,7 +269,6 @@ const styles = StyleSheet.create({
   bell: { width: 50, height: 50, borderRadius: 18, alignItems: "center", justifyContent: "center", shadowColor: "#0B1F5B", shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   dot: { position: "absolute", top: 11, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: "#EF3340", borderWidth: 1.5 },
   hero: { borderRadius: 28, overflow: "hidden" },
-  heroArt: { width: "100%", height: 240 },
   subscribe: { borderRadius: 24, padding: 18, minHeight: 150, justifyContent: "center", overflow: "hidden" },
   subscribeArt: { position: "absolute", right: 0, bottom: 0, width: 132, height: 109 },
   badge: { position: "absolute", right: 4, bottom: 12, width: 54, height: 54, borderRadius: 27, backgroundColor: "#C88A1A", alignItems: "center", justifyContent: "center" },

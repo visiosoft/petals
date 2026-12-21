@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import type { ReactNode } from "react";
+import { Image, ImageBackground, Pressable, ScrollView, View, useWindowDimensions, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native";
 import { router, usePathname } from "expo-router";
 import { T, useAuth, useTheme } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
@@ -9,6 +10,15 @@ import { bookHref } from "../lib/nav";
 /** From this window width the website uses its desktop layout: a top menu instead of the bottom tab bar. */
 export const WIDE = 900;
 export const useWide = () => useWindowDimensions().width >= WIDE;
+
+/** A photo behind its content, tinted navy so white text stays readable. */
+export function Backdrop({ source, tint = 0.58, style, children }: { source: ImageSourcePropType; tint?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <ImageBackground source={source} resizeMode="cover" accessibilityIgnoresInvertColors style={{ overflow: "hidden" }} imageStyle={{ width: "100%", height: "100%" }}>
+      <View style={[{ backgroundColor: `rgba(8,20,58,${tint})` }, style]}>{children}</View>
+    </ImageBackground>
+  );
+}
 
 /** Wavy edge of a navy band: "down" hangs below it, "up" sits above it. */
 export function Scallops({ up }: { up?: boolean }) {

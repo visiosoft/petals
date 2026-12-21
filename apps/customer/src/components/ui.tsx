@@ -19,9 +19,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Avatar as KitAvatar, ErrorBanner, Icon, T, round, textStyle, withFont, useTheme, type IconName } from "@petals/mobile";
-import { serviceImage, surprisedHelper } from "../lib/images";
+import { homeHero, serviceImage, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
-import { Scallops, SiteNav } from "./site";
+import { Backdrop, Scallops, SiteNav } from "./site";
 
 export const colors = {
   sand: "#FFF6DC",
@@ -74,13 +74,13 @@ export function Page({
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {title !== undefined || back ? (
           <View>
-            <View style={[styles.header, { backgroundColor: theme.primary }]}>
+            <Backdrop source={homeHero} tint={0.74} style={styles.header}>
               <View style={[styles.headerRow, styles.column, { maxWidth }]}>
                 <View style={styles.headerSide}>{back ? <BackButton onPress={back} /> : null}</View>
                 <T variant="h2" style={styles.headerTitle} numberOfLines={1}>{title ?? ""}</T>
                 <View style={[styles.headerSide, { alignItems: "flex-end" }]}>{right}</View>
               </View>
-            </View>
+            </Backdrop>
             <Scallops />
           </View>
         ) : null}
@@ -536,7 +536,7 @@ export { ErrorBanner };
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingVertical: 10 },
+  header: { paddingHorizontal: 20, paddingVertical: 22 },
   column: { width: "100%", alignSelf: "center" },
   headerSide: { minWidth: 44 },
   headerTitle: { flex: 1, textAlign: "center", color: "#FFFFFF", fontWeight: "800" },
