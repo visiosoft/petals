@@ -124,10 +124,12 @@ header{background:rgba(253,247,230,.9)}
 .stage{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:#e3e9f6;border-radius:14px;overflow:hidden}
 .stage>#view{position:relative;z-index:1;flex:1;min-height:0;background:transparent}
 #view .nav{background:rgba(227,233,246,.9)}
-#view h1,#view h2,#view .lead,#view .hl{text-shadow:0 0 6px #fff,0 0 12px #fff}
+#view h1,#view h2,#view p.lead,#view .hl:not(:empty){width:fit-content;max-width:100%;background:rgba(255,255,255,.94);color:#0b1f5b;border-radius:8px;padding:3px 10px}
+#view input.txt::placeholder,#view textarea::placeholder{color:#4a5270;opacity:1}
+#view input.txt,#view textarea,#view .box:not(.on),#view .btn:not(.go),#view .hchips button:not(.on),#view .chips button:not(.on){background:#fff;color:#14203f;border-color:#8c9ac4}
 #scene,#magic{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #scene{z-index:0}
-#magic{z-index:2}
+#magic{z-index:0}
 .photo{position:absolute;inset:0;background-size:cover;background-position:center;animation:breathe 22s ease-in-out infinite alternate}
 .dull{filter:grayscale(.9) brightness(.62) contrast(.85)}
 .clean{clip-path:inset(0 100% 0 0)}
@@ -135,7 +137,7 @@ header{background:rgba(253,247,230,.9)}
 .sweeping .clean{animation:breathe 22s ease-in-out infinite alternate,reveal 3s ease-in-out infinite}
 .plain .dull{display:none}
 .plain .clean{clip-path:none}
-.wash{position:absolute;inset:0;background:linear-gradient(rgba(227,233,246,.74),rgba(227,233,246,.42) 55%,rgba(227,233,246,.2))}
+.wash{position:absolute;inset:0;background:linear-gradient(rgba(233,238,249,.86),rgba(233,238,249,.74) 60%,rgba(233,238,249,.55))}
 .beam{position:absolute;top:-10%;bottom:-10%;width:90px;left:-120px;transform:skewX(-12deg);background:linear-gradient(90deg,transparent,rgba(255,246,214,.95),transparent);mix-blend-mode:screen;opacity:0}
 .open .beam{animation:beam 2.6s ease-in-out forwards}
 .sweeping .beam{animation:beam 3s ease-in-out infinite}
@@ -154,6 +156,9 @@ video.photo{width:100%;height:100%;object-fit:cover;animation:none}
 @keyframes glint{0%,70%{left:-120px;opacity:0}75%{opacity:.7}95%{opacity:.7}100%{left:100%;opacity:0}}
 @keyframes spark{0%,100%{opacity:0;transform:translateY(8px) scale(.3)}50%{opacity:1;transform:translateY(-14px) scale(1)}}
 @media(prefers-reduced-motion:reduce){#scene *,#magic *{animation:none!important}.clean{clip-path:none}.spark,.beam{display:none}}
+/* Choice buttons: one size, lined up in even columns. */
+#view .chips,#view .hchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));grid-auto-rows:1fr;gap:8px}
+#view .chips button,#view .hchips button{width:100%;height:100%;min-height:48px;margin:0;padding:6px 8px;border-radius:12px;line-height:1.25;text-align:center}
 </style>
 </head>
 <body>
@@ -207,7 +212,7 @@ const ADDONS=[["Inside refrigerator","Shelves, drawers, seals",.4,35],["Inside o
 const FREQ=[["One time","No commitment",0],["Weekly","Same day each week",15],["Every two weeks","Every other week",10],["Monthly","Once a month",5]];
 const DAYS=[["Mon",28,2],["Tue",29,5],["Wed",30,3],["Thu",31,4],["Fri",1,6],["Sat",2,1],["Sun",3,0]];
 const TIMES=[["8:00 AM",4],["9:00 AM",3],["10:00 AM",1],["11:00 AM",0],["12:00 PM",2],["1:00 PM",3],["2:00 PM",0],["3:00 PM",2]];
-const NOTES=["Dog on site","Lockbox entry","Skip home office","No bleach products","Alarm code on file","Park in driveway"];
+const NOTES=["Skip home office","No bleach products"];
 const NAMES=["Address","Property","Services","Rooms","Add-ons","Date and time","How often","Review"];
 const RATE=52;
 const s={step:0,address:"",svc:[0],beds:3,baths:2,sqft:2400,addons:[1],day:3,time:1,freq:2,note:"",chips:[],done:false};
@@ -241,7 +246,7 @@ const views=[
   <h2>Arrival time · ${dayName()}</h2><div class="grid g4">${TIMES.map((t,i)=>`<button class="box slot ${s.time===i?"on":""}" data-a="time" data-v="${i}" ${t[1]?"":"disabled"}><b>${t[0]}</b><small>${t[1]?t[1]+(t[1]>1?" teams open":" team open"):"Fully booked"}</small></button>`).join("")}</div>`,
 ()=>`<h1>How often, and anything we should know</h1><p class="lead">Discounts apply from the first visit.</p>
   <h2>Frequency</h2><div class="grid">${FREQ.map((f,i)=>`<button class="box row ${s.freq===i?"on":""}" data-a="freq" data-v="${i}"><span>${f[0]}<small>${f[1]}</small></span><span>${f[2]?`<span class="tag">SAVE ${f[2]}%</span> `:""}<b>${money(calc(i).total)}</b></span></button>`).join("")}</div>
-  <h2>Special instructions</h2><textarea id="note" rows="3" placeholder="Entry code, parking, pets, anything fragile">${s.note}</textarea>
+  <h2>Special instructions</h2><textarea id="note" rows="3" placeholder="Anything fragile, or anything we should avoid?">${s.note}</textarea>
   <div class="chips" style="margin-top:10px">${NOTES.map((n,i)=>`<button class="${s.chips.includes(i)?"on":""}" data-a="chips" data-v="${i}">${n}</button>`).join("")}</div>`,
 ()=>{const rows=[["Date and time",dayName()+" · "+TIMES[s.time][0],5],["Address",s.address||"Not entered yet",0],["Address details",homeSummary(),0],["Property",[H.type,...H.areas].join(", "),1],["Home",`${s.beds} bed · ${s.baths} bath · ${s.sqft.toLocaleString()} sq ft`,3],["Services",s.svc.map(i=>SERVICES[i][0]).concat(s.addons.map(i=>ADDONS[i][0])).join(", "),2],["How often",FREQ[s.freq][0],6],["Instructions",[s.note,...s.chips.map(i=>NOTES[i])].filter(Boolean).join(" · ")||"None",6]];
   return `<h1>Review and confirm</h1><div class="review">${rows.map(r=>`<div class="row"><div><small>${r[0]}</small>${r[0]==="Address details"?r[1]:r[1].replace(/</g,"&lt;")}</div><a class="edit" data-a="go" data-v="${r[2]}">Edit</a></div>`).join("")}</div>
