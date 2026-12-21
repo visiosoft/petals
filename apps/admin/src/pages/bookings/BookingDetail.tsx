@@ -333,7 +333,7 @@ export function BookingDetailPage() {
                   </div>
                   <div>
                     <dt>{tr("bk.property")}</dt>
-                    <dd>{[b.propertyType ? tr(`bk.ptype.${b.propertyType}` as StringKey) : null, b.bedrooms != null ? tr("bk.bedrooms", { n: b.bedrooms }) : null, b.bathrooms != null ? tr("bk.bathrooms", { n: b.bathrooms }) : null, b.sqft != null ? tr("bk.sqft", { n: b.sqft.toLocaleString() }) : null, b.bringSupplies ? tr("bk.suppliesYes") : tr("bk.suppliesNo")].filter(Boolean).join(" · ")}</dd>
+                    <dd>{[b.propertyType ? tr(`bk.ptype.${b.propertyType}` as StringKey) : null, b.bedrooms != null ? tr("bk.bedrooms", { n: b.bedrooms }) : null, b.bringSupplies ? tr("bk.suppliesYes") : tr("bk.suppliesNo")].filter(Boolean).join(" · ")}</dd>
                   </div>
                   <div>
                     <dt>{b.units ? tr("bk.unitsLabel") : tr("bk.cleaners")}</dt>

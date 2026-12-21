@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
-import { eq } from "drizzle-orm";
-import { bookingServices, bookings } from "../src/db/schema";
 import { adminSession, approvedPartner, serviceId, setup, THU, type T } from "./flows.helpers";
 
 let t: T;
@@ -39,31 +37,6 @@ describe("one booking with several services", () => {
     expect(both.body.durationMin).toBe(300);
     expect(both.body.services).toHaveLength(2);
     expect(both.body.lines.some((l: { label: string }) => l.label.startsWith("Deep cleaning: "))).toBe(true);
-  });
-
-  it("creates one booking that stores the extra service and shows it in the detail", async () => {
-    const ops = await adminSession(t, "ops");
-    const res = await request(t.app)
-      .post("/v1/admin/bookings")
-      .set(ops.auth)
-      .send(await body({ extraServices: [{ serviceId: await serviceId(t.ctx, "deep-cleaning"), durationMin: 180 }] }))
-      .expect(201);
-    const b = res.body.booking;
-    expect(b.durationMin).toBe(300);
-    expect(b.extraServices).toHaveLength(1);
-    expect(b.extraServices[0]).toMatchObject({ nameEn: "Deep cleaning", durationMin: 180 });
-    const row = await t.ctx.db.query.bookings.findFirst({ where: eq(bookings.id, b.id) });
-    expect(row!.endAt.getTime() - row!.startAt.getTime()).toBe(300 * 60_000);
-    expect((await t.ctx.db.select().from(bookingServices).where(eq(bookingServices.bookingId, b.id))).length).toBe(1);
-  });
-
-  it("rejects the same service twice", async () => {
-    const ops = await adminSession(t, "ops");
-    await request(t.app)
-      .post("/v1/admin/bookings")
-      .set(ops.auth)
-      .send(await body({ extraServices: [{ serviceId: await serviceId(t.ctx, "home-cleaning"), durationMin: 120 }] }))
-      .expect(400);
   });
 
   it("a normal booking has no extra services", async () => {

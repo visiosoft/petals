@@ -285,8 +285,6 @@ export interface BookingDetail {
   units: number | null;
   propertyType: string | null;
   bedrooms: number | null;
-  bathrooms?: number | null;
-  sqft?: number | null;
   bringSupplies: boolean;
   notes: string | null;
   address: { label?: string; line1?: string; area?: string; city?: string; accessNotes?: string | null; lat: number; lng: number };

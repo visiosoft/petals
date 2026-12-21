@@ -68,7 +68,7 @@ function ClickToPlace({ onPick }: { onPick: (lat: number, lng: number) => void }
 }
 
 /** Click the map to set a location (new address forms). */
-export function PinPicker({ lat, lng, onChange, height = 260 }: { lat: number | null; lng: number | null; onChange: (lat: number, lng: number) => void; height?: number | string }) {
+export function PinPicker({ lat, lng, onChange, height = 260 }: { lat: number | null; lng: number | null; onChange: (lat: number, lng: number) => void; height?: number }) {
   const tr = useT();
   const has = lat != null && lng != null;
   return (
@@ -77,39 +77,10 @@ export function PinPicker({ lat, lng, onChange, height = 260 }: { lat: number | 
         <MapContainer center={has ? [lat, lng] : DEFAULT_CENTER} zoom={has ? 15 : 11} scrollWheelZoom style={{ height: "100%", width: "100%" }}>
           <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           <ClickToPlace onPick={onChange} />
-          <Recenter lat={lat} lng={lng} />
           {has && <CircleMarker center={[lat, lng]} radius={9} pathOptions={{ color: "#fff", weight: 2, fillColor: "#FF6B5B", fillOpacity: 1 }} />}
         </MapContainer>
       </div>
       <span className="hint">{tr("c.mapHint")}</span>
     </div>
   );
-}
-
-/**
- * Street and area for a point, from OpenStreetMap's Nominatim. This sends the point to openstreetmap.org
- * (the same service that draws the map). Returns null when nothing is found at that spot.
- */
-export async function reverseGeocode(lat: number, lng: number, signal?: AbortSignal): Promise<{ line1: string; area: string } | null> {
-  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=en&lat=${lat}&lon=${lng}`;
-  const res = await fetch(url, { signal, headers: { Accept: "application/json" } });
-  if (!res.ok) return null;
-  const j = (await res.json()) as { name?: string; display_name?: string; address?: Record<string, string> };
-  const a = j.address ?? {};
-  // US order: house number then street.
-  const street = [a.house_number, a.road].filter(Boolean).join(" ");
-  const line1 = street || j.name || (j.display_name ?? "").split(",")[0]?.trim() || "";
-  const area = a.suburb || a.neighbourhood || a.city_district || a.city || a.town || a.village || a.county || "";
-  return line1 || area ? { line1, area } : null;
-}
-
-/** Moves the map to a pin that is off screen or when the map is zoomed far out (after a click or "use my location"). */
-function Recenter({ lat, lng }: { lat: number | null; lng: number | null }) {
-  const map = useMap();
-  useEffect(() => {
-    if (lat == null || lng == null) return;
-    if (map.getZoom() < 14) map.setView([lat, lng], 16);
-    else if (!map.getBounds().contains([lat, lng])) map.panTo([lat, lng]);
-  }, [lat, lng, map]);
-  return null;
 }
