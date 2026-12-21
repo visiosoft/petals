@@ -104,7 +104,8 @@ export const round = { card: 22, sheet: 28, button: 999, chip: 999, input: 16, t
 
 export function textStyle(name: TypeStyle): TextStyle {
   const [fontSize, lineHeight, weight] = typeScale[name];
-  return { fontSize, lineHeight, fontWeight: String(weight) as TextStyle["fontWeight"] };
+  const heading = name === "display" || name === "button" || name.startsWith("h");
+  return { fontSize, lineHeight, fontWeight: String(weight) as TextStyle["fontWeight"], ...(heading ? { fontFamily: "heading" } : {}) };
 }
 
 export { radius, space, touchTarget };

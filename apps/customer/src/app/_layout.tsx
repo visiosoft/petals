@@ -11,7 +11,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider value={customerTheme}>
-        <FontGate background={customerTheme.bg}>
+        <FontGate background={customerTheme.bg} design="site">
           <LocaleProvider>
             <AuthProvider role="customer">
               <RealtimeProvider>

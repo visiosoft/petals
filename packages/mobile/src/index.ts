@@ -11,4 +11,4 @@ export { RealtimeProvider, useBookingRoom, useLiveEvent, useRealtime } from "./r
 export { textStyle, radius, space } from "./theme";
 export { secureStorage } from "./storage";
 export { FloatingTabBar } from "./components/tabbar";
-export { FAMILY, FontGate, useAppFonts, withFont } from "./fonts";
+export { FAMILY, FontGate, useAppFonts, withFont, type FontDesign } from "./fonts";
