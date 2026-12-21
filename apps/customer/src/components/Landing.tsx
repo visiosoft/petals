@@ -5,6 +5,7 @@ import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
 import { logo, serviceImage, siteRoom, siteTeam } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
+import { HeroVideo } from "./HeroVideo";
 import { useWide } from "./site";
 import { TrustSection } from "./Trust";
 
@@ -24,6 +25,7 @@ const COPY = {
     book: "Book now",
     signIn: "Sign in",
     callHelp: "Call for help",
+    hours: "Contact hours",
     visit: "Visit our website",
     tagline: "Estate and commercial care services",
     title: "A higher standard of",
@@ -65,6 +67,7 @@ const COPY = {
     book: "Reservar",
     signIn: "Entrar",
     callHelp: "Llama para ayuda",
+    hours: "Horario de contacto",
     visit: "Visita nuestro sitio",
     tagline: "Servicios de cuidado para fincas y empresas",
     title: "Un nivel superior de",
@@ -184,7 +187,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <View style={{ flexDirection: "row", gap: 48 }}>
               {info("call-outline", c.callHelp, PHONE, call)}
               {info("globe-outline", c.visit, SITE, () => void Linking.openURL(`https://${SITE}`))}
-              {info("ribbon-outline", c.tagline, "Petals")}
+              {info("time-outline", c.hours, "8 AM – 7 PM")}
             </View>
           </View>
         </View>
@@ -227,12 +230,12 @@ export function Landing({ onStart }: { onStart: () => void }) {
             </View>
           </View>
           {wide ? (
+            <>
             <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", overflow: "hidden" }}>
               <Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", top: 0, bottom: 0, right: 0, height: heroHeight, width: heroHeight * teamRatio }} />
-              <View style={{ position: "absolute", left: 0, bottom: 56, width: 200, height: 140, borderWidth: 6, borderColor: "#FFFFFF", borderRadius: 4, overflow: "hidden" }}>
-                <Image source={siteRoom} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: "100%" }} />
-              </View>
             </View>
+            <HeroVideo />
+            </>
           ) : (
             <Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: 260 }} />
           )}
