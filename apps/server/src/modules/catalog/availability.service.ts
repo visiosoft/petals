@@ -120,6 +120,16 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
   return { date: input.date, slots: result };
 }
 
+/** Which of `days` have at least one start time with enough free field staff for the whole visit. */
+export async function freeDaysOf(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
+  const out: string[] = [];
+  for (const d of days) {
+    const { slots } = await slotsForDay(ctx, { ...input, date: d });
+    if (slots.some((s) => !s.tooSoon && s.free >= input.cleaners)) out.push(d);
+  }
+  return out;
+}
+
 /** The first of `days` that still has a start time far enough ahead. */
 export async function firstBookableDay(ctx: AppContext, days: string[]) {
   const [slots, booking] = await Promise.all([getSetting(ctx, "slots"), getSetting(ctx, "booking")]);

@@ -205,12 +205,38 @@ export function PhoneBookingPage() {
 
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [openDays, setOpenDays] = useState<string[]>([]);
+  const [freeDays, setFreeDays] = useState<string[] | null>(null);
   const [slotsFailed, setSlotsFailed] = useState(false);
   /** A time works when enough field staff are free for the whole visit (the server counts their shifts, time off and other jobs). */
   const needed = perUnit ? 1 : cleaners;
   const staffFree = (sl: Slot) => !sl.tooSoon && sl.available && sl.free >= needed;
   const [slotsTry, setSlotsTry] = useState(0);
   const extraKey = extraServices.map((sv) => sv.id).join(",");
+  useEffect(() => {
+    // Which days have field staff free for the whole visit (not tied to the picked day).
+    if (!serviceId) return;
+    const q = new URLSearchParams({ serviceId, durationMin: String(visitMin || 120), cleaners: String(perUnit ? 1 : cleaners), freeDays: "1" });
+    if (extraKey) q.set("extraServiceIds", extraKey);
+    if (chosenAddress?.zoneId) q.set("zoneId", chosenAddress.zoneId);
+    let live = true;
+    api
+      .get<{ days?: string[]; freeDays?: string[] }>(`/v1/availability?${q}`)
+      .then((r) => {
+        if (!live) return;
+        setFreeDays(r.freeDays ?? []);
+        if (r.days?.length) setOpenDays(r.days);
+      })
+      .catch(() => live && setFreeDays(null));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serviceId, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 5, slotsTry]);
+  useEffect(() => {
+    // Jump to the first day with staff free if the chosen day has none.
+    if (freeDays && freeDays.length && !freeDays.includes(date)) setDate(freeDays[0]!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freeDays]);
   useEffect(() => {
     if (!serviceId || !date) return;
     const q = new URLSearchParams({ serviceId, date, durationMin: String(visitMin || 120), cleaners: String(perUnit ? 1 : cleaners) });
@@ -589,7 +615,7 @@ export function PhoneBookingPage() {
             <Step n={5} title={tr("pb.step.when")}>
               <MonthCalendar
                 locale={locale}
-                days={openDays.length ? openDays : [date]}
+                days={freeDays && freeDays.length ? freeDays : openDays.length ? openDays : [date]}
                 value={date}
                 onChange={(d) => setDate(d)}
                 panel={
@@ -628,6 +654,7 @@ export function PhoneBookingPage() {
                   </div>
                 }
               />
+              {freeDays && freeDays.length === 0 && <Notice tone="warn">{tr("pb.noFreeDays")}</Notice>}
               <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notes")} aria-label={tr("pb.notes")} />
               {slotsFree === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
             </Step>

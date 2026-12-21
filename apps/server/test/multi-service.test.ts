@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { eq } from "drizzle-orm";
 import { bookingServices, bookings } from "../src/db/schema";
-import { adminSession, serviceId, setup, THU, type T } from "./flows.helpers";
+import { adminSession, approvedPartner, serviceId, setup, THU, type T } from "./flows.helpers";
 
 let t: T;
 beforeEach(async () => {
@@ -71,5 +71,17 @@ describe("one booking with several services", () => {
     const res = await request(t.app).post("/v1/admin/bookings").set(ops.auth).send(await body()).expect(201);
     expect(res.body.booking.extraServices).toEqual([]);
     expect(res.body.booking.durationMin).toBe(120);
+  });
+
+  it("freeDays lists days only when field staff are free for the visit", async () => {
+    const sid = await serviceId(t.ctx, "home-cleaning");
+    const q = `/v1/availability?serviceId=${sid}&durationMin=180&cleaners=1&freeDays=1`;
+    expect((await request(t.app).get(q).expect(200)).body.freeDays).toEqual([]);
+    await approvedPartner(t, { skills: ["home-cleaning"] });
+    const days = (await request(t.app).get(q).expect(200)).body.freeDays as string[];
+    expect(days.length).toBeGreaterThan(0);
+    // A second service the partner doesn't do removes every day.
+    const other = await serviceId(t.ctx, "ac-cleaning");
+    expect((await request(t.app).get(`${q}&extraServiceIds=${other}`).expect(200)).body.freeDays).toEqual([]);
   });
 });

@@ -11,7 +11,7 @@ import { verifyAccessToken } from "../modules/auth/session.service";
 import { referralDiscountFor } from "../modules/bookings/booking.service";
 import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
-import { firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
+import { firstBookableDay, freeDaysOf, nextDays, slotsForDay } from "../modules/catalog/availability.service";
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
 import { googleConnectCallback } from "../modules/integrations/google-mail";
@@ -94,11 +94,19 @@ export function publicRoutes(ctx: AppContext): Router {
         cleaners: z.coerce.number().int().min(1).max(10).default(1),
         zoneId: z.string().uuid().optional(),
         /** Comma-separated ids of more services in the same visit: only cleaners who do them all are counted. */
+        /** "1" also returns freeDays: the days that have a start time with enough free staff. */
+        freeDays: z.enum(["1"]).optional(),
         extraServiceIds: z.string().optional().transform((v) => (v ? v.split(",").filter(Boolean) : [])).pipe(z.array(z.string().uuid()).max(7)),
       })
       .parse(req.query);
     const days = nextDays(ctx, 14);
-    res.json({ days, ...(await slotsForDay(ctx, { ...q, date: q.date ?? (await firstBookableDay(ctx, days)), zoneId: q.zoneId ?? null })) });
+    const { freeDays, ...rest } = q;
+    const base = { ...rest, zoneId: rest.zoneId ?? null };
+    res.json({
+      days,
+      ...(freeDays ? { freeDays: await freeDaysOf(ctx, days, base) } : {}),
+      ...(await slotsForDay(ctx, { ...base, date: rest.date ?? (await firstBookableDay(ctx, days)) })),
+    });
   });
 
   // ── Files ──
