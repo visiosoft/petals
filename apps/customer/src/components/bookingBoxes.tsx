@@ -3,7 +3,7 @@ import { Platform, Pressable, TextInput, View, type ViewStyle } from "react-nati
 import { Icon, T, useTheme } from "@petals/mobile";
 
 /** A selectable box: the whole box is the button. */
-export function Box({ on, disabled, onPress, children, style, role = "button" }: { on?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode; style?: ViewStyle; role?: "button" | "checkbox" | "radio" }) {
+export function Box({ on, disabled, onPress, children, style, role = "button", solid }: { solid?: boolean; on?: boolean; disabled?: boolean; onPress: () => void; children: ReactNode; style?: ViewStyle; role?: "button" | "checkbox" | "radio" }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -12,7 +12,7 @@ export function Box({ on, disabled, onPress, children, style, role = "button" }:
       disabled={disabled}
       onPress={onPress}
       style={[
-        { borderWidth: 1.5, borderRadius: 12, padding: 12, gap: 3, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? theme.primarySoft : disabled ? theme.raised : theme.surface, opacity: disabled ? 0.55 : 1 },
+        { borderWidth: 1.5, borderRadius: 12, padding: 12, gap: 3, borderColor: on ? theme.primary : theme.border, backgroundColor: on ? (solid ? theme.primary : theme.primarySoft) : disabled ? theme.raised : theme.surface, opacity: disabled ? 0.55 : 1 },
         style,
       ]}
     >
@@ -61,11 +61,12 @@ export function WeekStrip({ days, free, value, onChange, locale, freeLabel, full
       <View style={{ flexDirection: "row", gap: 4 }}>
         {shown.map((d) => {
           const n = counts ? counts[d] ?? 0 : null;
+          const ink = d === value ? { color: theme.onPrimary } : undefined;
           return (
-            <Box key={d} on={d === value} disabled={n === 0} onPress={() => onChange(d)} style={{ flex: 1, alignItems: "center", paddingHorizontal: 2 }}>
-              <T variant="caption" muted>{fmt(d, { weekday: "short" })}</T>
-              <T variant="h4">{fmt(d, { day: "numeric" })}</T>
-              <T variant="caption" muted numberOfLines={1}>{n === null ? " " : n > 0 ? freeLabel(n) : fullLabel}</T>
+            <Box key={d} solid on={d === value} disabled={n === 0} onPress={() => onChange(d)} style={{ flex: 1, alignItems: "center", paddingHorizontal: 2 }}>
+              <T variant="caption" muted style={ink}>{fmt(d, { weekday: "short" })}</T>
+              <T variant="h4" style={ink}>{fmt(d, { day: "numeric" })}</T>
+              <T variant="caption" muted style={ink} numberOfLines={1}>{n === null ? " " : n > 0 ? freeLabel(n) : fullLabel}</T>
             </Box>
           );
         })}

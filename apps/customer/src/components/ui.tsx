@@ -52,6 +52,7 @@ export function Page({
   scroll = true,
   gap = 16,
   maxWidth = 760,
+  scene,
 }: {
   title?: string;
   onBack?: boolean | (() => void);
@@ -65,6 +66,8 @@ export function Page({
   gap?: number;
   /** Widest the content column gets on a desktop screen. */
   maxWidth?: number;
+  /** Decoration that stays behind the scrolling body. */
+  scene?: ReactNode;
 }) {
   const theme = useTheme();
   const back = onBack === true ? () => (router.canGoBack() ? router.back() : router.replace("/")) : onBack || undefined;
@@ -84,6 +87,8 @@ export function Page({
           </View>
         ) : null}
         {scroll ? (
+          <View style={styles.fill}>
+          {scene}
           <ScrollView
             contentContainerStyle={[styles.body, styles.column, { gap, maxWidth }]}
             keyboardShouldPersistTaps="handled"
@@ -91,6 +96,7 @@ export function Page({
           >
             {children}
           </ScrollView>
+          </View>
         ) : (
           <View style={[styles.fill, styles.column, { gap, maxWidth }]}>{children}</View>
         )}
@@ -321,6 +327,7 @@ export function Option({
   right,
   kind = "radio",
   disabled,
+  solid,
 }: {
   title: string;
   sub?: string | null;
@@ -329,8 +336,12 @@ export function Option({
   right?: ReactNode;
   kind?: "radio" | "check";
   disabled?: boolean;
+  /** Fill the whole row with the main colour when chosen. */
+  solid?: boolean;
 }) {
   const theme = useTheme();
+  const filled = solid && selected;
+  const ink = filled ? { color: theme.onPrimary } : undefined;
   return (
     <Pressable
       accessibilityRole={kind === "radio" ? "radio" : "checkbox"}
@@ -339,20 +350,20 @@ export function Option({
       onPress={onPress}
       style={[
         styles.option,
-        { borderColor: selected ? theme.primary : theme.raised, backgroundColor: selected ? theme.primarySoft : theme.surface, opacity: disabled ? 0.5 : 1 },
+        { borderColor: selected ? theme.primary : theme.raised, backgroundColor: filled ? theme.primary : selected ? theme.primarySoft : theme.surface, opacity: disabled ? 0.5 : 1 },
       ]}
     >
       <View
         style={[
           kind === "radio" ? styles.radio : styles.check,
-          { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected && kind === "check" ? theme.primary : "transparent" },
+          { borderColor: filled ? theme.onPrimary : selected ? theme.primary : theme.border, backgroundColor: selected && kind === "check" ? theme.primary : "transparent" },
         ]}
       >
-        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: theme.primary }]} /> : <Icon name="checkmark" size={14} color="#fff" /> : null}
+        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: filled ? theme.onPrimary : theme.primary }]} /> : <Icon name="checkmark" size={14} color="#fff" /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontWeight: "700" }}>{title}</T>
-        {sub ? <T variant="bodyS" muted>{sub}</T> : null}
+        <T style={[{ fontWeight: "700" }, ink]}>{title}</T>
+        {sub ? <T variant="bodyS" muted style={ink}>{sub}</T> : null}
       </View>
       {right}
     </Pressable>
@@ -467,11 +478,11 @@ export function LinkBtn({ label, onPress, tone }: { label: string; onPress: () =
 }
 
 /** Bold label above a group of content. */
-export function Section({ title, right, children, gap = 10 }: { title: string; right?: ReactNode; children: ReactNode; gap?: number }) {
+export function Section({ title, right, children, gap = 10, big }: { title: string; right?: ReactNode; children: ReactNode; gap?: number; big?: boolean }) {
   return (
     <View style={{ gap }}>
       <View style={styles.rowBetween}>
-        <T variant="h4" style={{ flex: 1 }}>{title}</T>
+        <T variant={big ? "h3" : "h4"} style={{ flex: 1 }}>{title}</T>
         {right}
       </View>
       {children}

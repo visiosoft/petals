@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Card, Chip, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
+import { Card, ErrorBanner, Field, T, useAuth, useTheme } from "@petals/mobile";
 import { PriceLines } from "../../components/booking";
 import { Box, Grid, SqftInput, WeekStrip } from "../../components/bookingBoxes";
 import { LocationPicker } from "../../components/LocationPicker";
-import { Banner, Btn, ChipRow, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
+import { SoundButton, StepScene } from "../../components/StepScene";
+import { Banner, Btn, ErrorState, Inline, KV, LinkBtn, LoadingBlock, Option, Page, ProgressBar, Section, Stepper, TextArea, Toggle, colors } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { forgetInvite, savedInvite } from "../../lib/invite";
@@ -21,7 +22,12 @@ const HOME_TYPES: PropertyType[] = ["apartment", "villa", "other"];
 const BUSINESS_TYPES: PropertyType[] = ["office", "warehouse", "other"];
 const STEPS = 4;
 const MAX_SERVICES = 8;
-const QUICK_NOTES = ["dog", "lockbox", "office", "bleach", "alarm", "park"] as const;
+// Pets, how to get in and parking are asked on the address, so they aren't repeated here.
+const QUICK_NOTES = ["office", "bleach"] as const;
+const SERVICE_GROUPS: Record<"inside" | "outdoor", string[]> = {
+  inside: ["home-cleaning", "deep-cleaning", "kitchen-deep-clean", "bathroom-deep-clean", "sofa-carpet", "mattress-cleaning", "curtain-cleaning", "laundry-ironing"],
+  outdoor: ["yard-cleaning", "gardening-lawn", "pool-cleaning", "parking-garage", "pressure-washing", "window-facade", "solar-panel-cleaning", "water-tank-cleaning"],
+};
 type Extra = { hours: number; units: number; supplies: boolean };
 
 type Params = {
@@ -276,6 +282,15 @@ export default function BookFlow() {
     );
   }
 
+  const onInk = (on: boolean) => (on ? { color: theme.onPrimary } : undefined);
+  const inCategory = catalog.services.filter((x) => x.category === service.category);
+  const grouped = [...SERVICE_GROUPS.inside, ...SERVICE_GROUPS.outdoor];
+  const serviceGroups = [
+    { key: "inside", list: inCategory.filter((x) => SERVICE_GROUPS.inside.includes(x.slug)) },
+    { key: "outdoor", list: inCategory.filter((x) => SERVICE_GROUPS.outdoor.includes(x.slug)) },
+    { key: "specialist", list: inCategory.filter((x) => !grouped.includes(x.slug)) },
+  ].filter((g) => g.list.length) as { key: "inside" | "outdoor" | "specialist"; list: typeof inCategory }[];
+
   const stepTitles = [t("book.step.home"), t("book.step.when"), t("book.step.often"), t("book.step.review")];
   // Cleaning price incl. any tax, for the amounts on time badges. Other percentage discounts would change them, so then the percentage shows.
   const slotBaseFils = quote && quote.subtotalFils > 0 && frequency === "once" && !promo ? Math.round((quote.lines[0]?.amountFils ?? 0) * (1 + quote.vatFils / quote.subtotalFils)) : null;
@@ -302,6 +317,8 @@ export default function BookFlow() {
   return (
     <Page
       maxWidth={1160}
+      scene={<StepScene step={step} />}
+      right={step === 2 ? <SoundButton /> : undefined}
       onBack={back}
       title={service ? tr.name(service) : t("book.title")}
       footer={
@@ -353,44 +370,52 @@ export default function BookFlow() {
 
       {step === 1 ? (
         <>
-          <Section title={t("book.services")}>
-            <Grid cols={wide ? 4 : 2}>
-              {catalog.services
-                .filter((x) => x.category === service.category)
-                .map((x) => {
-                  const on = x.id === service.id || extraIds.includes(x.id);
-                  return (
-                    <Box
-                      key={x.id}
-                      role="checkbox"
-                      on={on}
-                      onPress={() => {
-                        if (x.id === service.id) return;
-                        setStartAt(null);
-                        setExtraIds((ids) => (ids.includes(x.id) ? ids.filter((id) => id !== x.id) : ids.length < MAX_SERVICES - 1 ? [...ids, x.id] : ids));
-                      }}
-                      style={{ minHeight: 64, justifyContent: "center" }}
-                    >
-                      <T style={{ fontWeight: "700" }}>{on ? "✓ " : ""}{tr.name(x)}</T>
-                    </Box>
-                  );
-                })}
-            </Grid>
+          <Section big title={t("book.services")}>
+            {serviceGroups.map((group) => (
+              <View key={group.key} style={{ gap: 4 }}>
+                {serviceGroups.length > 1 ? <T variant="h4">{t(`book.group.${group.key}`)}</T> : null}
+                <Grid cols={wide ? 4 : 2}>
+                  {group.list.map((x) => {
+                    const on = x.id === service.id || extraIds.includes(x.id);
+                    return (
+                      <Box
+                        key={x.id}
+                        solid
+                        role="checkbox"
+                        on={on}
+                        onPress={() => {
+                          if (x.id === service.id) return;
+                          setStartAt(null);
+                          setExtraIds((ids) => (ids.includes(x.id) ? ids.filter((id) => id !== x.id) : ids.length < MAX_SERVICES - 1 ? [...ids, x.id] : ids));
+                        }}
+                        style={{ minHeight: 64, justifyContent: "center" }}
+                      >
+                        <T style={[{ fontWeight: "700" }, onInk(on)]}>{tr.name(x)}</T>
+                      </Box>
+                    );
+                  })}
+                </Grid>
+              </View>
+            ))}
           </Section>
-          <Section title={t("book.propertyType")}>
-            <ChipRow>
+          <Section big title={t("book.propertyType")}>
+            <Grid cols={wide ? 4 : 2}>
               {propertyTypes.map((pt) => (
-                <Chip
+                <Box
                   key={pt}
-                  label={t(`property.${pt}`)}
-                  selected={propertyType === pt}
+                  solid
+                  role="radio"
+                  on={propertyType === pt}
                   onPress={() => {
                     touchedProperty.current = true;
                     setPropertyType(pt);
                   }}
-                />
+                  style={{ minHeight: 52, alignItems: "center", justifyContent: "center" }}
+                >
+                  <T style={[{ fontWeight: "600" }, onInk(propertyType === pt)]}>{t(`property.${pt}`)}</T>
+                </Box>
               ))}
-            </ChipRow>
+            </Grid>
           </Section>
           <Card style={{ gap: 16 }}>
             {isDwelling ? (
@@ -455,18 +480,18 @@ export default function BookFlow() {
 
       {step === 1 ? (
         <>
-          <T variant="bodyS" muted>{t("book.extrasHint")}</T>
+          <T variant="h3">{t("book.step.extras")}</T>
           {[service, ...extras].some((x) => x.addons.length) ? (
             <Grid cols={wide ? 2 : 1}>
               {[service, ...extras].flatMap((x) => x.addons).map((a) => {
                 const on = addonIds.includes(a.id);
                 return (
-                  <Box key={a.id} role="checkbox" on={on} onPress={() => setAddonIds(on ? addonIds.filter((id) => id !== a.id) : [...addonIds, a.id])}>
+                  <Box key={a.id} solid role="checkbox" on={on} onPress={() => setAddonIds(on ? addonIds.filter((id) => id !== a.id) : [...addonIds, a.id])}>
                     <Inline style={{ justifyContent: "space-between" }}>
-                      <T style={{ fontWeight: "700", flex: 1 }}>{on ? "☑ " : "☐ "}{tr.name(a)}</T>
-                      <T style={{ fontWeight: "700" }}>+{tr.money(a.priceFils)}</T>
+                      <T style={[{ fontWeight: "700", flex: 1 }, onInk(on)]}>{on ? "☑ " : "☐ "}{tr.name(a)}</T>
+                      <T style={[{ fontWeight: "700" }, onInk(on)]}>+{tr.money(a.priceFils)}</T>
                     </Inline>
-                    {a.extraMinutes ? <T variant="caption" muted>{t("book.extraMinutes", { min: a.extraMinutes })}</T> : null}
+                    {a.extraMinutes ? <T variant="caption" muted style={onInk(on)}>{t("book.extraMinutes", { min: a.extraMinutes })}</T> : null}
                   </Box>
                 );
               })}
@@ -482,16 +507,16 @@ export default function BookFlow() {
           {avail.data ? (
             <WeekStrip days={avail.data.days} free={avail.data.dayFree} value={date} onChange={(d) => (setDate(d), setStartAt(null))} locale={tr.locale} freeLabel={(n) => t("book.dayFree", { n })} fullLabel={t("book.dayFull")} />
           ) : null}
-          <Section title={t("book.startTime")}>
+          <Section big title={t("book.startTime")}>
             {avail.data && avail.data.date === date ? (
               avail.data.slots.some((s) => s.available) ? (
                 <Grid cols={wide ? 4 : 2}>
                   {avail.data.slots
                     .filter((x) => !x.tooSoon)
                     .map((x) => (
-                      <Box key={x.startAt} on={startAt === x.startAt} disabled={!x.available} onPress={() => setStartAt(x.startAt)} style={{ alignItems: "center" }}>
-                        <T style={{ fontWeight: "700" }}>{clockTime(x.time, tr.locale)}{x.hint ? ` · ${x.hint}` : ""}</T>
-                        <T variant="caption" muted>{!x.available ? t("slot.full") : x.free > 1 ? t("book.cleanersFree", { n: x.free }) : x.free === 1 ? t("book.cleanerFree") : " "}</T>
+                      <Box key={x.startAt} solid on={startAt === x.startAt} disabled={!x.available} onPress={() => setStartAt(x.startAt)} style={{ alignItems: "center" }}>
+                        <T style={[{ fontWeight: "700" }, onInk(startAt === x.startAt)]}>{clockTime(x.time, tr.locale)}{x.hint ? ` · ${x.hint}` : ""}</T>
+                        <T variant="caption" muted style={onInk(startAt === x.startAt)}>{!x.available ? t("slot.full") : x.free > 1 ? t("book.cleanersFree", { n: x.free }) : x.free === 1 ? t("book.cleanerFree") : " "}</T>
                       </Box>
                     ))}
                 </Grid>
@@ -519,14 +544,14 @@ export default function BookFlow() {
       {step === 3 ? (
         <>
           {!isBusiness ? (
-            <Section title={t("book.howOften")}>
+            <Section big title={t("book.howOften")}>
               <View style={{ gap: 8 }}>
                 {freqs.map((f) => (
-                  <Box key={f.v} role="radio" on={frequency === f.v} disabled={multi && f.v !== "once"} onPress={() => setFrequency(f.v)}>
+                  <Box key={f.v} solid role="radio" on={frequency === f.v} disabled={multi && f.v !== "once"} onPress={() => setFrequency(f.v)}>
                     <Inline style={{ justifyContent: "space-between" }} gap={12}>
-                      <T style={{ fontWeight: "700", flex: 1 }}>{t(`freq.${f.v}`)}</T>
-                      {f.bps > 0 ? <T variant="caption" style={{ color: colors.success, fontWeight: "700" }}>{t("book.save", { pct: f.bps / 100 })}</T> : null}
-                      {!multi && freqPrices[f.v] !== undefined ? <T style={{ fontWeight: "700" }}>{tr.money(freqPrices[f.v]!)}</T> : null}
+                      <T style={[{ fontWeight: "700", flex: 1 }, onInk(frequency === f.v)]}>{t(`freq.${f.v}`)}</T>
+                      {f.bps > 0 ? <T variant="caption" style={[{ color: colors.success, fontWeight: "700" }, onInk(frequency === f.v)]}>{t("book.save", { pct: f.bps / 100 })}</T> : null}
+                      {!multi && freqPrices[f.v] !== undefined ? <T style={[{ fontWeight: "700" }, onInk(frequency === f.v)]}>{tr.money(freqPrices[f.v]!)}</T> : null}
                     </Inline>
                   </Box>
                 ))}
@@ -536,10 +561,11 @@ export default function BookFlow() {
             </Section>
           ) : null}
           {!isBusiness ? (
-            <Section title={t("book.cleaner")}>
-              <Option title={t("book.bestAvailable")} sub={t("book.bestAvailableSub")} selected={!partnerId} onPress={() => setPartnerId(null)} />
+            <Section big title={t("book.cleaner")}>
+              <Option solid title={t("book.bestAvailable")} sub={t("book.bestAvailableSub")} selected={!partnerId} onPress={() => setPartnerId(null)} />
               {favs.map((f) => (
                 <Option
+                  solid
                   key={f.partnerId}
                   title={f.name}
                   sub={[f.rating ? `${f.rating} ★` : null, t("fav.jobsWithYou", { n: f.jobsWithYou })].filter(Boolean).join(" · ")}
@@ -548,7 +574,7 @@ export default function BookFlow() {
                 />
               ))}
               {p.partnerId && !favs.some((f) => f.partnerId === p.partnerId) ? (
-                <Option title={t("book.previousCleaner")} sub={t("book.previousCleanerSub")} selected={partnerId === p.partnerId} onPress={() => setPartnerId(p.partnerId!)} />
+                <Option solid title={t("book.previousCleaner")} sub={t("book.previousCleanerSub")} selected={partnerId === p.partnerId} onPress={() => setPartnerId(p.partnerId!)} />
               ) : null}
               <T variant="bodyS" muted>{t("book.favouriteNote")}</T>
             </Section>
@@ -559,14 +585,18 @@ export default function BookFlow() {
       {step === 3 ? (
         <>
           <TextArea label={t("book.notes")} placeholder={t("book.notesPlaceholder")} value={notes} onChangeText={setNotes} maxLength={1000} />
-          <Section title={t("book.quickNotes")}>
-            <ChipRow>
+          <Section big title={t("book.quickNotes")}>
+            <Grid cols={2}>
               {QUICK_NOTES.map((k) => {
                 const text = t(`book.note.${k}`);
                 const on = notes.includes(text);
-                return <Chip key={k} label={text} selected={on} onPress={() => setNotes(on ? notes.split("\n").filter((l) => l !== text).join("\n") : [notes.trim(), text].filter(Boolean).join("\n").slice(0, 1000))} />;
+                return (
+                  <Box key={k} solid role="checkbox" on={on} style={{ minHeight: 52, alignItems: "center", justifyContent: "center" }} onPress={() => setNotes(on ? notes.split("\n").filter((l) => l !== text).join("\n") : [notes.trim(), text].filter(Boolean).join("\n").slice(0, 1000))}>
+                    <T style={[{ fontWeight: "600" }, onInk(on)]}>{text}</T>
+                  </Box>
+                );
               })}
-            </ChipRow>
+            </Grid>
           </Section>
         </>
       ) : null}
@@ -628,13 +658,14 @@ export default function BookFlow() {
             </Section>
           ) : null}
 
-          <Section title={t("book.payWith")}>
+          <Section big title={t("book.payWith")}>
             {isBusiness ? (
-              <Option title={t("pay.invoice")} sub={t("pay.invoiceSub")} selected={payment === "invoice"} onPress={() => setPayment("invoice")} />
+              <Option solid title={t("pay.invoice")} sub={t("pay.invoiceSub")} selected={payment === "invoice"} onPress={() => setPayment("invoice")} />
             ) : null}
-            <Option title={t("pay.card")} sub={t("pay.cardSub")} selected={payment === "card"} onPress={() => setPayment("card")} />
+            <Option solid title={t("pay.card")} sub={t("pay.cardSub")} selected={payment === "card"} onPress={() => setPayment("card")} />
             {!isBusiness ? (
               <Option
+                solid
                 title={t("pay.wallet")}
                 sub={
                   wallet.data
