@@ -120,14 +120,20 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
   return { date: input.date, slots: result };
 }
 
-/** Which of `days` have at least one start time with enough free field staff for the whole visit. */
-export async function freeDaysOf(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
-  const out: string[] = [];
+/** For each of `days`, the most field staff free at any bookable start time of that day. */
+export async function dayCapacity(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
+  const out: Record<string, number> = {};
   for (const d of days) {
     const { slots } = await slotsForDay(ctx, { ...input, date: d });
-    if (slots.some((s) => !s.tooSoon && s.free >= input.cleaners)) out.push(d);
+    out[d] = slots.reduce((best, s) => (s.tooSoon ? best : Math.max(best, s.free)), 0);
   }
   return out;
+}
+
+/** Which of `days` have at least one start time with enough free field staff for the whole visit. */
+export async function freeDaysOf(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
+  const free = await dayCapacity(ctx, days, input);
+  return days.filter((d) => (free[d] ?? 0) >= input.cleaners);
 }
 
 /** The first of `days` that still has a start time far enough ahead. */

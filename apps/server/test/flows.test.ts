@@ -41,7 +41,7 @@ const statusOf = async (id: string) => (await t.ctx.db.query.bookings.findFirst(
 describe("Phase 1 · catalog, quote, booking and payment", () => {
   it("serves the catalog and prices the design's preview from the catalog ($168.75, no tax)", async () => {
     const cat = await request(t.app).get("/v1/catalog").expect(200);
-    expect(cat.body.services.length).toBe(8);
+    expect(cat.body.services.length).toBe(24);
     expect(cat.body.zones.length).toBe(14);
     const home = cat.body.services.find((s: { slug: string }) => s.slug === "home-cleaning");
     const fridge = home.addons.find((a: { nameEn: string }) => a.nameEn === "Inside fridge");

@@ -11,7 +11,7 @@ import { verifyAccessToken } from "../modules/auth/session.service";
 import { referralDiscountFor } from "../modules/bookings/booking.service";
 import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
-import { firstBookableDay, freeDaysOf, nextDays, slotsForDay } from "../modules/catalog/availability.service";
+import { dayCapacity, firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
 import { googleConnectCallback } from "../modules/integrations/google-mail";
@@ -102,9 +102,10 @@ export function publicRoutes(ctx: AppContext): Router {
     const days = nextDays(ctx, 14);
     const { freeDays, ...rest } = q;
     const base = { ...rest, zoneId: rest.zoneId ?? null };
+    const dayFree = freeDays ? await dayCapacity(ctx, days, base) : null;
     res.json({
       days,
-      ...(freeDays ? { freeDays: await freeDaysOf(ctx, days, base) } : {}),
+      ...(dayFree ? { dayFree, freeDays: days.filter((d) => dayFree[d]! >= base.cleaners) } : {}),
       ...(await slotsForDay(ctx, { ...base, date: rest.date ?? (await firstBookableDay(ctx, days)) })),
     });
   });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import type { LatLng } from "../../components/maps";
@@ -10,6 +10,7 @@ import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Address, PropertyType } from "../../lib/types";
 import { SQFT_PER_M2 } from "../../lib/units";
+import { ask } from "../../lib/alert";
 
 const LABELS = ["Home", "Work", "Other"] as const;
 const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehouse", "other"];
@@ -119,7 +120,7 @@ export default function EditAddress() {
       }
       const saved = id ? await api.put<Address>(`/v1/me/addresses/${id}`, address) : await api.post<Address>("/v1/me/addresses", address);
       if (saved.inServiceArea === false) {
-        Alert.alert(t("address.outsideTitle"), t("address.outsideBody"), [{ text: t("common.ok"), onPress: () => router.back() }]);
+        ask(t("address.outsideTitle"), t("address.outsideBody"), [{ text: t("common.ok"), onPress: () => router.back() }]);
       } else router.back();
     } catch (e) {
       setError(tr.err(e));

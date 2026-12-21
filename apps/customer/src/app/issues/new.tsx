@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Image, Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Chip, ErrorBanner, T, useAuth, useTheme } from "@petals/mobile";
@@ -7,6 +7,7 @@ import { Btn, ChipRow, Page, Section, TextArea } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { BookingDetail, IssueDetail, IssueType } from "../../lib/types";
+import { ask } from "../../lib/alert";
 
 const TYPES: IssueType[] = ["missed_area", "damage", "late", "behaviour", "billing", "other"];
 const MAX_PHOTOS = 6;
@@ -30,7 +31,7 @@ export default function NewIssue() {
   async function addPhotos() {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert(t("issue.photosDenied"));
+      ask(t("issue.photosDenied"));
       return;
     }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: MAX_PHOTOS - photos.length, quality: 0.6 });
