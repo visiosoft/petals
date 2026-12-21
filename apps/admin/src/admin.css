@@ -435,3 +435,49 @@ a.ecard:hover, .ecard.clickable:hover { box-shadow: var(--sh-2); border-color: #
 /* GoWash look: pill buttons with spaced capitals, aqua accent for selected states */
 .btn { border-radius: 999px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .btn.small { border-radius: 999px; }
+
+/* Location step: the four fields and the "use my location" button share one row. */
+.pb-large .pb-fields { grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: end; }
+.pb-large .pb-locate .btn { white-space: nowrap; }
+@media (max-width: 1100px) { .pb-large .pb-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pb-large .pb-locate { grid-column: 1 / -1; } }
+
+/* Service picker: a photo button per service, name under the picture. */
+.svc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+.svc-tile { display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--color-surface); border: 2px solid var(--line); border-radius: 14px; cursor: pointer; font: inherit; text-align: center; transition: border-color .15s, box-shadow .15s; }
+.svc-tile:hover { border-color: #17C8CA; }
+.svc-tile:focus-visible { outline: 3px solid rgba(0, 136, 196, 0.4); outline-offset: 2px; }
+.svc-tile img, .svc-tile .svc-ph { width: 100%; height: 76px; object-fit: cover; display: block; background: var(--color-gray-100); }
+.svc-tile .svc-name { padding: 8px 6px 10px; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--color-gray-900); }
+.svc-tile.on { border-color: var(--color-primary-700); box-shadow: 0 0 0 3px rgba(0, 136, 196, 0.22); }
+.svc-tile.on .svc-name { background: var(--color-primary-700); color: #fff; }
+
+/* Month calendar (GoWash style) for the When step. */
+.cal { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--color-surface); }
+.cal-bar { display: flex; align-items: center; justify-content: space-between; background: #a5a5a5; color: #fff; padding: 10px 14px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; font-size: 14px; }
+.cal-nav { background: none; border: 0; color: #fff; font-size: 20px; cursor: pointer; padding: 0 6px; line-height: 1; }
+.cal-nav:disabled { opacity: 0.35; cursor: default; }
+.cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); background: #404040; color: #fff; text-transform: uppercase; font-weight: 700; font-size: 12px; letter-spacing: 0.06em; text-align: center; padding: 9px 0; }
+.cal-week { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-day { height: 52px; border: 0; border-right: 1px solid #eceff1; border-bottom: 1px solid #eceff1; background: #fff; font: inherit; font-size: 17px; color: var(--color-gray-900); cursor: pointer; }
+.cal-day.off { background: #f4f4f4; color: #c9cdd0; cursor: default; }
+.cal-day.blank { background: #f4f4f4; }
+.cal-day.on { background: #17c8ca; color: #fff; font-weight: 700; }
+.cal-day:not(.off):not(.on):hover { background: #e3f8f8; }
+.cal-panel { background: #dededc; padding: 12px; }
+.cal-panel-card { background: #fff; border-radius: 6px; padding: 14px 18px; box-shadow: var(--sh-1); }
+.cal-panel-card h3 { margin: 0 0 10px; text-align: center; font-weight: 400; font-size: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.cal-panel-card h3 b { font-weight: 700; }
+.cal-slot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.cal-slot + .cal-slot { border-top: 1px solid var(--line); }
+.cal-slot .t { font-weight: 700; font-size: 15px; }
+.cal-slot .s { font-size: 12px; color: var(--color-gray-600); text-transform: uppercase; letter-spacing: 0.04em; }
+.cal-slot.on .t { color: #0e9ea0; }
+.svc-tile .tick { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--color-primary-700); display: none; align-items: center; justify-content: center; font-weight: 800; box-shadow: var(--sh-1); }
+.svc-tile.on .tick { display: flex; }
+.svc-tile { position: relative; }
+.svc-detail { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.svc-detail-head { display: flex; align-items: center; gap: 12px; }
+.svc-detail-head img { width: 56px; height: 40px; object-fit: cover; border-radius: 8px; }
+
+.cal-slot.none { opacity: 0.55; }
+.cal-slot.none .t { text-decoration: line-through; text-decoration-thickness: 1px; }

@@ -67,12 +67,24 @@ export function worksAt(p: PartnerProfile, start: Date, durationMin: number, zon
   return true;
 }
 
+/** Partners who do the first service and every extra one (a multi-service visit is done by one team). */
+export async function eligibleForAll(ctx: AppContext, firstSlug: string, extraServiceIds: string[], onDate: string) {
+  let pool = await eligiblePartners(ctx, firstSlug, onDate);
+  if (!extraServiceIds.length) return pool;
+  const extra = await ctx.db.select({ slug: services.slug }).from(services).where(inArray(services.id, extraServiceIds));
+  for (const e of extra) {
+    const ok = new Set((await eligiblePartners(ctx, e.slug, onDate)).map((p) => p.userId));
+    pool = pool.filter((p) => ok.has(p.userId));
+  }
+  return pool;
+}
+
 /** Bookable start times for a day, with how many cleaners are free and any price hint (e.g. "−10%"). */
-export async function slotsForDay(ctx: AppContext, input: { serviceId: string; date: string; durationMin: number; cleaners: number; zoneId: string | null }) {
+export async function slotsForDay(ctx: AppContext, input: { serviceId: string; date: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
   const service = await ctx.db.query.services.findFirst({ where: eq(services.id, input.serviceId) });
   if (!service) throw new AppError(404, "not_found", "Service not found");
   const [slotCfg, bookingCfg] = await Promise.all([getSetting(ctx, "slots"), getSetting(ctx, "booking")]);
-  const partners = await eligiblePartners(ctx, service.slug, input.date);
+  const partners = await eligibleForAll(ctx, service.slug, input.extraServiceIds ?? [], input.date);
   const noPartnersYet = partners.length === 0;
   const rules = await ctx.db.select().from(timeRules).where(eq(timeRules.active, true));
   const earliest = addMinutes(ctx.now(), bookingCfg.minLeadHours * 60);

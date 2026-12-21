@@ -4,6 +4,7 @@ import type { AppContext } from "../../context";
 import {
   addresses,
   bookingAddons,
+  bookingServices,
   bookingEvents,
   bookings,
   businessMembers,
@@ -28,7 +29,7 @@ import { nextBookingRef } from "../../lib/refs";
 import { addMinutes } from "../../lib/time";
 import { nearestZone } from "../../lib/geo";
 import { affiliateForBooking } from "../affiliates/affiliate.service";
-import { codeGivesDiscount, quote, quoteToJson, type Frequency } from "../catalog/catalog.service";
+import { codeGivesDiscount, quote, quoteToJson, type ExtraServiceInput, type Frequency } from "../catalog/catalog.service";
 import { notify } from "../notifications/notify";
 import { getSetting } from "../settings/settings.service";
 import { balance, creditWallet } from "../money/ledger.service";
@@ -46,6 +47,8 @@ export interface CreateBookingInput {
   units?: number;
   bringSupplies?: boolean;
   addonIds?: string[];
+  /** More services in the same visit; see quote(). */
+  extraServices?: ExtraServiceInput[];
   notes?: string | null;
   propertyType?: string | null;
   bedrooms?: number | null;
@@ -116,6 +119,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     units: input.units,
     bringSupplies: input.bringSupplies,
     addonIds: input.addonIds,
+    extraServices: input.extraServices,
     startAt: input.startAt,
     frequency: input.frequency,
     promoCode: input.promoCode,
@@ -186,6 +190,22 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     .returning();
   const booking = b!;
 
+  if (q.extras.length) {
+    await ctx.db.insert(bookingServices).values(
+      q.extras.map((e, i) => ({
+        bookingId: booking.id,
+        serviceId: e.service.id,
+        position: i + 1,
+        nameEn: e.service.nameEn,
+        nameEs: e.service.nameEs,
+        units: e.units,
+        durationMin: e.durationMin,
+        bringSupplies: e.bringSupplies,
+        subtotalFils: e.subtotalFils,
+        partnerPayFils: e.partnerPayFils,
+      })),
+    );
+  }
   if (q.addons.length) {
     await ctx.db.insert(bookingAddons).values(q.addons.map((a) => ({ bookingId: booking.id, addonId: a.id, nameEn: a.nameEn, nameEs: a.nameEs, priceFils: a.priceFils, extraMinutes: a.extraMinutes })));
   }
@@ -427,6 +447,7 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     };
   });
 
+  const extraServiceRows = await ctx.db.select().from(bookingServices).where(eq(bookingServices.bookingId, b.id)).orderBy(asc(bookingServices.position));
   const isPartnerViewer = viewer.role === "partner";
   const myAssignment = isPartnerViewer ? activeAssignments.find((a) => a.partnerId === viewer.id) : undefined;
   if (isPartnerViewer && !myAssignment && viewer.role === "partner") throw new AppError(403, "forbidden", "Not your job");
@@ -436,6 +457,8 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     ref: b.ref,
     status: b.status,
     service: service ? { id: service.id, slug: service.slug, nameEn: service.nameEn, nameEs: service.nameEs, pricingModel: service.pricingModel } : null,
+    /** The other services when one booking holds several (empty otherwise). */
+    extraServices: extraServiceRows.map((e) => ({ id: e.serviceId, nameEn: e.nameEn, nameEs: e.nameEs, units: e.units, durationMin: e.durationMin, bringSupplies: e.bringSupplies })),
     startAt: b.startAt,
     endAt: b.endAt,
     durationMin: b.durationMin,

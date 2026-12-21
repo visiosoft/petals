@@ -429,6 +429,28 @@ export const bookingAddons = pgTable(
   (t) => [primaryKey({ columns: [t.bookingId, t.addonId] })],
 );
 
+/**
+ * The extra services of a booking that has more than one. The booking's own columns describe the first
+ * service and the total length and price; each row here is one more service (position 1, 2…) with its own
+ * units or hours, so the whole order still prices, schedules and pays out as a single booking.
+ */
+export const bookingServices = pgTable(
+  "booking_services",
+  {
+    bookingId: uuid().notNull().references(() => bookings.id, { onDelete: "cascade" }),
+    serviceId: uuid().notNull().references(() => services.id),
+    position: integer().notNull(),
+    nameEn: text().notNull(),
+    nameEs: text().notNull(),
+    units: integer(),
+    durationMin: integer().notNull(),
+    bringSupplies: boolean().notNull().default(false),
+    subtotalFils: integer().notNull(),
+    partnerPayFils: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.serviceId] })],
+);
+
 export const bookingEvents = pgTable(
   "booking_events",
   {

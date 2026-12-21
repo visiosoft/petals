@@ -6,6 +6,7 @@ import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Ser
 import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
 import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextInput } from "../../components/Field";
 import { PinPicker, reverseGeocode } from "../../components/MapView";
+import { MonthCalendar } from "../../components/MonthCalendar";
 import { useNames } from "../../components/pickers";
 import { useAction, usePermission } from "../../hooks";
 import { addDays, localIso, localToday, toFils, useFmt } from "../../format";
@@ -21,6 +22,21 @@ interface Slot {
   free: number;
   available: boolean;
   hint: string | null;
+  tooSoon?: boolean;
+}
+
+/** Photo for a service button, matched on the service name (files live in public/services). */
+function serviceImage(nameEn: string): string | null {
+  const n = nameEn.toLowerCase();
+  if (n.includes("deep")) return "/services/deep-cleaning.jpg";
+  if (n.includes("move")) return "/services/move-in-out.jpg";
+  if (n.includes("sofa") || n.includes("carpet") || n.includes("mattress")) return "/services/sofa-carpet.jpg";
+  if (/(^|[^a-z])ac([^a-z]|$)|air.?con/.test(n)) return "/services/ac-cleaning.jpg";
+  if (n.includes("disinfect") || n.includes("sanit")) return "/services/disinfection.jpg";
+  if (n.includes("office") || n.includes("commercial")) return "/services/office-cleaning.jpg";
+  if (n.includes("construct")) return "/services/post-construction.jpg";
+  if (n.includes("home")) return "/services/home-hero.jpg";
+  return null;
 }
 
 function Step({ n, title, children, className }: { n: number; title: ReactNode; children: ReactNode; className?: string }) {
@@ -49,7 +65,7 @@ export function PhoneBookingPage() {
 
   // The visit is booked one screen at a time: location → customer → service → when → payment and review.
   const [step, setStep] = useState(1);
-  const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.when", "pb.step.review"] as const;
+  const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.details", "pb.step.when", "pb.step.review"] as const;
 
   // ── Location: the map click and "use my location" fill the street and area ──
   const geoSeq = useRef(0);
@@ -125,57 +141,100 @@ export function PhoneBookingPage() {
 
   // ── Service ──
   const services = useMemo(() => (catalog?.services ?? []).filter((s) => s.active), [catalog]);
-  const [serviceId, setServiceId] = useState("");
-  const service: Service | undefined = services.find((s) => s.id === serviceId);
-  useEffect(() => {
-    if (!serviceId && services[0]) setServiceId(services[0].id);
-  }, [services, serviceId]);
+  /** The services picked, in the order clicked. Hourly services go first so the team size comes from one of them. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const pickedServices = useMemo(() => {
+    const list = picked.map((id) => services.find((sv) => sv.id === id)).filter((sv): sv is Service => !!sv);
+    return [...list.filter((sv) => sv.pricingModel !== "per_unit"), ...list.filter((sv) => sv.pricingModel === "per_unit")];
+  }, [picked, services]);
+  const service: Service | undefined = pickedServices[0];
+  const serviceId = service?.id ?? "";
+  const extraServices = pickedServices.slice(1);
+  const togglePick = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const perUnit = service?.pricingModel === "per_unit";
+
+  /** Per-service choices: hours or units, supplies and add-ons. */
+  interface SvcCfg {
+    hours: number;
+    units: number;
+    supplies: boolean;
+    addonIds: string[];
+  }
+  const defaultCfg = (sv: Service): SvcCfg => ({ hours: Math.min(Math.max(3, sv.minHours), sv.maxHours), units: 1, supplies: false, addonIds: [] });
+  const [cfgs, setCfgs] = useState<Record<string, SvcCfg>>({});
+  const cfgOf = (sv: Service): SvcCfg => cfgs[sv.id] ?? defaultCfg(sv);
+  const setCfg = (sv: Service, patch: Partial<SvcCfg>) => setCfgs((c) => ({ ...c, [sv.id]: { ...(c[sv.id] ?? defaultCfg(sv)), ...patch } }));
+  const mainCfg = service ? cfgOf(service) : null;
+  const hours = mainCfg?.hours ?? 3;
+  const units = mainCfg?.units ?? 1;
+  const supplies = mainCfg?.supplies ?? false;
+  const addonIds = mainCfg?.addonIds ?? [];
+
   const [cleaners, setCleaners] = useState(1);
-  const [hours, setHours] = useState(3);
-  const [units, setUnits] = useState(1);
-  const [supplies, setSupplies] = useState(false);
-  const [addonIds, setAddonIds] = useState<string[]>([]);
   const [propertyType, setPropertyType] = useState("");
   const [bedrooms, setBedrooms] = useState("");
+  const maxTeam = Math.min(10, ...pickedServices.filter((sv) => sv.pricingModel !== "per_unit").map((sv) => sv.maxCleaners));
   useEffect(() => {
-    if (!service) return;
-    setAddonIds([]);
-    setCleaners((c) => Math.min(Math.max(1, c), service.maxCleaners));
-    setHours((h) => Math.min(Math.max(h, service.minHours), service.maxHours));
-  }, [service]);
-  const hourOptions = useMemo(() => {
-    if (!service) return [];
+    setCleaners((c) => Math.min(Math.max(1, c), maxTeam));
+  }, [maxTeam]);
+  const hourOptionsOf = (sv: Service) => {
     const out: number[] = [];
-    for (let h = service.minHours; h <= service.maxHours; h += 0.5) out.push(h);
+    for (let h = sv.minHours; h <= sv.maxHours; h += 0.5) out.push(h);
     return out;
-  }, [service]);
-  const addons = (service?.addons ?? []).filter((a) => a.active && !a.onSiteOnly);
+  };
+  const addonsOf = (sv: Service) => (sv.addons ?? []).filter((a) => a.active && !a.onSiteOnly);
+  const minutesOf = (sv: Service) => (sv.pricingModel === "per_unit" ? Math.max(60, cfgOf(sv).units * (sv.minutesPerUnit ?? 60)) : Math.round(cfgOf(sv).hours * 60));
+  /** How long the whole visit lasts: every picked service one after the other. */
+  const visitMin = pickedServices.reduce((sum, sv) => sum + minutesOf(sv), 0);
+  /** What the server needs for each service after the first. */
+  const extraPayload = extraServices.map((sv) => {
+    const c = cfgOf(sv);
+    const pu = sv.pricingModel === "per_unit";
+    return { serviceId: sv.id, durationMin: pu ? undefined : Math.round(c.hours * 60), units: pu ? c.units : undefined, bringSupplies: pu ? false : c.supplies, addonIds: c.addonIds };
+  });
 
   // ── When and where ──
   const [date, setDate] = useState(addDays(localToday(), 1));
   const [time, setTime] = useState("10:00");
   const [addressId, setAddressId] = useState<string>("new");
-  const [addr, setAddr] = useState<{ label: string; line1: string; area: string; lat: number | null; lng: number | null; accessNotes: string }>({ label: "Home", line1: "", area: "", lat: null, lng: null, accessNotes: "" });
+  const [addr, setAddr] = useState<{ label: string; line1: string; area: string; lat: number | null; lng: number | null; accessNotes: string }>({ label: "", line1: "", area: "", lat: null, lng: null, accessNotes: "" });
   const [notes, setNotes] = useState("");
   const addresses: Address[] = lookup?.addresses ?? [];
   const chosenAddress = addresses.find((a) => a.id === addressId);
   const durationMin = perUnit ? undefined : Math.round(hours * 60);
 
   const [slots, setSlots] = useState<Slot[] | null>(null);
+  const [openDays, setOpenDays] = useState<string[]>([]);
+  const [slotsFailed, setSlotsFailed] = useState(false);
+  /** A time works when enough field staff are free for the whole visit (the server counts their shifts, time off and other jobs). */
+  const needed = perUnit ? 1 : cleaners;
+  const staffFree = (sl: Slot) => !sl.tooSoon && sl.available && sl.free >= needed;
+  const [slotsTry, setSlotsTry] = useState(0);
+  const extraKey = extraServices.map((sv) => sv.id).join(",");
   useEffect(() => {
     if (!serviceId || !date) return;
-    const q = new URLSearchParams({ serviceId, date, durationMin: String(durationMin ?? 120), cleaners: String(perUnit ? 1 : cleaners) });
+    const q = new URLSearchParams({ serviceId, date, durationMin: String(visitMin || 120), cleaners: String(perUnit ? 1 : cleaners) });
+    if (extraKey) q.set("extraServiceIds", extraKey);
     if (chosenAddress?.zoneId) q.set("zoneId", chosenAddress.zoneId);
     let live = true;
+    setSlotsFailed(false);
     api
-      .get<{ slots: Slot[] }>(`/v1/availability?${q}`)
-      .then((r) => live && setSlots(r.slots))
-      .catch(() => live && setSlots(null));
+      .get<{ days?: string[]; slots: Slot[] }>(`/v1/availability?${q}`)
+      .then((r) => {
+        if (!live) return;
+        setSlots(r.slots);
+        if (r.days?.length) setOpenDays(r.days);
+      })
+      .catch(() => {
+        if (!live) return;
+        setSlots(null);
+        setSlotsFailed(true);
+      });
     return () => {
       live = false;
     };
-  }, [serviceId, date, durationMin, cleaners, perUnit, chosenAddress?.zoneId]);
+    // Asks again each time the When step opens, and when "Try again" is pressed.
+  }, [serviceId, date, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 5, slotsTry]);
 
   // ── Payment and discounts ──
   const [payment, setPayment] = useState<Payment>("link");
@@ -203,13 +262,15 @@ export function PhoneBookingPage() {
             units: perUnit ? units : undefined,
             bringSupplies: perUnit ? false : supplies,
             addonIds,
+            extraServices: extraPayload.length ? extraPayload : undefined,
             startAt: localIso(date, time),
             promoCode: promo.trim() || undefined,
             manualDiscountFils: discountFils > 0 ? discountFils : undefined,
             customerId: lookup?.id,
           }
         : null,
-    [service, date, time, perUnit, cleaners, durationMin, units, supplies, addonIds, promo, discountFils, lookup?.id],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [service, date, time, perUnit, cleaners, durationMin, units, supplies, addonIds, JSON.stringify(extraPayload), promo, discountFils, lookup?.id],
   );
   useEffect(() => {
     if (!quoteBody) return;
@@ -253,7 +314,7 @@ export function PhoneBookingPage() {
           addressId: addressId !== "new" ? addressId : undefined,
           address:
             addressId === "new"
-              ? { label: addr.label.trim() || undefined, line1: addr.line1.trim(), area: addr.area.trim(), lat: addr.lat, lng: addr.lng, accessNotes: addr.accessNotes.trim() || null, propertyType: propertyType || null, bedrooms: bedrooms ? Number(bedrooms) : null }
+              ? { label: addr.label.trim() || "Home", line1: addr.line1.trim(), area: addr.area.trim(), lat: addr.lat, lng: addr.lng, accessNotes: addr.accessNotes.trim() || null, propertyType: propertyType || null, bedrooms: bedrooms ? Number(bedrooms) : null }
               : undefined,
           serviceId: service.id,
           startAt: localIso(date, time),
@@ -262,6 +323,7 @@ export function PhoneBookingPage() {
           units: perUnit ? units : undefined,
           bringSupplies: perUnit ? false : supplies,
           addonIds,
+          extraServices: extraPayload.length ? extraPayload : undefined,
           notes: notes.trim() || null,
           propertyType: propertyType || null,
           bedrooms: bedrooms ? Number(bedrooms) : null,
@@ -285,16 +347,23 @@ export function PhoneBookingPage() {
 
   const customerOk = phone.trim().length >= 7 && !(lookup === null && !custName.trim());
   const locationOk = newAddressOk || addressId !== "new";
-  const canNext = step === 1 ? locationOk : step === 2 ? customerOk : step === 3 ? !!service : step === 4 ? !!date && !!time : true;
+  const canNext = step === 1 ? locationOk : step === 2 ? customerOk : step === 3 ? pickedServices.length > 0 : step === 4 ? true : step === 5 ? !!date && !!time : true;
   async function next() {
     if (step === 2 && lookup === undefined) {
       // Look the customer up first (this also fills in their name and saved addresses).
       const ok = await doLookup();
       if (!ok) return;
     }
-    setStep((n) => Math.min(5, n + 1));
+    setStep((n) => Math.min(6, n + 1));
   }
   const whereLabel = chosenAddress ? `${chosenAddress.line1}${chosenAddress.area ? `, ${chosenAddress.area}` : ""}` : `${addr.line1}${addr.area ? `, ${addr.area}` : ""}`;
+  useEffect(() => {
+    // When the day's times arrive, pick the first one with staff free unless the chosen time already has staff.
+    if (!slots) return;
+    const ok = slots.filter(staffFree);
+    if (ok.length && !ok.some((sl) => sl.time === time)) setTime(ok[0]!.time);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots, needed]);
   const slotsFree = slots?.find((sl) => sl.time === time)?.free;
 
   return (
@@ -329,31 +398,17 @@ export function PhoneBookingPage() {
         <div className="stack">
           {step === 1 && (
             <Step n={1} title={tr("pb.locationTitle")} className="pb-fill">
-              <div className="row gap12" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
-                <p className="hint" style={{ margin: 0 }}>{tr("pb.locationHint")}</p>
-                {addr.lat != null && addr.lng != null && (
-                  <span className="hint" style={{ marginInlineStart: "auto" }}>
-                    {addr.lat.toFixed(5)}, {addr.lng.toFixed(5)}
-                  </span>
-                )}
-                <button type="button" className="btn secondary small" onClick={locateMe} disabled={geoBusy}>
-                  {geoBusy ? tr("pb.locating") : tr("pb.useMyLocation")}
-                </button>
-              </div>
-              <FormGrid cols={4}>
-                <Field label={tr("pb.line1")}>
-                  <TextInput value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} placeholder={tr("pb.line1Placeholder")} />
-                </Field>
-                <Field label={tr("c.area")}>
-                  <TextInput value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
-                </Field>
-                <Field label={tr("pb.addrLabel")}>
-                  <TextInput value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
-                </Field>
-                <Field label={tr("pb.access")}>
-                  <TextInput value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
-                </Field>
-              </FormGrid>
+              <div className="form-grid cols-4 pb-fields">
+                <div className="pb-locate">
+                  <button type="button" className="btn secondary" onClick={locateMe} disabled={geoBusy} title={addr.lat != null && addr.lng != null ? `${addr.lat.toFixed(5)}, ${addr.lng.toFixed(5)}` : undefined}>
+                    {geoBusy ? tr("pb.locating") : tr("pb.useMyLocation")}
+                  </button>
+                </div>
+                <TextInput aria-label={tr("pb.line1")} placeholder={tr("pb.line1")} value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} />
+                <TextInput aria-label={tr("c.area")} placeholder={tr("c.area")} value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
+                <TextInput aria-label={tr("pb.addrLabel")} placeholder={tr("pb.addrLabelHint")} value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
+                <TextInput aria-label={tr("pb.access")} placeholder={tr("pb.access")} value={addr.accessNotes} onChange={(e) => setAddr({ ...addr, accessNotes: e.target.value })} maxLength={500} />
+                            </div>
               <div className="pb-map">
                 <PinPicker height="auto" lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => void placePin(lat, lng)} />
               </div>
@@ -443,90 +498,148 @@ export function PhoneBookingPage() {
                 <Loading />
               ) : (
                 <>
+                  <div className="row gap12" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
+                    <p className="hint" style={{ margin: 0 }}>{tr("pb.pickServices")}</p>
+                    <div className="row gap8" style={{ alignItems: "center" }}>
+                      <span className="hint">{tr("pb.servicesPicked", { n: picked.length })}</span>
+                      <button type="button" className="btn secondary small" onClick={() => setPicked(picked.length === services.length ? [] : services.map((sv) => sv.id))}>
+                        {picked.length === services.length ? tr("pb.clearAll") : tr("pb.selectAll")}
+                      </button>
+                    </div>
+                  </div>
                   {(["home", "business"] as const).map((cat) => {
                     const list = services.filter((sv) => sv.category === cat);
                     if (!list.length) return null;
                     return (
                       <div key={cat} className="stack gap8">
                         <p className="section-title">{tr(cat === "home" ? "pb.home" : "pb.business")}</p>
-                        <Chips options={list.map((sv) => ({ value: sv.id, label: name(sv) }))} value={[serviceId]} onChange={(v) => setServiceId(v[0] ?? "")} />
+                        <div className="svc-tiles">
+                          {list.map((sv) => {
+                            const on = picked.includes(sv.id);
+                            const img = serviceImage(sv.nameEn);
+                            return (
+                              <button key={sv.id} type="button" className={`svc-tile${on ? " on" : ""}`} aria-pressed={on} onClick={() => togglePick(sv.id)}>
+                                {img ? <img src={img} alt="" loading="lazy" /> : <span className="svc-ph" aria-hidden="true" />}
+                                <span className="tick" aria-hidden="true">✓</span>
+                                <span className="svc-name">{name(sv)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}
-                  {service && (
-                    <>
-                      <FormGrid cols={4}>
-                        <Field label={tr("pb.property")}>
-                          <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
-                        </Field>
-                        <Field label={tr("pb.bedrooms")}>
-                          <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
-                        </Field>
-                        {perUnit ? (
-                          <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatUsd(service.rateFils, locale) })}>
-                            <input type="number" className="input" min={1} max={50} value={units} onChange={(e) => setUnits(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />
-                          </Field>
-                        ) : (
-                          <>
-                            <Field label={tr("bk.cleaners")} hint={tr("pb.rate", { price: formatUsd(service.rateFils, locale) })}>
-                              <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: service.maxCleaners }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))} />
-                            </Field>
-                            <Field label={tr("pb.hours")}>
-                              <Select value={String(hours)} onChange={(e) => setHours(Number(e.target.value))} options={hourOptions.map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
-                            </Field>
-                          </>
-                        )}
-                      </FormGrid>
-                      {!perUnit && service.suppliesPerHourFils > 0 && (
-                        <Checkbox checked={supplies} onChange={setSupplies} label={tr("pb.supplies", { price: formatUsd(service.suppliesPerHourFils, locale) })} />
-                      )}
-                      {addons.length > 0 && (
-                        <div className="stack gap8">
-                          <span className="label">{tr("bk.addons")}</span>
-                          <Chips multiple options={addons.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={addonIds} onChange={setAddonIds} />
-                        </div>
-                      )}
-                    </>
-                  )}
                 </>
               )}
             </Step>
           )}
 
-          {step === 4 && (
-            <Step n={4} title={tr("pb.step.when")}>
-              <FormGrid cols={3}>
-                <Field label={tr("c.date")}>
-                  <input type="date" className="input" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
+          {step === 4 && service && (
+            <Step n={4} title={tr("pb.step.details")}>
+              <FormGrid cols={4}>
+                <Field label={tr("pb.property")}>
+                  <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
                 </Field>
-                <Field label={tr("bk.startTime")} hint={tr("bk.localTime")}>
-                  <input type="time" className="input" step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
+                <Field label={tr("pb.bedrooms")}>
+                  <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
                 </Field>
-                <Field label={tr("pb.notes")}>
-                  <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notesPlaceholder")} />
-                </Field>
+                {pickedServices.some((sv) => sv.pricingModel !== "per_unit") && (
+                  <Field label={tr("bk.cleaners")}>
+                    <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: maxTeam }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} />
+                  </Field>
+                )}
               </FormGrid>
-              {slots && slots.length > 0 && (
-                <div className="stack gap8">
-                  <span className="label">{tr("pb.slots")}</span>
-                  <Chips
-                    options={slots.map((sl) => ({ value: sl.time, label: `${fmt.clock(sl.time)} · ${tr("pb.free", { n: sl.free })}${sl.hint ? ` · ${sl.hint}` : ""}` }))}
-                    value={[time]}
-                    onChange={(v) => v[0] && setTime(v[0])}
-                  />
-                </div>
-              )}
-              {slotsFree === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
+              {pickedServices.map((sv) => {
+                const c = cfgOf(sv);
+                const pu = sv.pricingModel === "per_unit";
+                const img = serviceImage(sv.nameEn);
+                const ad = addonsOf(sv);
+                return (
+                  <div key={sv.id} className="svc-detail">
+                    <div className="svc-detail-head">
+                      {img ? <img src={img} alt="" /> : null}
+                      <strong>{name(sv)}</strong>
+                      <span className="hint">{pu ? tr("pb.unitPrice", { price: formatUsd(sv.rateFils, locale) }) : tr("pb.rate", { price: formatUsd(sv.rateFils, locale) })}</span>
+                    </div>
+                    <FormGrid cols={4}>
+                      {pu ? (
+                        <Field label={tr("pb.units", { unit: (locale === "es" ? sv.unitLabelEs : sv.unitLabelEn) ?? "" })}>
+                          <input type="number" className="input" min={1} max={50} value={c.units} onChange={(e) => setCfg(sv, { units: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} />
+                        </Field>
+                      ) : (
+                        <Field label={tr("pb.hours")}>
+                          <Select value={String(c.hours)} onChange={(e) => setCfg(sv, { hours: Number(e.target.value) })} options={hourOptionsOf(sv).map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
+                        </Field>
+                      )}
+                    </FormGrid>
+                    {!pu && sv.suppliesPerHourFils > 0 && <Checkbox checked={c.supplies} onChange={(v) => setCfg(sv, { supplies: v })} label={tr("pb.supplies", { price: formatUsd(sv.suppliesPerHourFils, locale) })} />}
+                    {ad.length > 0 && (
+                      <div className="stack gap8">
+                        <span className="label">{tr("bk.addons")}</span>
+                        <Chips multiple options={ad.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={c.addonIds} onChange={(v) => setCfg(sv, { addonIds: v })} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </Step>
           )}
 
           {step === 5 && (
+            <Step n={5} title={tr("pb.step.when")}>
+              <MonthCalendar
+                locale={locale}
+                days={openDays.length ? openDays : [date]}
+                value={date}
+                onChange={(d) => setDate(d)}
+                panel={
+                  <div className="cal-panel-card">
+                    <h3>
+                      {tr("pb.availableOn")} <b>{new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`))}</b>
+                    </h3>
+                    {slots === null && slotsFailed ? (
+                      <div className="stack gap8" style={{ alignItems: "center" }}>
+                        <p className="hint" style={{ margin: 0 }}>{tr("pb.slotsFailed")}</p>
+                        <button type="button" className="btn secondary small" onClick={() => setSlotsTry((n) => n + 1)}>{tr("pb.tryAgain")}</button>
+                      </div>
+                    ) : slots === null ? (
+                      <Loading />
+                    ) : slots.filter((sl) => !sl.tooSoon).length === 0 ? (
+                      <p className="hint" style={{ margin: 0, textAlign: "center" }}>{tr("pb.noSlots")}</p>
+                    ) : (
+                      slots
+                        .filter((sl) => !sl.tooSoon)
+                        .map((sl) => (
+                          <div key={sl.time} className={`cal-slot${sl.time === time ? " on" : ""}${staffFree(sl) ? "" : " none"}`}>
+                            <div>
+                              <div className="t">{fmt.clock(sl.time)}{sl.hint ? ` · ${sl.hint}` : ""}</div>
+                              <div className="s">{staffFree(sl) ? tr("pb.free", { n: sl.free }) : tr("pb.noStaff")}</div>
+                            </div>
+                            <button type="button" disabled={!staffFree(sl)} className={`btn small ${sl.time === time ? "primary" : "secondary"}`} onClick={() => setTime(sl.time)}>
+                              {sl.time === time ? tr("pb.selected") : tr("pb.select")}
+                            </button>
+                          </div>
+                        ))
+                    )}
+                    <div className="cal-slot">
+                      <div className="s">{tr("pb.otherTime")}</div>
+                      <input type="time" className="input" style={{ maxWidth: 160 }} step={1800} value={time} onChange={(e) => setTime(e.target.value)} />
+                    </div>
+                  </div>
+                }
+              />
+              <TextInput value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={tr("pb.notes")} aria-label={tr("pb.notes")} />
+              {slotsFree === 0 && <Notice tone="warn">{tr("pb.noneFree")}</Notice>}
+            </Step>
+          )}
+
+          {step === 6 && (
             <>
-              <Step n={5} title={tr("pb.step.review")}>
+              <Step n={6} title={tr("pb.step.review")}>
                 <dl className="form-grid cols-4" style={{ margin: 0 }}>
                   <div><dt className="label">{tr("pb.step.location")}</dt><dd style={{ margin: 0 }}>{whereLabel}</dd></div>
                   <div><dt className="label">{tr("c.customer")}</dt><dd style={{ margin: 0 }}>{custName || "—"} · {phone}</dd></div>
-                  <div><dt className="label">{tr("c.service")}</dt><dd style={{ margin: 0 }}>{service ? name(service) : "—"}</dd></div>
+                  <div><dt className="label">{tr("c.service")}</dt><dd style={{ margin: 0 }}>{pickedServices.length ? pickedServices.map((sv) => name(sv)).join(", ") : "—"}</dd></div>
                   <div><dt className="label">{tr("pb.step.when")}</dt><dd style={{ margin: 0 }}>{date} · {fmt.clock(time)}</dd></div>
                 </dl>
               </Step>
@@ -563,7 +676,7 @@ export function PhoneBookingPage() {
             <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep((n) => Math.max(1, n - 1))}>
               {tr("pb.back")}
             </button>
-            {step < 5 && (
+            {step < 6 && (
               <button type="button" className="btn primary" disabled={!canNext || lookingUp} onClick={() => void next()}>
                 {tr("pb.next")}
               </button>
@@ -601,7 +714,7 @@ export function PhoneBookingPage() {
             ) : (
               !quoteError && <Loading />
             )}
-            {step === 5 && (
+            {step === 6 && (
               <>
                 <Notice tone="brand">{tr("pb.readTotal")}</Notice>
                 {problems.length > 0 && (

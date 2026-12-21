@@ -117,6 +117,7 @@ export function adminRoutes(ctx: AppContext): Router {
         units: z.number().int().min(1).max(50).optional(),
         bringSupplies: z.boolean().optional(),
         addonIds: z.array(z.string().uuid()).optional(),
+        extraServices: quoteSchema.shape.extraServices,
         notes: z.string().max(1000).nullable().optional(),
         propertyType: z.string().max(30).nullable().optional(),
         bedrooms: z.number().int().min(0).max(20).nullable().optional(),

@@ -28,6 +28,16 @@ export const quoteSchema = z.object({
   units: z.coerce.number().int().min(1).max(50).optional(),
   bringSupplies: z.coerce.boolean().optional(),
   addonIds: z.array(z.string().uuid()).optional(),
+  extraServices: z.array(
+    z.object({
+      serviceId: z.string().uuid(),
+      cleaners: z.coerce.number().int().min(1).max(10).optional(),
+      durationMin: z.coerce.number().int().min(30).max(16 * 60).optional(),
+      units: z.coerce.number().int().min(1).max(50).optional(),
+      bringSupplies: z.coerce.boolean().optional(),
+      addonIds: z.array(z.string().uuid()).optional(),
+    }),
+  ).max(7).optional(),
   startAt: z.coerce.date(),
   frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).optional(),
   promoCode: z.string().max(40).optional().nullable(),
@@ -83,6 +93,8 @@ export function publicRoutes(ctx: AppContext): Router {
         durationMin: z.coerce.number().int().min(30).max(16 * 60).default(120),
         cleaners: z.coerce.number().int().min(1).max(10).default(1),
         zoneId: z.string().uuid().optional(),
+        /** Comma-separated ids of more services in the same visit: only cleaners who do them all are counted. */
+        extraServiceIds: z.string().optional().transform((v) => (v ? v.split(",").filter(Boolean) : [])).pipe(z.array(z.string().uuid()).max(7)),
       })
       .parse(req.query);
     const days = nextDays(ctx, 14);
