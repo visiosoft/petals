@@ -233,7 +233,7 @@ const TIMES=[["8:00 AM",4],["9:00 AM",3],["10:00 AM",1],["11:00 AM",0],["12:00 P
 const NOTES=["Skip home office","No bleach products"];
 const NAMES=["Address","Property","Services","Rooms","Add-ons","Date and time","How often","Review"];
 const RATE=52;
-const s={step:0,address:"",svc:[0],beds:3,baths:2,sqft:2400,addons:[1],day:3,time:1,freq:2,note:"",chips:[],done:false};
+const s={step:0,address:"",svc:[0],beds:3,baths:2,sqft:2400,addons:[1],day:3,time:1,freq:2,note:"",chips:[],pay:0,done:false};
 const $=id=>document.getElementById(id);
 const money=n=>"$"+Math.round(n);
 const dayName=()=>DAYS[s.day][0]+", "+(s.day<4?"Dec":"Jan")+" "+DAYS[s.day][1];
@@ -268,7 +268,7 @@ const views=[
   <div class="chips" style="margin-top:10px">${NOTES.map((n,i)=>`<button class="${s.chips.includes(i)?"on":""}" data-a="chips" data-v="${i}">${n}</button>`).join("")}</div>`,
 ()=>{const rows=[["Date and time",dayName()+" · "+TIMES[s.time][0],5],["Address",s.address||"Not entered yet",0],["Address details",homeSummary(),0],["Property",[H.type,...H.areas].join(", "),1],["Home",`${s.beds} bed · ${s.baths} bath · ${s.sqft.toLocaleString()} sq ft`,3],["Services",s.svc.map(i=>SERVICES[i][0]).concat(s.addons.map(i=>ADDONS[i][0])).join(", "),2],["How often",FREQ[s.freq][0],6],["Instructions",[s.note,...s.chips.map(i=>NOTES[i])].filter(Boolean).join(" · ")||"None",6]];
   return `<h1>Review and confirm</h1><div class="review">${rows.map(r=>`<div class="row"><div><small>${r[0]}</small>${r[0]==="Address details"?r[1]:r[1].replace(/</g,"&lt;")}</div><a class="edit" data-a="go" data-v="${r[2]}">Edit</a></div>`).join("")}</div>
-  <h2>Payment</h2><div class="grid g2"><button class="box on">☑ Card<small>Pay securely online</small></button><button class="box">☐ Wallet<small>Use your balance</small></button></div>`}
+  <h2>Payment</h2><div class="grid g2">${[["Card","Pay securely online"],["Wallet","Use your balance"]].map((x,i)=>`<button type="button" class="box ${s.pay===i?"on":""}" aria-pressed="${s.pay===i}" data-a="pay" data-v="${i}">${s.pay===i?"☑":"☐"} ${x[0]}<small>${x[1]}</small></button>`).join("")}</div>`}
 ];
 function side(){
   const c=calc();
