@@ -571,6 +571,33 @@ export function PhoneBookingPage() {
                   ))}
                 </div>
               )}
+              <FormGrid cols={4}>
+                <Field label={tr("pb.property")}>
+                  <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
+                </Field>
+                <Field label={tr("pb.bedrooms")}>
+                  <Stepper value={bedrooms === "" ? null : Number(bedrooms)} min={0} max={20} onChange={(v) => setBedrooms(v == null ? "" : String(v))} />
+                </Field>
+                <Field label={tr("pb.bathrooms")}>
+                  <Stepper value={bathrooms === "" ? null : Number(bathrooms)} min={0} max={20} onChange={(v) => setBathrooms(v == null ? "" : String(v))} />
+                </Field>
+                {(pickedServices.length === 0 || pickedServices.some((sv) => sv.pricingModel !== "per_unit")) && (
+                  <Field label={tr("bk.cleaners")}>
+                    <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: maxTeam }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} />
+                  </Field>
+                )}
+              </FormGrid>
+              <div className="stack gap4">
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="label">{tr("pb.sqft")}</span>
+                  <span className="row gap8" style={{ alignItems: "center" }}>
+                    <strong>{sqft == null ? tr("pb.sqftNone") : `${sqft.toLocaleString()} sq ft`}</strong>
+                    {sqft != null && <button type="button" className="btn secondary small" onClick={() => setSqft(null)}>{tr("pb.sqftClear")}</button>}
+                  </span>
+                </div>
+                <input type="range" className="sqft-range" min={600} max={8000} step={100} value={sqft ?? 600} onChange={(e) => setSqft(Number(e.target.value))} aria-label={tr("pb.sqft")} />
+                <div className="row hint" style={{ justifyContent: "space-between" }}><span>600</span><span>8,000 sq ft</span></div>
+              </div>
             </Step>
           )}
 
@@ -638,6 +665,7 @@ export function PhoneBookingPage() {
 
           {step === 5 && service && (
             <Step n={5} title={tr("pb.step.extras")}>
+              {!pickedServices.some((sv) => (sv.pricingModel !== "per_unit" && sv.suppliesPerHourFils > 0) || addonsOf(sv).length > 0) && <p className="hint">{tr("pb.noExtras")}</p>}
               {pickedServices.some((sv) => (sv.pricingModel !== "per_unit" && sv.suppliesPerHourFils > 0) || addonsOf(sv).length > 0) && (
                 <div className="stack gap12">
                   {pickedServices.map((sv, idx) => {
@@ -671,33 +699,6 @@ export function PhoneBookingPage() {
                   })}
                 </div>
               )}
-              <FormGrid cols={4}>
-                <Field label={tr("pb.property")}>
-                  <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
-                </Field>
-                <Field label={tr("pb.bedrooms")}>
-                  <Stepper value={bedrooms === "" ? null : Number(bedrooms)} min={0} max={20} onChange={(v) => setBedrooms(v == null ? "" : String(v))} />
-                </Field>
-                <Field label={tr("pb.bathrooms")}>
-                  <Stepper value={bathrooms === "" ? null : Number(bathrooms)} min={0} max={20} onChange={(v) => setBathrooms(v == null ? "" : String(v))} />
-                </Field>
-                {pickedServices.some((sv) => sv.pricingModel !== "per_unit") && (
-                  <Field label={tr("bk.cleaners")}>
-                    <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: maxTeam }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} />
-                  </Field>
-                )}
-              </FormGrid>
-              <div className="stack gap4">
-                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-                  <span className="label">{tr("pb.sqft")}</span>
-                  <span className="row gap8" style={{ alignItems: "center" }}>
-                    <strong>{sqft == null ? tr("pb.sqftNone") : `${sqft.toLocaleString()} sq ft`}</strong>
-                    {sqft != null && <button type="button" className="btn secondary small" onClick={() => setSqft(null)}>{tr("pb.sqftClear")}</button>}
-                  </span>
-                </div>
-                <input type="range" className="sqft-range" min={600} max={8000} step={100} value={sqft ?? 600} onChange={(e) => setSqft(Number(e.target.value))} aria-label={tr("pb.sqft")} />
-                <div className="row hint" style={{ justifyContent: "space-between" }}><span>600</span><span>8,000 sq ft</span></div>
-              </div>
             </Step>
           )}
 
