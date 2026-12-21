@@ -242,6 +242,7 @@ export function PhoneBookingPage() {
   const needed = perUnit ? 1 : cleaners;
   const staffFree = (sl: Slot) => !sl.tooSoon && sl.available && sl.free >= needed;
   const [slotsTry, setSlotsTry] = useState(0);
+  const pickedByHand = useRef("");
   const extraKey = extraServices.map((sv) => sv.id).join(",");
   useEffect(() => {
     // Which days have field staff free for the whole visit (not tied to the picked day).
@@ -385,7 +386,7 @@ export function PhoneBookingPage() {
           propertyType: propertyType || null,
           bedrooms: bedrooms ? Number(bedrooms) : null,
           bathrooms: bathrooms ? Number(bathrooms) : null,
-          sqft,
+          sqft: sqft != null && sqft >= 100 ? sqft : null,
           promoCode: promo.trim() || null,
           payment,
           businessId: payment === "invoice" ? businessId : null,
@@ -418,7 +419,7 @@ export function PhoneBookingPage() {
   const whereLabel = chosenAddress ? `${chosenAddress.line1}${chosenAddress.area ? `, ${chosenAddress.area}` : ""}` : `${addr.line1}${addr.area ? `, ${addr.area}` : ""}`;
   useEffect(() => {
     // When the day's times arrive, pick the first one with staff free unless the chosen time already has staff.
-    if (!slots) return;
+    if (!slots || pickedByHand.current === `${date} ${time}`) return;
     const ok = slots.filter(staffFree);
     if (ok.length && !ok.some((sl) => sl.time === time)) setTime(ok[0]!.time);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -588,10 +589,23 @@ export function PhoneBookingPage() {
                 )}
               </FormGrid>
               <div className="stack gap4">
-                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                <div className="row gap12" style={{ justifyContent: "flex-start", alignItems: "center" }}>
                   <span className="label">{tr("pb.sqft")}</span>
                   <span className="row gap8" style={{ alignItems: "center" }}>
-                    <strong>{sqft == null ? tr("pb.sqftNone") : `${sqft.toLocaleString()} sq ft`}</strong>
+                    <input
+                      type="number"
+                      className="input sqft-input"
+                      min={100}
+                      max={50000}
+                      step={50}
+                      inputMode="numeric"
+                      placeholder={tr("pb.sqftNone")}
+                      aria-label={tr("pb.sqft")}
+                      value={sqft ?? ""}
+                      onChange={(e) => setSqft(e.target.value === "" ? null : Math.max(0, Math.min(50000, Math.round(Number(e.target.value) || 0))))}
+                      onBlur={() => sqft != null && sqft < 100 && setSqft(sqft === 0 ? null : 100)}
+                    />
+                    <span className="hint">sq ft</span>
                     {sqft != null && <button type="button" className="btn secondary small" onClick={() => setSqft(null)}>{tr("pb.sqftClear")}</button>}
                   </span>
                 </div>
@@ -724,19 +738,26 @@ export function PhoneBookingPage() {
                     ) : slots.filter((sl) => !sl.tooSoon).length === 0 ? (
                       <p className="hint" style={{ margin: 0, textAlign: "center" }}>{tr("pb.noSlots")}</p>
                     ) : (
-                      slots
-                        .filter((sl) => !sl.tooSoon)
-                        .map((sl) => (
-                          <div key={sl.time} className={`cal-slot${sl.time === time ? " on" : ""}${staffFree(sl) ? "" : " none"}`}>
-                            <div>
-                              <div className="t">{fmt.clock(sl.time)}{sl.hint ? ` · ${sl.hint}` : ""}</div>
-                              <div className="s">{staffFree(sl) ? tr("pb.free", { n: sl.free }) : tr("pb.noStaff")}</div>
-                            </div>
-                            <button type="button" disabled={!staffFree(sl)} className={`btn small ${sl.time === time ? "primary" : "secondary"}`} onClick={() => setTime(sl.time)}>
-                              {sl.time === time ? tr("pb.selected") : tr("pb.select")}
+                      <div className="slot-grid">
+                        {slots
+                          .filter((sl) => !sl.tooSoon)
+                          .map((sl) => (
+                            <button
+                              key={sl.time}
+                              type="button"
+                              aria-pressed={sl.time === time}
+                              className={`slot-box${sl.time === time ? " on" : ""}${staffFree(sl) ? "" : " none"}`}
+                              onClick={() => {
+                                pickedByHand.current = `${date} ${sl.time}`;
+                                setTime(sl.time);
+                              }}
+                            >
+                              <span className="t">{fmt.clock(sl.time)}</span>
+                              {sl.hint && <span className="h">{sl.hint}</span>}
+                              <span className="s">{staffFree(sl) ? tr("pb.free", { n: sl.free }) : tr("pb.noStaff")}</span>
                             </button>
-                          </div>
-                        ))
+                          ))}
+                      </div>
                     )}
                     <div className="cal-slot">
                       <div className="s">{tr("pb.otherTime")}</div>
