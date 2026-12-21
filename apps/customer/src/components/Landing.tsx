@@ -3,7 +3,7 @@ import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
-import { homeHero, logo, serviceImage } from "../lib/images";
+import { logo, serviceImage, siteRoom, siteTeam } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
 import { Backdrop, Scallops, ServiceBand, useWide } from "./site";
 import { TrustSection } from "./Trust";
@@ -143,13 +143,13 @@ export function Landing({ onStart }: { onStart: () => void }) {
       </View>
 
       <ScrollView ref={scroll}>
-        <Backdrop source={homeHero} tint={0.55}>
+        <Backdrop source={siteTeam} tint={wide ? 0.05 : 0.45}>
           <View style={[column, { gap: 18, justifyContent: "center", minHeight: wide ? 540 : 440, paddingVertical: 40 }]}>
-            <T variant="h1" style={{ fontWeight: "800", color: "#FFFFFF", fontSize: wide ? 60 : 36, lineHeight: wide ? 68 : 44, maxWidth: 640 }}>{c.title}</T>
-            <T style={{ color: "#FFFFFF", fontSize: 18, lineHeight: 28, maxWidth: 460 }}>{c.lead}</T>
+            <T variant="h1" style={{ fontWeight: "800", color: theme.primary, fontSize: wide ? 60 : 36, lineHeight: wide ? 68 : 44, maxWidth: 580 }}>{c.title}</T>
+            <T style={{ color: theme.text, fontSize: 18, lineHeight: 28, maxWidth: 460 }}>{c.lead}</T>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
               {button(c.book, onStart)}
-              {button(c.explore, () => go("services"), true, true)}
+              {button(c.explore, () => go("services"), true)}
             </View>
           </View>
         </Backdrop>
@@ -230,13 +230,12 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </View>
         </View>
 
-        <Scallops up />
-        <Backdrop source={serviceImage("deep-cleaning")!} tint={0.82} style={{ alignItems: "center", gap: 16, paddingVertical: 64, paddingHorizontal: 20 }}>
-          <T variant="h1" style={[serif, { color: "#FFFFFF" }]}>{c.ready}</T>
-          <T style={{ color: theme.onPrimaryMuted, textAlign: "center" }}>{c.talk}</T>
+        <Backdrop source={siteRoom} tint={0.62} style={{ alignItems: "center", gap: 16, paddingVertical: 64, paddingHorizontal: 20 }}>
+          <T variant="h1" style={serif}>{c.ready}</T>
+          <T style={{ color: theme.text, textAlign: "center" }}>{c.talk}</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
             {button(c.book, onStart)}
-            {button(PHONE, call, true, true)}
+            {button(PHONE, call, true)}
           </View>
         </Backdrop>
       </ScrollView>

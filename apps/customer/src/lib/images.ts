@@ -7,6 +7,11 @@ export const surprisedHelper = require("../../assets/images/surprised-helper.web
 /** The company logo, from petalsre.com (2138 x 736). */
 export const logo = require("../../assets/images/brand/petals-logo.png");
 
+// Section backgrounds from petalsre.com. Light pictures: put navy text on them.
+export const siteTeam = require("../../assets/images/brand/site-team.jpg"); // staff on the right, space on the left
+export const siteFloral = require("../../assets/images/brand/site-floral.jpg");
+export const siteRoom = require("../../assets/images/brand/site-room.jpg");
+
 // Artwork from the design mockup (see assets/images/mockup/README.md).
 export const bannerCleaner = require("../../assets/images/mockup/home-banner-cleaner.webp");
 export const subscribeArt = require("../../assets/images/mockup/subscribe-art.webp");

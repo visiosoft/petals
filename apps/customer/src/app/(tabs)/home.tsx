@@ -11,7 +11,7 @@ import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
 import { localHour, hoursLabel } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
-import { cardImage, homeHero, logo, subscribeArt } from "../../lib/images";
+import { cardImage, logo, siteTeam, subscribeArt } from "../../lib/images";
 import { bookHref } from "../../lib/nav";
 import { serviceIcon } from "../../lib/serviceIcon";
 import type { Address, AppNotification, BookingDetail, BookingRow, Favourite, Service } from "../../lib/types";
@@ -92,8 +92,8 @@ export default function Home() {
       </View>
 
       <View style={styles.hero}>
-        <Backdrop source={homeHero} style={{ padding: wide ? 48 : 20, gap: 16, minHeight: wide ? 340 : 280, justifyContent: "center" }}>
-          <T variant="h1" style={{ fontWeight: "800", color: "#FFFFFF", fontSize: wide ? 48 : 34, lineHeight: wide ? 56 : 40, maxWidth: 560 }}>{t("home.headline")}</T>
+        <Backdrop source={siteTeam} tint={wide ? 0.05 : 0.45} style={{ padding: wide ? 48 : 20, gap: 16, minHeight: wide ? 340 : 280, justifyContent: "center" }}>
+          <T variant="h1" style={{ fontWeight: "800", color: theme.primary, fontSize: wide ? 48 : 34, lineHeight: wide ? 56 : 40, maxWidth: wide ? 500 : 560 }}>{t("home.headline")}</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             <Btn
               small
@@ -105,7 +105,7 @@ export default function Home() {
             />
             <Btn small variant="secondary" label={t("home.viewAll")} onPress={() => setAllServices(true)} />
           </View>
-          <View style={{ maxWidth: 520 }}>
+          <View style={{ maxWidth: wide ? 440 : 520 }}>
             <SearchBar value={query} onChangeText={setQuery} placeholder={t("home.searchShort")} />
           </View>
         </Backdrop>

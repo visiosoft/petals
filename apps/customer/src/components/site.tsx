@@ -11,11 +11,11 @@ import { bookHref } from "../lib/nav";
 export const WIDE = 900;
 export const useWide = () => useWindowDimensions().width >= WIDE;
 
-/** A photo behind its content, tinted navy so white text stays readable. */
-export function Backdrop({ source, tint = 0.58, style, children }: { source: ImageSourcePropType; tint?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+/** A light photo behind its content, washed with cream so navy text stays readable. */
+export function Backdrop({ source, tint = 0.2, style, children }: { source: ImageSourcePropType; tint?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
     <ImageBackground source={source} resizeMode="cover" accessibilityIgnoresInvertColors style={{ overflow: "hidden" }} imageStyle={{ width: "100%", height: "100%" }}>
-      <View style={[{ backgroundColor: `rgba(8,20,58,${tint})` }, style]}>{children}</View>
+      <View style={[{ backgroundColor: `rgba(253,247,230,${tint})` }, style]}>{children}</View>
     </ImageBackground>
   );
 }

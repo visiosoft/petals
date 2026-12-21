@@ -19,9 +19,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Avatar as KitAvatar, ErrorBanner, Icon, T, round, textStyle, withFont, useTheme, type IconName } from "@petals/mobile";
-import { homeHero, serviceImage, surprisedHelper } from "../lib/images";
+import { serviceImage, siteFloral, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
-import { Backdrop, Scallops, SiteNav } from "./site";
+import { Backdrop, SiteNav } from "./site";
 
 export const colors = {
   sand: "#FFF6DC",
@@ -74,14 +74,13 @@ export function Page({
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {title !== undefined || back ? (
           <View>
-            <Backdrop source={homeHero} tint={0.74} style={styles.header}>
+            <Backdrop source={siteFloral} style={[styles.header, { borderBottomWidth: 3, borderBottomColor: theme.cta }]}>
               <View style={[styles.headerRow, styles.column, { maxWidth }]}>
                 <View style={styles.headerSide}>{back ? <BackButton onPress={back} /> : null}</View>
-                <T variant="h2" style={styles.headerTitle} numberOfLines={1}>{title ?? ""}</T>
+                <T variant="h2" style={[styles.headerTitle, { color: theme.primary }]} numberOfLines={1}>{title ?? ""}</T>
                 <View style={[styles.headerSide, { alignItems: "flex-end" }]}>{right}</View>
               </View>
             </Backdrop>
-            <Scallops />
           </View>
         ) : null}
         {scroll ? (
@@ -539,7 +538,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingVertical: 22 },
   column: { width: "100%", alignSelf: "center" },
   headerSide: { minWidth: 44 },
-  headerTitle: { flex: 1, textAlign: "center", color: "#FFFFFF", fontWeight: "800" },
+  headerTitle: { flex: 1, textAlign: "center", fontWeight: "800" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   card: { borderRadius: round.card, padding: 16, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
