@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { formatUsd } from "@petals/shared";
+import { formatUsd, parseLocationText } from "@petals/shared";
 import { api } from "../../auth";
 import type { Address, BookingDetail, CustomerDetail, CustomerLookup, Quote, Service } from "../../api/types";
 import { Card, ErrorText, Loading, Notice, PageHeader } from "../../components/ui";
@@ -23,6 +23,18 @@ interface Slot {
   available: boolean;
   hint: string | null;
   tooSoon?: boolean;
+}
+
+/** A number with − and + buttons (empty until used). */
+function Stepper({ value, min, max, onChange }: { value: number | null; min: number; max: number; onChange: (v: number | null) => void }) {
+  const set = (v: number) => onChange(Math.min(max, Math.max(min, v)));
+  return (
+    <div className="stepper">
+      <button type="button" aria-label="−" onClick={() => set((value ?? min + 1) - 1)} disabled={value != null && value <= min}>−</button>
+      <span>{value ?? "—"}</span>
+      <button type="button" aria-label="+" onClick={() => set((value ?? min - 1) + 1)} disabled={value != null && value >= max}>+</button>
+    </div>
+  );
 }
 
 /** Photo for a service button, matched on the service name (files live in public/services). */
@@ -65,7 +77,7 @@ export function PhoneBookingPage() {
 
   // The visit is booked one screen at a time: location → customer → service → when → payment and review.
   const [step, setStep] = useState(1);
-  const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.details", "pb.step.when", "pb.step.review"] as const;
+  const STEP_KEYS = ["pb.step.location", "pb.step.customer", "pb.step.service", "pb.step.details", "pb.step.extras", "pb.step.when", "pb.step.review"] as const;
 
   // ── Location: the map click and "use my location" fill the street and area ──
   const geoSeq = useRef(0);
@@ -87,21 +99,38 @@ export function PhoneBookingPage() {
       if (mine === geoSeq.current) setGeoBusy(false);
     }
   }
-  function locateMe() {
-    if (!navigator.geolocation) {
-      setGeoMsg(tr("pb.locateFailed"));
+  // A location sent by the customer (WhatsApp share, SMS link or typed coordinates).
+  const [pasteText, setPasteText] = useState("");
+  const [pasteBusy, setPasteBusy] = useState(false);
+  async function applyPaste(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    setGeoMsg(null);
+    let point = parseLocationText(text);
+    if (!point) {
+      // A short link (maps.app.goo.gl) holds no coordinates until it is opened; the server does that.
+      const link = text.match(/https?:\/\/\S+/)?.[0];
+      if (link) {
+        setPasteBusy(true);
+        try {
+          const out = await api.post<{ urls: string[] }>("/v1/admin/geo/resolve", { url: link });
+          for (const u of out.urls) {
+            point = parseLocationText(u);
+            if (point) break;
+          }
+        } catch {
+          /* fall through to the message below */
+        } finally {
+          setPasteBusy(false);
+        }
+      }
+    }
+    if (!point) {
+      setGeoMsg(tr("pb.pasteFailed"));
       return;
     }
-    setGeoBusy(true);
-    setGeoMsg(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => void placePin(pos.coords.latitude, pos.coords.longitude),
-      () => {
-        setGeoBusy(false);
-        setGeoMsg(tr("pb.locateFailed"));
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    setPasteText("");
+    await placePin(point.lat, point.lng);
   }
 
   // ── Customer ──
@@ -173,6 +202,8 @@ export function PhoneBookingPage() {
   const [cleaners, setCleaners] = useState(1);
   const [propertyType, setPropertyType] = useState("");
   const [bedrooms, setBedrooms] = useState("");
+  const [bathrooms, setBathrooms] = useState("");
+  const [sqft, setSqft] = useState<number | null>(null);
   const maxTeam = Math.min(10, ...pickedServices.filter((sv) => sv.pricingModel !== "per_unit").map((sv) => sv.maxCleaners));
   useEffect(() => {
     setCleaners((c) => Math.min(Math.max(1, c), maxTeam));
@@ -231,7 +262,7 @@ export function PhoneBookingPage() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceId, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 5, slotsTry]);
+  }, [serviceId, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 6, slotsTry]);
   useEffect(() => {
     // Jump to the first day with staff free if the chosen day has none.
     if (freeDays && freeDays.length && !freeDays.includes(date)) setDate(freeDays[0]!);
@@ -260,7 +291,7 @@ export function PhoneBookingPage() {
       live = false;
     };
     // Asks again each time the When step opens, and when "Try again" is pressed.
-  }, [serviceId, date, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 5, slotsTry]);
+  }, [serviceId, date, visitMin, extraKey, cleaners, perUnit, chosenAddress?.zoneId, step === 6, slotsTry]);
 
   // ── Payment and discounts ──
   const [payment, setPayment] = useState<Payment>("link");
@@ -353,6 +384,8 @@ export function PhoneBookingPage() {
           notes: notes.trim() || null,
           propertyType: propertyType || null,
           bedrooms: bedrooms ? Number(bedrooms) : null,
+          bathrooms: bathrooms ? Number(bathrooms) : null,
+          sqft,
           promoCode: promo.trim() || null,
           payment,
           businessId: payment === "invoice" ? businessId : null,
@@ -373,14 +406,14 @@ export function PhoneBookingPage() {
 
   const customerOk = phone.trim().length >= 7 && !(lookup === null && !custName.trim());
   const locationOk = newAddressOk || addressId !== "new";
-  const canNext = step === 1 ? locationOk : step === 2 ? customerOk : step === 3 ? pickedServices.length > 0 : step === 4 ? true : step === 5 ? !!date && !!time : true;
+  const canNext = step === 1 ? locationOk : step === 2 ? customerOk : step === 3 ? pickedServices.length > 0 : step === 4 ? true : step === 5 ? true : step === 6 ? !!date && !!time : true;
   async function next() {
     if (step === 2 && lookup === undefined) {
       // Look the customer up first (this also fills in their name and saved addresses).
       const ok = await doLookup();
       if (!ok) return;
     }
-    setStep((n) => Math.min(6, n + 1));
+    setStep((n) => Math.min(7, n + 1));
   }
   const whereLabel = chosenAddress ? `${chosenAddress.line1}${chosenAddress.area ? `, ${chosenAddress.area}` : ""}` : `${addr.line1}${addr.area ? `, ${addr.area}` : ""}`;
   useEffect(() => {
@@ -424,12 +457,34 @@ export function PhoneBookingPage() {
         <div className="stack">
           {step === 1 && (
             <Step n={1} title={tr("pb.locationTitle")} className="pb-fill">
-              <div className="form-grid cols-4 pb-fields">
-                <div className="pb-locate">
-                  <button type="button" className="btn secondary" onClick={locateMe} disabled={geoBusy} title={addr.lat != null && addr.lng != null ? `${addr.lat.toFixed(5)}, ${addr.lng.toFixed(5)}` : undefined}>
-                    {geoBusy ? tr("pb.locating") : tr("pb.useMyLocation")}
+              <div className="pb-helpers">
+                <div className="pb-paste">
+                  <TextInput
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    onPaste={(e) => {
+                      // Pasting a link or coordinates is the whole action: read it straight away.
+                      const text = e.clipboardData.getData("text");
+                      if (!text.trim()) return;
+                      e.preventDefault();
+                      setPasteText(text);
+                      void applyPaste(text);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void applyPaste(pasteText);
+                      }
+                    }}
+                    placeholder={tr("pb.pasteHint")}
+                    aria-label={tr("pb.pasteHint")}
+                  />
+                  <button type="button" className="btn secondary" onClick={() => void applyPaste(pasteText)} disabled={!pasteText.trim() || pasteBusy}>
+                    {pasteBusy ? tr("pb.pasteReading") : tr("pb.pasteApply")}
                   </button>
                 </div>
+              </div>
+              <div className="form-grid cols-4 pb-fields">
                 <TextInput aria-label={tr("pb.line1")} placeholder={tr("pb.line1")} value={addr.line1} onChange={(e) => setAddr({ ...addr, line1: e.target.value })} maxLength={300} />
                 <TextInput aria-label={tr("c.area")} placeholder={tr("c.area")} value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} maxLength={100} />
                 <TextInput aria-label={tr("pb.addrLabel")} placeholder={tr("pb.addrLabelHint")} value={addr.label} onChange={(e) => setAddr({ ...addr, label: e.target.value })} maxLength={40} />
@@ -438,6 +493,7 @@ export function PhoneBookingPage() {
               <div className="pb-map">
                 <PinPicker height="auto" lat={addr.lat} lng={addr.lng} onChange={(lat, lng) => void placePin(lat, lng)} />
               </div>
+              {geoBusy && <p className="hint" style={{ margin: 0 }}>{tr("pb.locating")}</p>}
               {geoMsg && <p className="hint err" style={{ margin: 0 }}>{geoMsg}</p>}
             </Step>
           )}
@@ -562,32 +618,17 @@ export function PhoneBookingPage() {
 
           {step === 4 && service && (
             <Step n={4} title={tr("pb.step.details")}>
-              <FormGrid cols={4}>
-                <Field label={tr("pb.property")}>
-                  <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
-                </Field>
-                <Field label={tr("pb.bedrooms")}>
-                  <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
-                </Field>
-                {pickedServices.some((sv) => sv.pricingModel !== "per_unit") && (
-                  <Field label={tr("bk.cleaners")}>
-                    <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: maxTeam }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} />
-                  </Field>
-                )}
-              </FormGrid>
-              {pickedServices.map((sv) => {
-                const c = cfgOf(sv);
-                const pu = sv.pricingModel === "per_unit";
-                const img = serviceImage(sv.nameEn);
-                const ad = addonsOf(sv);
-                return (
-                  <div key={sv.id} className="svc-detail">
-                    <div className="svc-detail-head">
-                      {img ? <img src={img} alt="" /> : null}
-                      <strong>{name(sv)}</strong>
+              <div className="svc-cards">
+                {pickedServices.map((sv, idx) => {
+                  const c = cfgOf(sv);
+                  const pu = sv.pricingModel === "per_unit";
+                  const img = serviceImage(sv.nameEn);
+                  return (
+                    <div key={sv.id} className="svc-card">
+                      <span className="svc-num">{idx + 1}</span>
+                      {img ? <img src={img} alt="" /> : <span className="svc-ph" aria-hidden="true" />}
+                      <strong className="svc-card-name">{name(sv)}</strong>
                       <span className="hint">{pu ? tr("pb.unitPrice", { price: formatUsd(sv.rateFils, locale) }) : tr("pb.rate", { price: formatUsd(sv.rateFils, locale) })}</span>
-                    </div>
-                    <FormGrid cols={4}>
                       {pu ? (
                         <Field label={tr("pb.units", { unit: (locale === "es" ? sv.unitLabelEs : sv.unitLabelEn) ?? "" })}>
                           <input type="number" className="input" min={1} max={50} value={c.units} onChange={(e) => setCfg(sv, { units: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} />
@@ -597,22 +638,80 @@ export function PhoneBookingPage() {
                           <Select value={String(c.hours)} onChange={(e) => setCfg(sv, { hours: Number(e.target.value) })} options={hourOptionsOf(sv).map((h) => ({ value: String(h), label: tr("c.hours", { n: h }) }))} />
                         </Field>
                       )}
-                    </FormGrid>
-                    {!pu && sv.suppliesPerHourFils > 0 && <Checkbox checked={c.supplies} onChange={(v) => setCfg(sv, { supplies: v })} label={tr("pb.supplies", { price: formatUsd(sv.suppliesPerHourFils, locale) })} />}
-                    {ad.length > 0 && (
-                      <div className="stack gap8">
-                        <span className="label">{tr("bk.addons")}</span>
-                        <Chips multiple options={ad.map((a) => ({ value: a.id, label: `${name(a)} +${fmt.money(a.priceFils)}` }))} value={c.addonIds} onChange={(v) => setCfg(sv, { addonIds: v })} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  );
+                })}
+              </div>
             </Step>
           )}
 
-          {step === 5 && (
-            <Step n={5} title={tr("pb.step.when")}>
+          {step === 5 && service && (
+            <Step n={5} title={tr("pb.step.extras")}>
+              {pickedServices.some((sv) => (sv.pricingModel !== "per_unit" && sv.suppliesPerHourFils > 0) || addonsOf(sv).length > 0) && (
+                <div className="stack gap12">
+                  {pickedServices.map((sv, idx) => {
+                    const c = cfgOf(sv);
+                    const pu = sv.pricingModel === "per_unit";
+                    const ad = addonsOf(sv);
+                    if ((pu || sv.suppliesPerHourFils <= 0) && !ad.length) return null;
+                    return (
+                      <div key={sv.id} className="stack gap8">
+                        <span className="label">{idx + 1}. {name(sv)}</span>
+                        {!pu && sv.suppliesPerHourFils > 0 && <Checkbox checked={c.supplies} onChange={(v) => setCfg(sv, { supplies: v })} label={tr("pb.supplies", { price: formatUsd(sv.suppliesPerHourFils, locale) })} />}
+                        {ad.length > 0 && (
+                          <div className="addon-cards">
+                            {ad.map((a) => {
+                              const on = c.addonIds.includes(a.id);
+                              return (
+                                <button key={a.id} type="button" role="checkbox" aria-checked={on} className={`addon-card${on ? " on" : ""}`} onClick={() => setCfg(sv, { addonIds: on ? c.addonIds.filter((x) => x !== a.id) : [...c.addonIds, a.id] })}>
+                                  <span className="addon-box" aria-hidden="true">{on ? "✓" : ""}</span>
+                                  <span className="addon-text">
+                                    <b>{name(a)}</b>
+                                    {a.extraMinutes > 0 && <small>{tr("pb.addonTime", { h: String(Math.round((a.extraMinutes / 60) * 10) / 10) })}</small>}
+                                  </span>
+                                  <span className="addon-price">+{fmt.money(a.priceFils)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <FormGrid cols={4}>
+                <Field label={tr("pb.property")}>
+                  <Select value={propertyType} onChange={(e) => setPropertyType(e.target.value)} placeholder="—" options={PROPERTY_TYPES.map((pt) => ({ value: pt, label: tr(`bk.ptype.${pt}` as StringKey) }))} />
+                </Field>
+                <Field label={tr("pb.bedrooms")}>
+                  <Stepper value={bedrooms === "" ? null : Number(bedrooms)} min={0} max={20} onChange={(v) => setBedrooms(v == null ? "" : String(v))} />
+                </Field>
+                <Field label={tr("pb.bathrooms")}>
+                  <Stepper value={bathrooms === "" ? null : Number(bathrooms)} min={0} max={20} onChange={(v) => setBathrooms(v == null ? "" : String(v))} />
+                </Field>
+                {pickedServices.some((sv) => sv.pricingModel !== "per_unit") && (
+                  <Field label={tr("bk.cleaners")}>
+                    <Select value={String(cleaners)} onChange={(e) => setCleaners(Number(e.target.value))} options={Array.from({ length: maxTeam }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} />
+                  </Field>
+                )}
+              </FormGrid>
+              <div className="stack gap4">
+                <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <span className="label">{tr("pb.sqft")}</span>
+                  <span className="row gap8" style={{ alignItems: "center" }}>
+                    <strong>{sqft == null ? tr("pb.sqftNone") : `${sqft.toLocaleString()} sq ft`}</strong>
+                    {sqft != null && <button type="button" className="btn secondary small" onClick={() => setSqft(null)}>{tr("pb.sqftClear")}</button>}
+                  </span>
+                </div>
+                <input type="range" className="sqft-range" min={600} max={8000} step={100} value={sqft ?? 600} onChange={(e) => setSqft(Number(e.target.value))} aria-label={tr("pb.sqft")} />
+                <div className="row hint" style={{ justifyContent: "space-between" }}><span>600</span><span>8,000 sq ft</span></div>
+              </div>
+            </Step>
+          )}
+
+          {step === 6 && (
+            <Step n={6} title={tr("pb.step.when")}>
               <MonthCalendar
                 locale={locale}
                 days={freeDays && freeDays.length ? freeDays : openDays.length ? openDays : [date]}
@@ -660,9 +759,9 @@ export function PhoneBookingPage() {
             </Step>
           )}
 
-          {step === 6 && (
+          {step === 7 && (
             <>
-              <Step n={6} title={tr("pb.step.review")}>
+              <Step n={7} title={tr("pb.step.review")}>
                 <dl className="form-grid cols-4" style={{ margin: 0 }}>
                   <div><dt className="label">{tr("pb.step.location")}</dt><dd style={{ margin: 0 }}>{whereLabel}</dd></div>
                   <div><dt className="label">{tr("c.customer")}</dt><dd style={{ margin: 0 }}>{custName || "—"} · {phone}</dd></div>
@@ -703,7 +802,7 @@ export function PhoneBookingPage() {
             <button type="button" className="btn secondary" disabled={step === 1} onClick={() => setStep((n) => Math.max(1, n - 1))}>
               {tr("pb.back")}
             </button>
-            {step < 6 && (
+            {step < 7 && (
               <button type="button" className="btn primary" disabled={!canNext || lookingUp} onClick={() => void next()}>
                 {tr("pb.next")}
               </button>
@@ -741,7 +840,7 @@ export function PhoneBookingPage() {
             ) : (
               !quoteError && <Loading />
             )}
-            {step === 6 && (
+            {step === 7 && (
               <>
                 <Notice tone="brand">{tr("pb.readTotal")}</Notice>
                 {problems.length > 0 && (

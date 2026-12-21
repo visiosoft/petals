@@ -52,6 +52,8 @@ export interface CreateBookingInput {
   notes?: string | null;
   propertyType?: string | null;
   bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqft?: number | null;
   promoCode?: string | null;
   preferredPartnerId?: string | null;
   frequency?: Frequency;
@@ -165,6 +167,8 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
       lng: address.lng,
       propertyType: input.propertyType ?? address.propertyType,
       bedrooms: input.bedrooms ?? address.bedrooms,
+      bathrooms: input.bathrooms ?? null,
+      sqft: input.sqft ?? null,
       units: q.units,
       cleaners: q.cleaners,
       durationMin: q.durationMin,
@@ -466,6 +470,8 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     units: b.units,
     propertyType: b.propertyType,
     bedrooms: b.bedrooms,
+    bathrooms: b.bathrooms,
+    sqft: b.sqft,
     bringSupplies: b.bringSupplies,
     notes: b.notes,
     address: { ...(b.addressSnapshot as object), lat: b.lat, lng: b.lng },

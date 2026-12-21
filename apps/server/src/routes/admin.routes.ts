@@ -49,6 +49,7 @@ import {
   updateBusiness,
 } from "../modules/business/business.service";
 import { addressSchema } from "./customer.routes";
+import { resolveMapLink } from "../lib/maplink";
 import { quoteSchema } from "./public.routes";
 
 const admin = (req: Request) => ({ id: req.auth!.sub, adminRole: req.auth!.adminRole! as AdminRole });
@@ -103,6 +104,12 @@ export function adminRoutes(ctx: AppContext): Router {
     res.json(quoteToJson(await quote(ctx, input)));
   });
 
+  /** Opens a pasted short map link and returns each address on its way, so the admin can read the coordinates from it. */
+  r.post("/v1/admin/geo/resolve", requirePermission("bookings.edit"), async (req, res) => {
+    const { url } = z.object({ url: z.string().url().max(500) }).parse(req.body);
+    res.json({ urls: await resolveMapLink(url) });
+  });
+
   /** Phone booking (design: Admin › New phone booking). */
   r.post("/v1/admin/bookings", requirePermission("bookings.edit"), async (req, res) => {
     const input = z
@@ -121,6 +128,8 @@ export function adminRoutes(ctx: AppContext): Router {
         notes: z.string().max(1000).nullable().optional(),
         propertyType: z.string().max(30).nullable().optional(),
         bedrooms: z.number().int().min(0).max(20).nullable().optional(),
+        bathrooms: z.number().int().min(0).max(20).nullable().optional(),
+        sqft: z.number().int().min(100).max(50000).nullable().optional(),
         promoCode: z.string().max(40).nullable().optional(),
         payment: z.enum(["link", "cash", "invoice", "wallet"]),
         businessId: z.string().uuid().nullable().optional(),

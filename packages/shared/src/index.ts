@@ -5,5 +5,6 @@ export * from "./region";
 export * from "./bank";
 export * from "./pricing";
 export * from "./phone";
+export * from "./geo";
 export * from "./roles";
 export * from "./schemas/auth";

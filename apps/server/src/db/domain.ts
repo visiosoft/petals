@@ -370,6 +370,9 @@ export const bookings = pgTable(
     lng: doublePrecision().notNull(),
     propertyType: text(),
     bedrooms: integer(),
+    bathrooms: integer(),
+    /** Interior size in square feet, if the customer or phone agent gave it. */
+    sqft: integer(),
     units: integer(),
     cleaners: integer().notNull().default(1),
     durationMin: integer().notNull(),
