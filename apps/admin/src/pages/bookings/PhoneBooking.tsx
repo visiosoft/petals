@@ -580,15 +580,6 @@ export function PhoneBookingPage() {
                 <Loading />
               ) : (
                 <>
-                  <div className="row gap12" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
-                    <p className="hint" style={{ margin: 0 }}>{tr("pb.pickServices")}</p>
-                    <div className="row gap8" style={{ alignItems: "center" }}>
-                      <span className="hint">{tr("pb.servicesPicked", { n: picked.length })}</span>
-                      <button type="button" className="btn secondary small" onClick={() => setPicked(picked.length === services.length ? [] : services.map((sv) => sv.id))}>
-                        {picked.length === services.length ? tr("pb.clearAll") : tr("pb.selectAll")}
-                      </button>
-                    </div>
-                  </div>
                   {(["home", "business"] as const).map((cat) => {
                     const list = services.filter((sv) => sv.category === cat);
                     if (!list.length) return null;
