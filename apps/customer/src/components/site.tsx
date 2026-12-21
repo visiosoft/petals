@@ -1,4 +1,4 @@
-import { Image, Pressable, View, useWindowDimensions } from "react-native";
+import { Image, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { T, useAuth, useTheme } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
@@ -19,6 +19,25 @@ export function Scallops({ up }: { up?: boolean }) {
       {Array.from({ length: Math.ceil(width / 24) + 1 }, (_, i) => (
         <View key={i} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: theme.primary, marginTop: up ? 0 : -12 }} />
       ))}
+    </View>
+  );
+}
+
+/** Scalloped navy strip listing services. */
+export function ServiceBand({ names }: { names: string[] }) {
+  const theme = useTheme();
+  return (
+    <View>
+      <Scallops up />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: theme.primary }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 16, alignItems: "center" }}>
+        {names.map((n) => (
+          <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <T style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 17 }}>{n}</T>
+            <T style={{ color: theme.cta }}>✦</T>
+          </View>
+        ))}
+      </ScrollView>
+      <Scallops />
     </View>
   );
 }

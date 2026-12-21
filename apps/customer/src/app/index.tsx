@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, View } from "react-native";
+import { ActivityIndicator, Image, Platform, View } from "react-native";
 import { Redirect } from "expo-router";
 import { PhoneScreen, VerifyScreen, secureStorage, useAuth, useTheme } from "@petals/mobile";
+import { Landing } from "../components/Landing";
 import { LanguageChoice } from "../components/LanguageChoice";
 import { logo } from "../lib/images";
 
@@ -16,6 +17,8 @@ export default function Index() {
   const theme = useTheme();
   const [pending, setPending] = useState<{ phone: string; devCode?: string } | null>(null);
   const [langChosen, setLangChosen] = useState<boolean | null>(null);
+
+  const [started, setStarted] = useState(Platform.OS !== "web");
 
   useEffect(() => {
     void secureStorage.get(LOCALE_KEY).then((v) => setLangChosen(!!v));
@@ -32,6 +35,7 @@ export default function Index() {
     if (user && (user.isNew || !user.name)) return <Redirect href="/onboarding/profile" />;
     return <Redirect href="/home" />;
   }
+  if (!started) return <Landing onStart={() => setStarted(true)} />;
   if (!langChosen) return <LanguageChoice onDone={() => setLangChosen(true)} />;
   if (pending) return <VerifyScreen phone={pending.phone} devCode={pending.devCode} onBack={() => setPending(null)} />;
   return <PhoneScreen brand={<Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 160, height: 55 }} />} onCodeSent={(phone, devCode) => setPending({ phone, devCode })} />;

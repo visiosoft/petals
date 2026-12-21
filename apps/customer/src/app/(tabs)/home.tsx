@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { CategoryTile, Icon, ProviderRow, SearchBar, SectionHeader, Segmented, ServiceCard, T, useAuth, useTheme } from "@petals/mobile";
 import { BookingCard } from "../../components/booking";
 import { TrustSection } from "../../components/Trust";
-import { Scallops, useWide } from "../../components/site";
+import { ServiceBand, useWide } from "../../components/site";
 import { Btn, Card, ErrorState, Inline, LoadingBlock, Page, ServiceThumb } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { useQuery } from "../../hooks/useQuery";
@@ -15,25 +15,6 @@ import { cardImage, cleanerHero, logo, subscribeArt } from "../../lib/images";
 import { bookHref } from "../../lib/nav";
 import { serviceIcon } from "../../lib/serviceIcon";
 import type { Address, AppNotification, BookingDetail, BookingRow, Favourite, Service } from "../../lib/types";
-
-/** Scalloped navy strip listing services. */
-function ServiceBand({ names }: { names: string[] }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.band}>
-      <Scallops up />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ backgroundColor: theme.primary }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 8, gap: 16, alignItems: "center" }}>
-        {names.map((n) => (
-          <View key={n} style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <T style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 17 }}>{n}</T>
-            <T style={{ color: theme.cta }}>✦</T>
-          </View>
-        ))}
-      </ScrollView>
-      <Scallops />
-    </View>
-  );
-}
 
 export default function Home() {
   const { user } = useAuth();
@@ -288,7 +269,6 @@ const styles = StyleSheet.create({
   dot: { position: "absolute", top: 11, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: "#EF3340", borderWidth: 1.5 },
   hero: { borderRadius: 28, overflow: "hidden" },
   heroArt: { width: "100%", height: 240 },
-  band: { marginHorizontal: -20 },
   subscribe: { borderRadius: 24, padding: 18, minHeight: 150, justifyContent: "center", overflow: "hidden" },
   subscribeArt: { position: "absolute", right: 0, bottom: 0, width: 132, height: 109 },
   badge: { position: "absolute", right: 4, bottom: 12, width: 54, height: 54, borderRadius: 27, backgroundColor: "#C88A1A", alignItems: "center", justifyContent: "center" },
