@@ -131,7 +131,7 @@ async function geocode(query: string): Promise<{ lat: number; lng: number } | nu
   }
 }
 
-export function BookingPopup({ visible, onClose, lang, phone, call, onSignedIn }: { visible: boolean; onClose: () => void; lang: Lang; phone: string; call: () => void; onSignedIn?: () => void }) {
+export function BookingPopup({ initialMode = "menu", visible, onClose, lang, phone, call, onSignedIn }: { initialMode?: "menu" | "consult"; visible: boolean; onClose: () => void; lang: Lang; phone: string; call: () => void; onSignedIn?: () => void }) {
   const c = COPY[lang];
   const theme = useTheme();
   const ink = theme.primary;
@@ -140,7 +140,7 @@ export function BookingPopup({ visible, onClose, lang, phone, call, onSignedIn }
   const [mode, setMode] = useState<Mode>("menu");
 
   useEffect(() => {
-    if (visible) setMode("menu");
+    if (visible) setMode(initialMode);
   }, [visible]);
 
   const title = mode === "menu" ? c.title : mode === "consult" ? c.consult : c.online;

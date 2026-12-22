@@ -19,7 +19,6 @@ const ADDRESS_STREET = "446 Reynolds Circle";
 const ADDRESS_CITY = "San Jose, CA 95112";
 const MAP = "https://www.google.com/maps/search/?api=1&query=446+Reynolds+Circle+San+Jose+CA+95112";
 /** The consultation form on the company website. */
-const CONSULT = "https://www.petalsre.com/#calendar";
 
 // Wording taken or shortened from petalsre.com. Don't add ratings, counts or prices that aren't real.
 const COPY = {
@@ -260,7 +259,9 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   /** "Book now" opens a pop-up on this same page instead of leaving it. */
   const [bookOpen, setBookOpen] = useState(false);
-  const onStart = () => setBookOpen(true);
+  const [popupMode, setPopupMode] = useState<"menu" | "consult">("menu");
+  const onStart = () => { setPopupMode("menu"); setBookOpen(true); };
+  const openConsult = () => { setPopupMode("consult"); setBookOpen(true); };
   const mark = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => {
     const { y } = e.nativeEvent.layout;
     setAt((prev) => ({ ...prev, [key]: y }));
@@ -326,7 +327,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
             <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 230, height: 80 }} />
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               {[
-                info("chatbubbles-outline", c.question, c.contact, () => void Linking.openURL(CONSULT)),
+                info("chatbubbles-outline", c.question, c.contact, () => openConsult()),
                 info("call-outline", c.callHelp, PHONE, call),
                 info("time-outline", c.hours, "8 AM – 7 PM"),
                 info("location-outline", ADDRESS_STREET, ADDRESS_CITY, () => void Linking.openURL(MAP)),
@@ -395,7 +396,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
       </View>
 
-      <BookingPopup visible={bookOpen} onClose={() => setBookOpen(false)} lang={tr.locale === "es" ? "es" : "en"} phone={PHONE} call={call} />
+      <BookingPopup initialMode={popupMode} visible={bookOpen} onClose={() => setBookOpen(false)} lang={tr.locale === "es" ? "es" : "en"} phone={PHONE} call={call} />
 
       <ScrollView
         ref={scroll}
@@ -571,7 +572,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
                     <T variant="caption" style={{ color: theme.cta, fontWeight: "700" }}>{c.best}</T>
                     <T variant="bodyS" style={{ color: middle ? "#FFFFFF" : theme.text }}>{p.best}</T>
                   </View>
-                  {button(c.consult, () => void Linking.openURL(CONSULT), middle ? "gold" : "outline")}
+                  {button(c.consult, () => openConsult(), middle ? "gold" : "outline")}
                 </View>
               );
             })}
@@ -665,7 +666,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
                 ["call-outline", c.phoneLabel, PHONE, call],
                 ["location-outline", c.officeLabel, `${ADDRESS_STREET}, ${ADDRESS_CITY}`, () => void Linking.openURL(MAP)],
                 ["time-outline", c.hoursLabel, "8 AM – 7 PM", undefined],
-                ["chatbubbles-outline", c.consultLabel, c.consultText, () => void Linking.openURL(CONSULT)],
+                ["chatbubbles-outline", c.consultLabel, c.consultText, () => openConsult()],
               ] as const).map(([icon, label, value, press]) => (
                 <Pressable key={label} accessibilityRole={press ? "link" : undefined} disabled={!press} onPress={press} style={{ width: wide ? "23.5%" : "100%", backgroundColor: "#FFFFFF", padding: 24, gap: 12, borderBottomWidth: 4, borderBottomColor: theme.cta, alignItems: "center" }}>
                   <View style={{ width: 60, height: 60, borderRadius: 999, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center" }}>
@@ -678,7 +679,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
               {button(c.book, onStart, "gold", "calendar-outline")}
-              {button(c.consult, () => void Linking.openURL(CONSULT), "outline")}
+              {button(c.consult, () => openConsult(), "outline")}
             </View>
           </View>
         </View>
