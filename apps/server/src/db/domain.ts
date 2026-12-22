@@ -929,3 +929,23 @@ export type Addon = typeof addons.$inferSelect;
 export type Zone = typeof zones.$inferSelect;
 export type PartnerProfile = typeof partnerProfiles.$inferSelect;
 export type Issue = typeof issues.$inferSelect;
+
+// ── Consultation requests from the public website ───────────────────────────
+export const consultationRequests = pgTable(
+  "consultation_requests",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    phone: text().notNull(),
+    email: text(),
+    /** Free text: the service the visitor is interested in. */
+    service: text(),
+    bestTime: text(),
+    message: text(),
+    status: text().notNull().default("new"),
+    handledNote: text(),
+    ...timestamps,
+  },
+  (t) => [index("consultation_requests_status_idx").on(t.status, t.createdAt)],
+);
+export type ConsultationRequest = typeof consultationRequests.$inferSelect;

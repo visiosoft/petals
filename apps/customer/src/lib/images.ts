@@ -32,6 +32,26 @@ const SERVICE_PHOTOS = {
   office: require("../../assets/images/services/office-cleaning.jpg"),
   construct: require("../../assets/images/services/post-construction.jpg"),
 };
+/** One photo per service slug, so no two services share a picture. */
+const BY_SLUG: Record<string, number> = {
+  "kitchen-deep-clean": require("../../assets/images/services/kitchen-deep-clean.jpg"),
+  "bathroom-deep-clean": require("../../assets/images/services/bathroom-deep-clean.jpg"),
+  "mattress-cleaning": require("../../assets/images/services/mattress-cleaning.jpg"),
+  "curtain-cleaning": require("../../assets/images/services/curtain-cleaning.jpg"),
+  "laundry-ironing": require("../../assets/images/services/laundry-ironing.jpg"),
+  "yard-cleaning": require("../../assets/images/services/yard-cleaning.jpg"),
+  "gardening-lawn": require("../../assets/images/services/gardening-lawn.jpg"),
+  "pool-cleaning": require("../../assets/images/services/pool-cleaning.jpg"),
+  "parking-garage": require("../../assets/images/services/parking-garage.jpg"),
+  "pressure-washing": require("../../assets/images/services/pressure-washing.jpg"),
+  "window-facade": require("../../assets/images/services/window-facade.jpg"),
+  "solar-panel-cleaning": require("../../assets/images/services/solar-panel-cleaning.jpg"),
+  "water-tank-cleaning": require("../../assets/images/services/water-tank-cleaning.jpg"),
+  "pest-control": require("../../assets/images/services/pest-control.jpg"),
+  "handyman": require("../../assets/images/services/handyman.jpg"),
+  "car-wash": require("../../assets/images/services/car-wash.jpg"),
+};
+
 /** Wide, bright living room used softly behind banners. */
 export const homeHero = require("../../assets/images/services/home-hero.jpg");
 
@@ -42,6 +62,7 @@ export const homeHero = require("../../assets/images/services/home-hero.jpg");
 export function serviceImage(slugOrName: string | null | undefined) {
   const s = (slugOrName ?? "").toLowerCase();
   if (!s) return undefined;
+  if (BY_SLUG[s]) return BY_SLUG[s];
   if (s.includes("deep")) return SERVICE_PHOTOS.deep;
   if (s.includes("move")) return SERVICE_PHOTOS.move;
   if (s.includes("sofa") || s.includes("carpet") || s.includes("mattress")) return SERVICE_PHOTOS.sofa;

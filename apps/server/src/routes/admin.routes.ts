@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { ADMIN_ROLES, createAdminSchema, JOB_STATUSES, REFUND_LIMIT_FILS, normalizePhone, type AdminRole, type JobStatus } from "@petals/shared";
 import type { AppContext } from "../context";
-import { bookings, invoices, users } from "../db/schema";
+import { bookings, consultationRequests, invoices, users } from "../db/schema";
 import { AppError } from "../lib/errors";
 import { addDays, fromLocal } from "../lib/time";
 import { changeOwnEmail, changeOwnPassword, setOwnTwoFactor } from "../modules/auth/admin.service";
@@ -373,6 +373,15 @@ export function adminRoutes(ctx: AppContext): Router {
   const zoneSchema = z.object({ slug: z.string().regex(/^[a-z0-9-]+$/), nameEn: z.string().min(1), nameEs: z.string().min(1), lat: z.number(), lng: z.number(), radiusKm: z.number().positive().optional(), active: z.boolean().optional() });
   r.post("/v1/admin/zones", pricing, async (req, res) => res.status(201).json(await saveZone(ctx, admin(req), zoneSchema.parse(req.body))));
   r.put("/v1/admin/zones/:id", pricing, async (req, res) => res.json(await saveZone(ctx, admin(req), zoneSchema.parse(req.body), req.params.id)));
+
+  // ── Website consultation requests ──
+  r.get("/v1/admin/consultations", async (_req, res) => res.json(await ctx.db.select().from(consultationRequests).orderBy(desc(consultationRequests.createdAt)).limit(200)));
+  r.patch("/v1/admin/consultations/:id", async (req, res) => {
+    const input = z.object({ status: z.enum(["new", "contacted", "done"]), handledNote: z.string().trim().max(500).nullable().optional() }).parse(req.body);
+    const [row] = await ctx.db.update(consultationRequests).set(input).where(eq(consultationRequests.id, req.params.id)).returning();
+    if (!row) throw new AppError(404, "not_found", "Request not found");
+    res.json(row);
+  });
 
   // ── Promotions and broadcasts ──
   r.get("/v1/admin/promotions", async (_req, res) => res.json(await listPromotions(ctx)));

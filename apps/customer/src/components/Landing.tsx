@@ -7,6 +7,7 @@ import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom
 import { serviceIcon } from "../lib/serviceIcon";
 import { beforeAfter } from "../lib/beforeAfter";
 import { BeforeAfter } from "./BeforeAfter";
+import { BookingPopup } from "./BookingPopup";
 import { HeroVideo } from "./HeroVideo";
 import { useWide } from "./site";
 import { RatingBadges } from "./Trust";
@@ -70,6 +71,14 @@ const COPY = {
     menu: [["top", "Welcome"], ["about", "Our Story"], ["services", "Care Services"], ["plans", "Petal Plans"], ["team", "Our Staff"], ["fleet", "Our Fleet"], ["gallery", "Fresh Results"], ["journal", "Journal", true], ["hello", "Say Hello"]] as readonly (readonly [string, string, boolean?])[],
     nav: [["Welcome", "top"], ["About", "", [["Our Story", "about"], ["Our Staff", "team"], ["Our Fleet", "fleet"]]], ["Services", "", [["Care Services", "services"], ["Petal Plans", "plans"], ["Fresh Results", "gallery"]]], ["Journal", "journal", true], ["Contact", "contact"]] as readonly NavItem[],
     book: "Book now",
+    bookTitle: "Book your cleaning",
+    bookLead: "Choose how you would like to book. You stay on this page until you decide.",
+    bookOnline: "Book online",
+    bookOnlineText: "Pick your service and time, and see the price before you confirm.",
+    bookContinue: "Continue to booking",
+    bookConsultText: "Tell us about your home or business and we will plan it with you.",
+    bookCallText: "Speak to our team during contact hours, 8 AM – 7 PM.",
+    close: "Close",
     signIn: "Sign in",
     callHelp: "Call for help",
     question: "Have a question?",
@@ -157,6 +166,14 @@ const COPY = {
     menu: [["top", "Bienvenida"], ["about", "Nuestra historia"], ["services", "Servicios de cuidado"], ["plans", "Planes Petals"], ["team", "Personal"], ["fleet", "Flota"], ["gallery", "Resultados"], ["journal", "Diario", true], ["hello", "Escríbenos"]] as readonly (readonly [string, string, boolean?])[],
     nav: [["Inicio", "top"], ["Nosotros", "", [["Nuestra historia", "about"], ["Personal", "team"], ["Flota", "fleet"]]], ["Servicios", "", [["Servicios de cuidado", "services"], ["Planes Petals", "plans"], ["Resultados", "gallery"]]], ["Diario", "journal", true], ["Contacto", "contact"]] as readonly NavItem[],
     book: "Reservar",
+    bookTitle: "Reserva tu limpieza",
+    bookLead: "Elige cómo quieres reservar. Te quedas en esta página hasta que decidas.",
+    bookOnline: "Reservar en línea",
+    bookOnlineText: "Elige tu servicio y horario, y ve el precio antes de confirmar.",
+    bookContinue: "Continuar con la reserva",
+    bookConsultText: "Cuéntanos sobre tu hogar o negocio y lo planeamos contigo.",
+    bookCallText: "Habla con nuestro equipo en horario de contacto, 8 AM – 7 PM.",
+    close: "Cerrar",
     signIn: "Entrar",
     callHelp: "Llama para ayuda",
     question: "¿Tienes preguntas?",
@@ -228,7 +245,7 @@ const teamRatio = 2;
  * a menu bar, a split hero, then about, services, steps, plans and a footer.
  * `onStart` goes to sign-in, which leads into booking.
  */
-export function Landing({ onStart }: { onStart: () => void }) {
+export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   const theme = useTheme();
   const tr = useT();
   const c = COPY[tr.locale === "es" ? "es" : "en"];
@@ -241,6 +258,9 @@ export function Landing({ onStart }: { onStart: () => void }) {
   /** Scrolled past the top: the big info header slides away and only the menu bar stays. */
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  /** "Book now" opens a pop-up on this same page instead of leaving it. */
+  const [bookOpen, setBookOpen] = useState(false);
+  const onStart = () => setBookOpen(true);
   const mark = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => {
     const { y } = e.nativeEvent.layout;
     setAt((prev) => ({ ...prev, [key]: y }));
@@ -371,9 +391,11 @@ export function Landing({ onStart }: { onStart: () => void }) {
             ) : null}
           </View>
           {language}
-          {button(wide ? c.book : c.signIn, onStart, "gold")}
+          {button(wide ? c.book : c.signIn, wide ? onStart : goBooking, "gold")}
         </View>
       </View>
+
+      <BookingPopup visible={bookOpen} onClose={() => setBookOpen(false)} lang={tr.locale === "es" ? "es" : "en"} phone={PHONE} call={call} />
 
       <ScrollView
         ref={scroll}
@@ -671,11 +693,11 @@ export function Landing({ onStart }: { onStart: () => void }) {
             </>
           ) : null}
           <View style={{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", zIndex: 2 }}>
-            <View style={{ marginTop: -68, width: 136, height: 136, borderRadius: 999, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 16 }}>
-              <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 112, height: 48 }} />
+            <View style={{ marginTop: -92, width: 184, height: 184, borderRadius: 999, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 16 }}>
+              <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 160, height: 70 }} />
             </View>
           </View>
-          <View style={[column, { paddingTop: 100, paddingBottom: 56, flexDirection: wide ? "row" : "column", gap: 40 }]}>
+          <View style={[column, { paddingTop: 124, paddingBottom: 56, flexDirection: wide ? "row" : "column", gap: 40 }]}>
             <View style={{ flex: 1, gap: 14 }}>
               <T variant="h3" style={{ color: "#FFFFFF" }}>{c.weAre} <T variant="h3" style={{ color: theme.cta }}>Petals!</T></T>
               <T variant="bodyM" style={{ color: theme.onPrimaryMuted, lineHeight: 26 }}>{c.weAreText}</T>

@@ -8,6 +8,7 @@
     "@expo-google-fonts/roboto-slab": "^0.4.2",
     "@expo-google-fonts/rubik": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
+    "@petals/api-client": "workspace:*",
     "@petals/i18n": "workspace:*",
     "@petals/mobile": "workspace:*",
     "@petals/shared": "workspace:*",

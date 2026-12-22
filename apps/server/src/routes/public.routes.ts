@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import { formatUsd } from "@petals/shared";
 import type { AppContext } from "../context";
-import { payments, uploads } from "../db/schema";
+import { consultationRequests, payments, uploads } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { AppError } from "../lib/errors";
 import { requireAuth } from "../modules/auth/middleware";
@@ -83,6 +83,29 @@ export function publicRoutes(ctx: AppContext): Router {
     const json = quoteToJson(q);
     if (referral) json.lines = json.lines.map((l) => (l.label === "Promo" ? { ...l, label: "Friend referral" } : l));
     res.json(json);
+  });
+
+  // The website's "Book a consultation" form. No account needed; kept for the office to call back.
+  const consultSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().min(7).max(30).regex(/^[0-9+()\-\s.]+$/, "invalid_phone"),
+    email: z.string().trim().toLowerCase().email().max(200).optional().or(z.literal("").transform(() => undefined)),
+    service: z.string().trim().max(120).optional(),
+    bestTime: z.string().trim().max(60).optional(),
+    message: z.string().trim().max(1000).optional(),
+  });
+  const consultSeen = new Map<string, number[]>();
+  r.post("/v1/consultations", async (req, res) => {
+    const input = consultSchema.parse(req.body);
+    // At most 5 requests per hour from one address, so the form can't be used to flood the office.
+    const key = req.ip ?? "?";
+    const now = Date.now();
+    const recent = (consultSeen.get(key) ?? []).filter((t) => now - t < 3600_000);
+    if (recent.length >= 5) throw new AppError(429, "too_many_requests", "Please try again later or call us.");
+    consultSeen.set(key, [...recent, now]);
+    const [row] = await ctx.db.insert(consultationRequests).values(input).returning({ id: consultationRequests.id });
+    ctx.logger.info({ id: row!.id }, "consultation request received");
+    res.status(201).json({ ok: true });
   });
 
   r.get("/v1/availability", async (req, res) => {
