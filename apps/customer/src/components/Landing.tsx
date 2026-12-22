@@ -252,7 +252,6 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   const wide = useWide();
   const { catalog } = useCatalog();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [at, setAt] = useState<Record<string, number>>({});
   const [hover, setHover] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   /** Scrolled past the top: the big info header slides away and only the menu bar stays. */
@@ -263,11 +262,17 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   const [popupMode, setPopupMode] = useState<"menu" | "consult">("menu");
   const onStart = () => { setPopupMode("menu"); setBookOpen(true); };
   const openConsult = () => { setPopupMode("consult"); setBookOpen(true); };
-  const mark = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => {
-    const { y } = e.nativeEvent.layout;
-    setAt((prev) => ({ ...prev, [key]: y }));
+  const sections = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  const mark = (key: string) => (node: ComponentRef<typeof View> | null) => {
+    sections.current[key] = node;
   };
-  const go = (key: string) => scroll.current?.scrollTo({ y: at[key] ?? 0, animated: true });
+  /** Measures at click time: sections move when the catalog loads or "Show all services" opens. */
+  const go = (key: string) => {
+    const target = sections.current[key];
+    const top = sections.current.top; // the first section, so its position is the start of the page
+    if (!target || !top) return;
+    top.measureInWindow((_x, startY) => target.measureInWindow((_tx, y) => scroll.current?.scrollTo({ y: y - startY, animated: true })));
+  };
   const call = () => void Linking.openURL(CALL);
 
   const services = catalog?.services ?? [];
@@ -346,6 +351,12 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
       <View style={{ borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: "#FFFFFF", zIndex: 40 }}>
         <View style={[column, { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 64 }]}>
           {!wide ? <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 170, height: 58 }} /> : null}
+          {/* Wide screens: the big header carries the logo; once it hides on scroll, the menu bar takes over. */}
+          {wide && scrolled ? (
+            <Pressable accessibilityRole="link" accessibilityLabel="Petals" onPress={() => go("top")}>
+              <Image source={logo} resizeMode="contain" style={{ width: 140, height: 49 }} />
+            </Pressable>
+          ) : null}
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
             {wide
               ? c.nav.map(([label, key, extra]) => {
@@ -408,7 +419,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         }}
       >
         {/* Hero: words on the left, a big photo on the right. */}
-        <View onLayout={mark("top")} style={{ backgroundColor: "#F5F6FA", overflow: "hidden" }}>
+        <View ref={mark("top")} style={{ backgroundColor: "#F5F6FA", overflow: "hidden" }}>
           <View style={[column, { minHeight: heroHeight, justifyContent: "center", paddingVertical: wide ? 40 : 36 }]}>
             {wide ? (
               <T aria-hidden style={{ position: "absolute", left: 10, bottom: -40, fontSize: 280, lineHeight: 300, fontFamily: "Poppins_800ExtraBold", color: "#EAECF3" }}>Petals</T>
@@ -438,7 +449,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* About: words and a tick list, a photo collage with a round badge and a stat card. */}
-        <View onLayout={mark("about")} style={[column, { paddingVertical: wide ? 80 : 48, flexDirection: wide ? "row" : "column", alignItems: "center", gap: 48 }]}>
+        <View ref={mark("about")} style={[column, { paddingVertical: wide ? 80 : 48, flexDirection: wide ? "row" : "column", alignItems: "center", gap: 48 }]}>
           <View style={{ flex: wide ? 1 : undefined, gap: 20 }}>
             {heading(c.aboutTag, c.aboutTitle)}
             <T variant="bodyL" style={{ color: theme.textMuted }}>{c.aboutText}</T>
@@ -499,7 +510,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Services */}
-        <View onLayout={mark("services")} style={{ backgroundColor: "#F5F6FA" }}>
+        <View ref={mark("services")} style={{ backgroundColor: "#F5F6FA" }}>
           <View style={[column, { gap: 32, paddingVertical: wide ? 80 : 48 }]}>
             {heading(c.servicesTag, c.servicesTitle, false, true)}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24 }}>
@@ -542,7 +553,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* How it works */}
-        <View onLayout={mark("how")} style={{ backgroundColor: theme.primary }}>
+        <View ref={mark("how")} style={{ backgroundColor: theme.primary }}>
           <View style={[column, { gap: 32, paddingVertical: wide ? 80 : 48 }]}>
             {heading(c.howTag, c.howTitle, true, true)}
             <View style={{ flexDirection: wide ? "row" : "column", gap: 24 }}>
@@ -561,7 +572,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Plans */}
-        <View onLayout={mark("plans")} style={[column, { gap: 32, paddingVertical: wide ? 80 : 48 }]}>
+        <View ref={mark("plans")} style={[column, { gap: 32, paddingVertical: wide ? 80 : 48 }]}>
           {heading(c.plansTag, c.plansTitle, false, true)}
           <View style={{ flexDirection: wide ? "row" : "column", gap: 24 }}>
             {c.planList.map((p, i) => {
@@ -582,7 +593,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Staff */}
-        <View onLayout={mark("team")} style={{ backgroundColor: "#F5F6FA" }}>
+        <View ref={mark("team")} style={{ backgroundColor: "#F5F6FA" }}>
           <View style={[column, { paddingVertical: wide ? 80 : 48, flexDirection: wide ? "row" : "column", alignItems: "center", gap: 48 }]}>
             <View style={{ flex: wide ? 1 : undefined, width: "100%", height: wide ? 400 : 240, overflow: "hidden", borderBottomWidth: 4, borderBottomColor: theme.cta }}>
               <Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", right: 0, top: 0, height: wide ? 400 : 240, width: (wide ? 400 : 240) * teamRatio }} />
@@ -606,7 +617,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Fleet */}
-        <View onLayout={mark("fleet")}>
+        <View ref={mark("fleet")}>
           <View style={[column, { paddingVertical: wide ? 80 : 48, flexDirection: wide ? "row" : "column", alignItems: "center", gap: 48 }]}>
             <View style={{ flex: wide ? 1 : undefined, gap: 18 }}>
               {heading(c.fleetTag, c.fleetTitle)}
@@ -640,7 +651,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         ) : null}
 
         {/* Fresh results: a dark band with a strip of photos */}
-        <View onLayout={mark("gallery")} style={{ backgroundColor: "#0A1640" }}>
+        <View ref={mark("gallery")} style={{ backgroundColor: "#0A1640" }}>
           <View style={[column, { paddingVertical: wide ? 80 : 48, gap: 36 }]}>
             <View style={{ flexDirection: wide ? "row" : "column", justifyContent: "space-between", alignItems: wide ? "flex-end" : "flex-start", gap: 16 }}>
               {heading(c.resultsTag, c.resultsTitle, true)}
@@ -660,7 +671,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Contact */}
-        <View onLayout={mark("contact")} style={{ backgroundColor: "#F5F6FA" }}>
+        <View ref={mark("contact")} style={{ backgroundColor: "#F5F6FA" }}>
           <View style={[column, { paddingVertical: wide ? 80 : 48, gap: 32 }]}>
             {heading(c.contactTag, c.contactTitle, false, true)}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 20 }}>
