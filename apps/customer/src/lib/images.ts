@@ -11,6 +11,10 @@ export const logo = require("../../assets/images/brand/petals-logo.png");
 export const siteTeam = require("../../assets/images/brand/site-team.jpg"); // staff on the right, space on the left
 export const siteFloral = require("../../assets/images/brand/site-floral.jpg");
 export const siteRoom = require("../../assets/images/brand/site-room.jpg");
+// Fleet photos from Pexels (see assets/images/services/CREDITS.md).
+export const fleetVans = require("../../assets/images/site/fleet-vans-pair.jpg");
+export const fleetRow = require("../../assets/images/site/fleet-vans-row.jpg");
+export const fleetKit = require("../../assets/images/site/fleet-van-kit.jpg");
 
 // Artwork from the design mockup (see assets/images/mockup/README.md).
 export const bannerCleaner = require("../../assets/images/mockup/home-banner-cleaner.webp");

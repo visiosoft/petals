@@ -74,7 +74,7 @@ export function SiteNav() {
     <View style={{ backgroundColor: theme.bg, borderBottomWidth: 1, borderBottomColor: theme.border }}>
       <View style={{ width: "100%", maxWidth: 1160, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 28, paddingHorizontal: 20, minHeight: 68 }}>
         <Pressable accessibilityRole="link" onPress={() => router.push("/home")}>
-          <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 146, height: 50 }} />
+          <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 200, height: 69 }} />
         </Pressable>
         <View style={{ flex: 1, flexDirection: "row", justifyContent: "center", gap: 28 }}>
           {links.map(([href, label]) => {

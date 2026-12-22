@@ -6,7 +6,7 @@ const url = (asset: unknown): string => {
   return typeof a === "string" ? a : a?.uri ?? a?.default ?? "";
 };
 
-const clip = url(require("../../assets/video/mop.mp4"));
+const clip = url(require("../../assets/video/hero.mp4"));
 const poster = url(serviceImage("deep-cleaning"));
 
 const CSS = `
