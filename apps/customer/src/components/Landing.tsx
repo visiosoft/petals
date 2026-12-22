@@ -4,11 +4,12 @@ import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
-import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom, siteTeam, statsDots } from "../lib/images";
+import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom, siteTeam } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
 import { beforeAfter } from "../lib/beforeAfter";
 import { BeforeAfter } from "./BeforeAfter";
 import { BookingPopup } from "./BookingPopup";
+import { Dots } from "./Dots";
 import { HeroVideo } from "./HeroVideo";
 import { useWide } from "./site";
 import { RatingBadges } from "./Trust";
@@ -487,7 +488,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
 
         {/* Counters: only facts about Petals that are true (the catalog, the plans, the two languages, the four promises) */}
         <View style={{ backgroundColor: "#07102E", overflow: "hidden" }}>
-          <Image source={statsDots} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
+          <Dots />
           <View style={[column, { paddingVertical: 48, flexDirection: "row", flexWrap: "wrap", rowGap: 28 }]}>
             {([
               ["apps-outline", services.length || 24, c.statServices],
@@ -554,6 +555,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
 
         {/* How it works */}
         <View ref={mark("how")} style={{ backgroundColor: theme.primary }}>
+          <Dots />
           <View style={[column, { gap: 32, paddingVertical: wide ? 80 : 48 }]}>
             {heading(c.howTag, c.howTitle, true, true)}
             <View style={{ flexDirection: wide ? "row" : "column", gap: 24 }}>
@@ -652,6 +654,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
 
         {/* Fresh results: a dark band with a strip of photos */}
         <View ref={mark("gallery")} style={{ backgroundColor: "#0A1640" }}>
+          <Dots />
           <View style={[column, { paddingVertical: wide ? 80 : 48, gap: 36 }]}>
             <View style={{ flexDirection: wide ? "row" : "column", justifyContent: "space-between", alignItems: wide ? "flex-end" : "flex-start", gap: 16 }}>
               {heading(c.resultsTag, c.resultsTitle, true)}
@@ -699,13 +702,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
 
         {/* Footer: round logo badge on the top edge, four columns, copyright bar */}
         <View style={{ backgroundColor: "#07102E", marginTop: 60 }}>
-          {wide ? (
-            <>
-              <Icon name="sparkles" size={90} color="rgba(255,255,255,0.05)" />
-              <View style={{ position: "absolute", right: 30, top: 150 }}><Icon name="sparkles" size={120} color="rgba(255,255,255,0.05)" /></View>
-              <View style={{ position: "absolute", left: 60, bottom: 90 }}><Icon name="sparkles" size={60} color="rgba(255,255,255,0.05)" /></View>
-            </>
-          ) : null}
+          <Dots />
           <View style={{ position: "absolute", top: 0, left: 0, right: 0, alignItems: "center", zIndex: 2 }}>
             <View style={{ marginTop: -92, width: 184, height: 184, borderRadius: 999, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 16 }}>
               <Image source={logo} resizeMode="contain" accessibilityLabel="Petals" style={{ width: 160, height: 70 }} />
