@@ -8,7 +8,8 @@ import { eq } from "drizzle-orm";
 import { AppError } from "../lib/errors";
 import { requireAuth } from "../modules/auth/middleware";
 import { verifyAccessToken } from "../modules/auth/session.service";
-import { referralDiscountFor } from "../modules/bookings/booking.service";
+import { bookingDetail, createBooking, findOrCreateCustomer, referralDiscountFor } from "../modules/bookings/booking.service";
+import { saveAddress } from "../modules/customers/customer.service";
 import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
 import { dayCapacity, firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
@@ -106,6 +107,30 @@ export function publicRoutes(ctx: AppContext): Router {
     const [row] = await ctx.db.insert(consultationRequests).values(input).returning({ id: consultationRequests.id });
     ctx.logger.info({ id: row!.id }, "consultation request received");
     res.status(201).json({ ok: true });
+  });
+
+  // TESTING ONLY: book from the website without the SMS code. Switched off in production
+  // (NODE_ENV=production), where the code step in the pop-up is required again.
+  const guestSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().min(7).max(30),
+    address: z.object({ line1: z.string().trim().min(3).max(300), city: z.string().trim().max(60).optional(), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+    serviceId: z.string().uuid(),
+    startAt: z.coerce.date(),
+    cleaners: z.number().int().min(1).max(10).optional(),
+    durationMin: z.number().int().min(30).max(16 * 60).optional(),
+    units: z.number().int().min(1).max(50).optional(),
+    bringSupplies: z.boolean().optional(),
+    bedrooms: z.number().int().min(0).max(20).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  });
+  r.post("/v1/guest-bookings", async (req, res) => {
+    if (ctx.config.isProd) throw new AppError(404, "not_found", "Not found");
+    const { name, phone, address, ...rest } = guestSchema.parse(req.body);
+    const customer = await findOrCreateCustomer(ctx, phone, name);
+    const saved = await saveAddress(ctx, { userId: customer.id }, { label: "Home", area: "", propertyType: "apartment", bedrooms: rest.bedrooms ?? null, isDefault: true, ...address });
+    const { booking, checkoutUrl } = await createBooking(ctx, { ...rest, propertyType: "apartment", addressId: saved.id, frequency: "once", payment: "card", customerId: customer.id, createdBy: { id: customer.id, role: "customer" } });
+    res.status(201).json({ booking: await bookingDetail(ctx, booking, { role: "customer", id: customer.id }), checkoutUrl });
   });
 
   r.get("/v1/availability", async (req, res) => {

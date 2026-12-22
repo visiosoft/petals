@@ -7,6 +7,9 @@ import { useCatalog } from "../hooks/useCatalog";
 import { clockTime, dayParts } from "../lib/dates";
 import type { Availability, CreateBookingResult, Quote } from "../lib/types";
 
+/** TESTING: false = book without the SMS code (the server only allows this outside production). Set true to require the code again. */
+const REQUIRE_CODE = false;
+
 type Lang = "en" | "es";
 type Mode = "menu" | "consult" | "book";
 
@@ -56,7 +59,7 @@ const COPY = {
     confirm: "Confirm booking",
     working: "Please wait…",
     bookedTitle: "You are booked!",
-    bookedText: "Your request is in. Pay now to secure your time, or pay later from your bookings.",
+    bookedText: "Your booking is in. Pay now to secure your time, or we will contact you to confirm.",
     payNow: "Pay now",
     myBookings: "Go to my bookings",
     errPhone: "Enter a valid US phone number.",
@@ -109,7 +112,7 @@ const COPY = {
     confirm: "Confirmar reserva",
     working: "Espera…",
     bookedTitle: "¡Reserva lista!",
-    bookedText: "Tu solicitud está dentro. Paga ahora para asegurar tu horario, o después desde tus reservas.",
+    bookedText: "Tu reserva está dentro. Paga ahora para asegurar tu horario, o te contactaremos para confirmar.",
     payNow: "Pagar ahora",
     myBookings: "Ir a mis reservas",
     errPhone: "Ingresa un teléfono de EE. UU. válido.",
@@ -206,7 +209,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
   const [code, setCode] = useState("");
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
-  const [result, setResult] = useState<{ checkoutUrl: string | null; session: SessionResult } | null>(null);
+  const [result, setResult] = useState<{ checkoutUrl: string | null; session: SessionResult | null } | null>(null);
 
   const bookable = useMemo(() => services.filter((s) => s.category === "home"), [services]);
   const service = services.find((s) => s.id === serviceId);
@@ -284,6 +287,33 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
       const res = await api.requestOtp({ phone: p, role: "customer", locale: lang });
       setCodeSentTo(p);
       if (res.devCode) setCode(res.devCode);
+    } catch (e) {
+      setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function bookAsGuest() {
+    if (name.trim().length < 2) return setError(c.errName);
+    const p = normalizePhone(bPhone);
+    if (!p) return setError(c.errPhone);
+    if (street.trim().length < 3 || !service || !startAt) return setError(c.errAddress);
+    setBusy(true);
+    setError(null);
+    try {
+      const where = await geocode(street.trim());
+      if (!where) return setError(c.errAddress);
+      const booked = await api.post<CreateBookingResult>("/v1/guest-bookings", {
+        name: name.trim(),
+        phone: p,
+        address: { line1: street.trim(), lat: where.lat, lng: where.lng },
+        serviceId: service.id,
+        startAt,
+        ...(perUnit ? { units: 1 } : { cleaners: 1, durationMin, bringSupplies: supplies }),
+        bedrooms,
+      });
+      setResult({ checkoutUrl: booked.checkoutUrl, session: null });
     } catch (e) {
       setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
     } finally {
@@ -446,9 +476,11 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
                   </>
                 ) : null}
                 <ErrorBanner message={error} />
-                {codeSentTo
-                  ? btn(busy ? c.working : c.confirm, () => void confirm(), "gold", { disabled: busy || code.length !== 6 })
-                  : btn(busy ? c.working : c.sendCode, () => void sendCode(), "gold", { disabled: busy || !startAt || !service })}
+                {!REQUIRE_CODE
+                  ? btn(busy ? c.working : c.confirm, () => void bookAsGuest(), "gold", { disabled: busy || !startAt || !service })
+                  : codeSentTo
+                    ? btn(busy ? c.working : c.confirm, () => void confirm(), "gold", { disabled: busy || code.length !== 6 })
+                    : btn(busy ? c.working : c.sendCode, () => void sendCode(), "gold", { disabled: busy || !startAt || !service })}
               </>
             ) : null}
 
@@ -456,7 +488,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
               <>
                 <T variant="bodyM" muted>{c.bookedText}</T>
                 {result.checkoutUrl ? btn(c.payNow, () => void Linking.openURL(result.checkoutUrl!), "gold") : null}
-                {btn(c.myBookings, () => { onSignedIn?.(); void completeSignIn(result.session); }, result.checkoutUrl ? "outline" : "gold")}
+                {result.session ? btn(c.myBookings, () => { onSignedIn?.(); void completeSignIn(result.session!); }, result.checkoutUrl ? "outline" : "gold") : btn(c.done, onClose, result.checkoutUrl ? "outline" : "gold")}
               </>
             ) : null}
           </ScrollView>
