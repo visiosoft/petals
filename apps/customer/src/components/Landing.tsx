@@ -1,9 +1,10 @@
+import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
-import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom, siteTeam } from "../lib/images";
+import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom, siteTeam, statsDots } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
 import { beforeAfter } from "../lib/beforeAfter";
 import { BeforeAfter } from "./BeforeAfter";
@@ -275,7 +276,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   const column = { width: "100%", maxWidth: 1160, alignSelf: "center", paddingHorizontal: 20 } as const;
   const ink = theme.primary;
 
-  const button = (label: string, onPress: () => void, tone: "gold" | "navy" | "outline" | "light" = "gold", icon?: IconName) => {
+  const button = (label: string, onPress: () => void, tone: "gold" | "navy" | "outline" | "light" = "gold", icon?: IconName, font?: "roboto") => {
     const look = {
       gold: { bg: theme.cta, fg: theme.onCta, border: theme.cta },
       navy: { bg: theme.primary, fg: "#FFFFFF", border: theme.primary },
@@ -288,7 +289,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         onPress={onPress}
         style={{ minHeight: 52, flexDirection: "row", gap: 10, justifyContent: "center", alignItems: "center", paddingHorizontal: 28, borderRadius: 999, borderWidth: 1.5, borderColor: look.border, backgroundColor: look.bg }}
       >
-        <T variant="button" style={{ color: look.fg }}>{label}</T>
+        <T variant="button" style={[{ color: look.fg }, font ? { fontFamily: font } : null]}>{label}</T>
         {icon ? <Icon name={icon} size={18} color={look.fg} /> : null}
       </Pressable>
     );
@@ -297,7 +298,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   /** A small gold label, a big left-aligned heading. */
   const heading = (tag: string, title: string, light?: boolean, center?: boolean) => (
     <View style={{ gap: 10, maxWidth: 620, alignSelf: center ? "center" : "flex-start", alignItems: center ? "center" : "flex-start" }}>
-      <T variant="bodyM" style={{ color: theme.cta, fontWeight: "600" }}>— {tag} —</T>
+      <T variant="bodyM" style={{ color: theme.cta, fontWeight: "500" }}>— {tag} —</T>
       <T variant="h1" style={{ color: light ? "#FFFFFF" : ink, fontSize: wide ? 38 : 30, lineHeight: wide ? 48 : 38, textAlign: center ? "center" : "left" }}>{title}</T>
     </View>
   );
@@ -307,7 +308,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
       <Icon name={icon} size={34} color={theme.cta} />
       <View>
         <T variant="caption" muted>{small}</T>
-        <T variant="bodyM" style={{ color: ink, fontWeight: "700" }}>{big}</T>
+        <T variant="bodyM" style={{ color: ink, fontWeight: "700", fontSize: 18, fontFamily: "heading" }}>{big}</T>
       </View>
     </Pressable>
   );
@@ -365,7 +366,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
                         onPress={() => (kids ? setOpen(isOpen ? null : label) : go(key))}
                         style={{ minHeight: 64, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 18, borderBottomWidth: 3, borderBottomColor: key === "top" ? theme.cta : "transparent", opacity: soon ? 0.55 : 1 }}
                       >
-                        <T variant="bodyM" style={{ color: ink, fontWeight: "600", fontSize: 15 }}>{label}</T>
+                        <T variant="bodyM" style={{ color: ink, fontWeight: "600", fontSize: 15, fontFamily: "heading" }}>{label}</T>
                         {kids ? <Icon name={isOpen ? "chevron-up" : "chevron-down"} size={14} color={theme.cta} /> : null}
                         {soon ? <T variant="caption" style={{ color: theme.cta, fontWeight: "700", fontSize: 9 }}>{c.soon}</T> : null}
                       </Pressable>
@@ -373,7 +374,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
                         <View style={{ position: "absolute", top: 64, left: 0, minWidth: 220, paddingVertical: 10, backgroundColor: "#FFFFFF", borderTopWidth: 3, borderTopColor: theme.cta, shadowColor: "#0B1F5B", shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 14 } }}>
                           {kids.map(([kl, kk]) => (
                             <Pressable key={kk} accessibilityRole="link" onPress={() => { setOpen(null); go(kk); }} style={{ paddingHorizontal: 22, paddingVertical: 12 }}>
-                              <T variant="bodyM" style={{ color: ink, fontWeight: "600", fontSize: 14 }}>{kl}</T>
+                              <T variant="bodyM" style={{ color: ink, fontWeight: "500", fontSize: 14, fontFamily: "heading" }}>{kl}</T>
                             </Pressable>
                           ))}
                         </View>
@@ -413,14 +414,14 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
               <T aria-hidden style={{ position: "absolute", left: 10, bottom: -40, fontSize: 280, lineHeight: 300, fontFamily: "Poppins_800ExtraBold", color: "#EAECF3" }}>Petals</T>
             ) : null}
             <View style={{ gap: 18, width: wide ? "48%" : "100%" }}>
-              <T variant="bodyM" style={{ color: ink, fontWeight: "700" }}>{c.tagline}</T>
-              <T variant="display" style={{ color: ink, fontSize: wide ? 58 : 36, lineHeight: wide ? 70 : 44 }}>
-                {c.title} <T variant="display" style={{ color: theme.cta, fontSize: wide ? 58 : 36, lineHeight: wide ? 70 : 44 }}>{c.titleAccent}</T>
+              <T variant="bodyL" style={{ color: ink, fontFamily: "roboto", fontWeight: "700", fontSize: 20, lineHeight: 25 }}>{c.tagline}</T>
+              <T variant="display" style={{ color: ink, fontWeight: "400", fontSize: wide ? 58 : 36, lineHeight: wide ? 70 : 44 }}>
+                {c.title} <T variant="display" style={{ color: theme.cta, fontWeight: "700", fontSize: wide ? 58 : 36, lineHeight: wide ? 70 : 44 }}>{c.titleAccent}</T>
               </T>
-              <T variant="bodyL" style={{ color: theme.textMuted, maxWidth: 440 }}>{c.lead}</T>
+              <T variant="bodyL" style={{ color: theme.textMuted, maxWidth: 440, fontFamily: "roboto" }}>{c.lead}</T>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 6 }}>
-                {button(c.book, onStart, "gold", "calendar-outline")}
-                {button(c.explore, () => go("services"), "navy", "arrow-forward")}
+                {button(c.book, onStart, "gold", "calendar-outline", "roboto")}
+                {button(c.explore, () => go("services"), "navy", "arrow-forward", "roboto")}
               </View>
             </View>
           </View>
@@ -444,7 +445,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
             <View style={{ gap: 12, marginTop: 4 }}>
               {(["trust.id.title", "trust.photos.title", "trust.live.title", "trust.price.title"] as const).map((key) => (
                 <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Icon name="checkmark" size={20} color={theme.cta} />
+                  <FontAwesome name="check" size={17} color={theme.cta} />
                   <T variant="bodyM" style={{ color: ink, fontWeight: "500" }}>{tr.t(key)}</T>
                 </View>
               ))}
@@ -474,7 +475,8 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
         </View>
 
         {/* Counters: only facts about Petals that are true (the catalog, the plans, the two languages, the four promises) */}
-        <View style={{ backgroundColor: "#07102E" }}>
+        <View style={{ backgroundColor: "#07102E", overflow: "hidden" }}>
+          <Image source={statsDots} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
           <View style={[column, { paddingVertical: 48, flexDirection: "row", flexWrap: "wrap", rowGap: 28 }]}>
             {([
               ["apps-outline", services.length || 24, c.statServices],
@@ -611,7 +613,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
               <T variant="bodyL" style={{ color: theme.textMuted }}>{c.fleetText}</T>
               {c.fleetPoints.map((p) => (
                 <View key={p} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Icon name="checkmark" size={20} color={theme.cta} />
+                  <FontAwesome name="check" size={17} color={theme.cta} />
                   <T variant="bodyM" style={{ color: ink, fontWeight: "500" }}>{p}</T>
                 </View>
               ))}

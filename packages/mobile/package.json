@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/poppins": "^0.4.1",
+    "@expo-google-fonts/roboto": "^0.4.2",
     "@expo-google-fonts/roboto-slab": "^0.4.2",
     "@expo-google-fonts/rubik": "^0.4.2",
     "@petals/api-client": "workspace:*",

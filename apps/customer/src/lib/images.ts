@@ -11,6 +11,7 @@ export const logo = require("../../assets/images/brand/petals-logo.png");
 export const siteTeam = require("../../assets/images/brand/site-team.jpg"); // staff on the right, space on the left
 export const siteFloral = require("../../assets/images/brand/site-floral.jpg");
 export const siteRoom = require("../../assets/images/brand/site-room.jpg");
+export const statsDots = require("../../assets/images/brand/stats-dots.jpg"); // navy halftone wave and globe behind the counters
 // Fleet photos from Pexels (see assets/images/services/CREDITS.md).
 export const fleetVans = require("../../assets/images/site/fleet-vans-pair.jpg");
 export const fleetRow = require("../../assets/images/site/fleet-vans-row.jpg");

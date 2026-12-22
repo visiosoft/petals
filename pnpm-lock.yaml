@@ -78,6 +78,9 @@ importers:
       '@expo-google-fonts/poppins':
         specifier: ^0.4.1
         version: 0.4.1
+      '@expo-google-fonts/roboto':
+        specifier: ^0.4.2
+        version: 0.4.3
       '@expo-google-fonts/roboto-slab':
         specifier: ^0.4.2
         version: 0.4.2
@@ -409,6 +412,9 @@ importers:
       '@expo-google-fonts/poppins':
         specifier: ^0.4.1
         version: 0.4.1
+      '@expo-google-fonts/roboto':
+        specifier: ^0.4.2
+        version: 0.4.3
       '@expo-google-fonts/roboto-slab':
         specifier: ^0.4.2
         version: 0.4.2
@@ -1339,6 +1345,9 @@ packages:
 
   '@expo-google-fonts/roboto-slab@0.4.2':
     resolution: {integrity: sha512-dT4K0ut4Y0uU5VJJ/PQjDKO8tZZXBkhiO3/WOhxqQy7LWRFXlWFWaMlpXLi3HUSDG7nkoSD2+MJWA6lDnPk7MQ==}
+
+  '@expo-google-fonts/roboto@0.4.3':
+    resolution: {integrity: sha512-kX3wmpmu06fN1yOwYWMdjYJWNUYW6xUiAGeHbvPzzSEb3A3j23JelQ3tAgwQNKgEKRq6wtMmzixy2r7y9c8dsA==}
 
   '@expo-google-fonts/rubik@0.4.2':
     resolution: {integrity: sha512-WJtpQEw4lDKjCVnVIBF9qiZn+BTOB3juWvSchpZ+mnHFFV0gh4PyOvLLJCOMmKVgSj/pzFDtNe4apqexrD0+pA==}
@@ -5421,6 +5430,8 @@ snapshots:
   '@expo-google-fonts/poppins@0.4.1': {}
 
   '@expo-google-fonts/roboto-slab@0.4.2': {}
+
+  '@expo-google-fonts/roboto@0.4.3': {}
 
   '@expo-google-fonts/rubik@0.4.2': {}
 

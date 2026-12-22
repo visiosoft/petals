@@ -16,6 +16,8 @@ import { Rubik_400Regular } from "@expo-google-fonts/rubik/400Regular";
 import { Rubik_500Medium } from "@expo-google-fonts/rubik/500Medium";
 import { Rubik_600SemiBold } from "@expo-google-fonts/rubik/600SemiBold";
 import { Rubik_700Bold } from "@expo-google-fonts/rubik/700Bold";
+import { Roboto_400Regular } from "@expo-google-fonts/roboto/400Regular";
+import { Roboto_700Bold } from "@expo-google-fonts/roboto/700Bold";
 
 /**
  * The app font: Roboto Slab (the GoWash look).
@@ -35,6 +37,9 @@ type Weight = keyof typeof FAMILY;
 /** The customer website: Poppins for headings and buttons, Rubik for everything else. */
 const POPPINS = { 400: "Poppins_400Regular", 500: "Poppins_500Medium", 600: "Poppins_600SemiBold", 700: "Poppins_700Bold", 800: "Poppins_800ExtraBold" } as const;
 const RUBIK = { 400: "Rubik_400Regular", 500: "Rubik_500Medium", 600: "Rubik_600SemiBold", 700: "Rubik_700Bold", 800: "Rubik_700Bold" } as const;
+
+/** The website's hero text and buttons. Ask for it with fontFamily "roboto". */
+const ROBOTO = { 400: "Roboto_400Regular", 500: "Roboto_400Regular", 600: "Roboto_700Bold", 700: "Roboto_700Bold", 800: "Roboto_700Bold" } as const;
 
 export type FontDesign = "classic" | "site";
 let design: FontDesign = "classic";
@@ -65,7 +70,11 @@ export function withFont(style: StyleProp<TextStyle>): TextStyle {
   const { fontWeight, ...rest } = flat;
   const w = weightOf(fontWeight);
   // A style asks for the heading font with fontFamily "heading" (see textStyle).
-  const family = flat.fontFamily === "heading" ? (design === "site" ? POPPINS[w] : FAMILY[w]) : flat.fontFamily ?? (design === "site" ? RUBIK[w] : FAMILY[w]);
+  const site = design === "site";
+  let family: string;
+  if (flat.fontFamily === "heading") family = site ? POPPINS[w] : FAMILY[w];
+  else if (flat.fontFamily === "roboto") family = site ? ROBOTO[w] : FAMILY[w];
+  else family = flat.fontFamily ?? (site ? RUBIK[w] : FAMILY[w]);
   return { ...rest, fontFamily: family };
 }
 
@@ -82,6 +91,8 @@ export function useAppFonts(which: FontDesign = "classic"): boolean {
           [RUBIK[500]]: Rubik_500Medium,
           [RUBIK[600]]: Rubik_600SemiBold,
           [RUBIK[700]]: Rubik_700Bold,
+          [ROBOTO[400]]: Roboto_400Regular,
+          [ROBOTO[700]]: Roboto_700Bold,
         }
       : {
           [FAMILY[400]]: RobotoSlab_400Regular,
