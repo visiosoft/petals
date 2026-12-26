@@ -6,9 +6,10 @@ import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
 import { fleetKit, fleetRow, fleetVans, logo, serviceImage, siteFloral, siteRoom, siteTeam } from "../lib/images";
 import { serviceIcon } from "../lib/serviceIcon";
-import { beforeAfter } from "../lib/beforeAfter";
+import { beforeAfterJobs } from "../lib/beforeAfter";
 import { BeforeAfter } from "./BeforeAfter";
 import { BookingPopup } from "./BookingPopup";
+import { CustomerRemarks } from "./CustomerRemarks";
 import { Dots } from "./Dots";
 import { HeroVideo } from "./HeroVideo";
 import { useWide } from "./site";
@@ -51,7 +52,7 @@ const COPY = {
     statPromises: "Promises on every booking",
     baTag: "See the difference",
     baTitle: "Before and after, in one move",
-    baText: "Slide across the photo: left shows the clean home, right shows how it started.",
+    baText: "Slide across the photo: left shows how it started, right shows the clean result.",
     baBefore: "Before",
     baAfter: "After",
     resultsTag: "Fresh results",
@@ -146,7 +147,7 @@ const COPY = {
     statPromises: "Promesas en cada reserva",
     baTag: "Mira la diferencia",
     baTitle: "Antes y después, de un vistazo",
-    baText: "Desliza sobre la foto: a la izquierda ves el hogar limpio, a la derecha cómo estaba.",
+    baText: "Desliza sobre la foto: a la izquierda ves cómo estaba, a la derecha el resultado limpio.",
     baBefore: "Antes",
     baAfter: "Después",
     resultsTag: "Resultados",
@@ -261,6 +262,8 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
   /** "Book now" opens a pop-up on this same page instead of leaving it. */
   const [bookOpen, setBookOpen] = useState(false);
   const [popupMode, setPopupMode] = useState<"menu" | "consult">("menu");
+  const [jobIndex, setJobIndex] = useState(0);
+  const job = beforeAfterJobs[jobIndex];
   const onStart = () => { setPopupMode("menu"); setBookOpen(true); };
   const openConsult = () => { setPopupMode("consult"); setBookOpen(true); };
   const sections = useRef<Record<string, ComponentRef<typeof View> | null>>({});
@@ -641,14 +644,23 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
           </View>
         </View>
 
-        {/* Before and after slider: only shown once real photos are set in lib/beforeAfter.ts */}
-        {beforeAfter ? (
+        {/* Before and after portfolio: only shown once real jobs are listed in lib/beforeAfter.ts */}
+        {job ? (
           <View style={[column, { paddingBottom: wide ? 80 : 48, gap: 28 }]}>
             {heading(c.baTag, c.baTitle, false, true)}
             <T variant="bodyL" style={{ color: theme.textMuted, textAlign: "center", alignSelf: "center", maxWidth: 560 }}>{c.baText}</T>
             <View style={{ width: "100%", maxWidth: 900, alignSelf: "center" }}>
-              <BeforeAfter before={beforeAfter.before} after={beforeAfter.after} height={wide ? 520 : 300} labels={{ before: c.baBefore, after: c.baAfter }} />
+              <BeforeAfter key={jobIndex} before={job.before} after={job.after} height={wide ? 520 : 300} labels={{ before: c.baBefore, after: c.baAfter }} />
             </View>
+            {beforeAfterJobs.length > 1 ? (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "center" }}>
+                {beforeAfterJobs.map((j, i) => (
+                  <Pressable key={j.title} accessibilityRole="button" accessibilityState={{ selected: i === jobIndex }} onPress={() => setJobIndex(i)} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 20, borderRadius: 999, borderWidth: 1.5, borderColor: theme.primary, backgroundColor: i === jobIndex ? theme.primary : "transparent" }}>
+                    <T variant="bodyM" style={{ color: i === jobIndex ? "#FFFFFF" : ink, fontWeight: "600" }}>{tr.pick(j.title, j.titleEs)}</T>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -672,6 +684,9 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
             </View>
           </View>
         </View>
+
+        {/* Google rating and customer remarks, both entered in the admin panel */}
+        <CustomerRemarks es={tr.locale === "es"} wide={wide} />
 
         {/* Contact */}
         <View ref={mark("contact")} style={{ backgroundColor: "#F5F6FA" }}>

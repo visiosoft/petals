@@ -1,8 +1,10 @@
 /**
- * The before and after photos for the website's slider. They must show the SAME room from the
- * same spot: first as it was, then after the clean. Put the two files in assets/images/before-after/
- * and replace `null` with, for example:
- *   { before: require("../../assets/images/before-after/before.jpg"), after: require("../../assets/images/before-after/after.jpg") }
- * While this is null, the slider section is not shown.
+ * The before and after jobs for the website's portfolio slider. Only Petals' own work goes here:
+ * each pair must show the SAME spot, first as it was, then after the clean. Put the files in
+ * assets/images/before-after/ and add one line per job, for example:
+ *   { title: "Sofa area", titleEs: "Sala", before: require("../../assets/images/before-after/sofa-before.jpg"), after: require("../../assets/images/before-after/sofa-after.jpg") },
+ * While the list is empty, the section is not shown.
  */
-export const beforeAfter: { before: number; after: number } | null = null;
+export type BeforeAfterJob = { title: string; titleEs: string; before: number; after: number };
+
+export const beforeAfterJobs: BeforeAfterJob[] = [];
