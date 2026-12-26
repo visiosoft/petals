@@ -8,7 +8,7 @@ import { useT } from "../lib/i18n";
 import { offerScreen, useWork } from "../lib/work";
 import { SosButton, useCountdown } from "../components/common";
 
-const DARK = { bg: "#0B1413", cell: "#1E2B29", text: "#F4F6F5", muted: "#A3B1AE", accent: "#5EEAD4", line: "#33504A" };
+const DARK = { bg: "#0B1020", cell: "#1E2747", text: "#F4F5FA", muted: "#A3AAC4", accent: "#9DB2F5", line: "#33407A" };
 const OFFER_SECONDS = 30;
 
 function Cell({ icon, label, value }: { icon: IconName; label: string; value: string }) {
@@ -180,13 +180,13 @@ export default function OfferScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: DARK.bg },
-  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#173530" },
-  hero: { alignItems: "center", gap: 4, backgroundColor: "#16211F", borderRadius: 28, padding: 20 },
+  onlinePill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#1E2747" },
+  hero: { alignItems: "center", gap: 4, backgroundColor: "#141B34", borderRadius: 28, padding: 20 },
   ring: { width: 120, height: 120, borderRadius: 60, borderWidth: 8, alignItems: "center", justifyContent: "center" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   cell: { backgroundColor: DARK.cell, borderRadius: 20, padding: 14, gap: 4, flexGrow: 1, flexBasis: "45%" },
-  cellIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: "#173530", alignItems: "center", justifyContent: "center", marginBottom: 4 },
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#173530", alignItems: "center", justifyContent: "center" },
+  cellIcon: { width: 32, height: 32, borderRadius: 12, backgroundColor: "#1E2747", alignItems: "center", justifyContent: "center", marginBottom: 4 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#1E2747", alignItems: "center", justifyContent: "center" },
   btn: { minHeight: 58, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   decline: { borderWidth: 1.5, borderColor: DARK.line },
 });

@@ -68,6 +68,8 @@ export interface Slot {
 
 export interface Availability {
   days: string[];
+  /** With freeDays=1: the most cleaners free at any time of each day. */
+  dayFree?: Record<string, number>;
   date: string;
   slots: Slot[];
 }
@@ -155,6 +157,9 @@ export interface BookingDetail {
   units: number | null;
   propertyType: string | null;
   bedrooms: number | null;
+  bathrooms?: number | null;
+  sqft?: number | null;
+  extraServices?: { serviceId: string; nameEn: string; nameEs: string }[];
   bringSupplies: boolean;
   notes: string | null;
   address: { label?: string; line1?: string; area?: string; city?: string; accessNotes?: string | null; lat: number; lng: number };

@@ -370,6 +370,9 @@ export const bookings = pgTable(
     lng: doublePrecision().notNull(),
     propertyType: text(),
     bedrooms: integer(),
+    bathrooms: integer(),
+    /** Interior size in square feet, if the customer or phone agent gave it. */
+    sqft: integer(),
     units: integer(),
     cleaners: integer().notNull().default(1),
     durationMin: integer().notNull(),
@@ -427,6 +430,28 @@ export const bookingAddons = pgTable(
     extraMinutes: integer().notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.bookingId, t.addonId] })],
+);
+
+/**
+ * The extra services of a booking that has more than one. The booking's own columns describe the first
+ * service and the total length and price; each row here is one more service (position 1, 2…) with its own
+ * units or hours, so the whole order still prices, schedules and pays out as a single booking.
+ */
+export const bookingServices = pgTable(
+  "booking_services",
+  {
+    bookingId: uuid().notNull().references(() => bookings.id, { onDelete: "cascade" }),
+    serviceId: uuid().notNull().references(() => services.id),
+    position: integer().notNull(),
+    nameEn: text().notNull(),
+    nameEs: text().notNull(),
+    units: integer(),
+    durationMin: integer().notNull(),
+    bringSupplies: boolean().notNull().default(false),
+    subtotalFils: integer().notNull(),
+    partnerPayFils: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId, t.serviceId] })],
 );
 
 export const bookingEvents = pgTable(
@@ -904,3 +929,23 @@ export type Addon = typeof addons.$inferSelect;
 export type Zone = typeof zones.$inferSelect;
 export type PartnerProfile = typeof partnerProfiles.$inferSelect;
 export type Issue = typeof issues.$inferSelect;
+
+// ── Consultation requests from the public website ───────────────────────────
+export const consultationRequests = pgTable(
+  "consultation_requests",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    phone: text().notNull(),
+    email: text(),
+    /** Free text: the service the visitor is interested in. */
+    service: text(),
+    bestTime: text(),
+    message: text(),
+    status: text().notNull().default("new"),
+    handledNote: text(),
+    ...timestamps,
+  },
+  (t) => [index("consultation_requests_status_idx").on(t.status, t.createdAt)],
+);
+export type ConsultationRequest = typeof consultationRequests.$inferSelect;

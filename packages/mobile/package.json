@@ -8,21 +8,25 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@expo-google-fonts/poppins": "^0.4.1",
+    "@expo-google-fonts/roboto": "^0.4.2",
+    "@expo-google-fonts/roboto-slab": "^0.4.2",
+    "@expo-google-fonts/rubik": "^0.4.2",
     "@petals/api-client": "workspace:*",
     "@petals/i18n": "workspace:*",
     "@petals/shared": "workspace:*",
     "@petals/tokens": "workspace:*"
   },
   "peerDependencies": {
+    "@expo-google-fonts/plus-jakarta-sans": "*",
     "@expo/vector-icons": "*",
-    "expo-linear-gradient": "*",
     "expo-constants": "*",
+    "expo-font": "*",
+    "expo-linear-gradient": "*",
     "expo-localization": "*",
     "expo-secure-store": "*",
     "react": "*",
     "react-native": "*",
-    "react-native-safe-area-context": "*",
-    "@expo-google-fonts/plus-jakarta-sans": "*",
-    "expo-font": "*"
+    "react-native-safe-area-context": "*"
   }
 }

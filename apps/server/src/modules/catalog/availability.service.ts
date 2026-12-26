@@ -67,12 +67,24 @@ export function worksAt(p: PartnerProfile, start: Date, durationMin: number, zon
   return true;
 }
 
+/** Partners who do the first service and every extra one (a multi-service visit is done by one team). */
+export async function eligibleForAll(ctx: AppContext, firstSlug: string, extraServiceIds: string[], onDate: string) {
+  let pool = await eligiblePartners(ctx, firstSlug, onDate);
+  if (!extraServiceIds.length) return pool;
+  const extra = await ctx.db.select({ slug: services.slug }).from(services).where(inArray(services.id, extraServiceIds));
+  for (const e of extra) {
+    const ok = new Set((await eligiblePartners(ctx, e.slug, onDate)).map((p) => p.userId));
+    pool = pool.filter((p) => ok.has(p.userId));
+  }
+  return pool;
+}
+
 /** Bookable start times for a day, with how many cleaners are free and any price hint (e.g. "−10%"). */
-export async function slotsForDay(ctx: AppContext, input: { serviceId: string; date: string; durationMin: number; cleaners: number; zoneId: string | null }) {
+export async function slotsForDay(ctx: AppContext, input: { serviceId: string; date: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
   const service = await ctx.db.query.services.findFirst({ where: eq(services.id, input.serviceId) });
   if (!service) throw new AppError(404, "not_found", "Service not found");
   const [slotCfg, bookingCfg] = await Promise.all([getSetting(ctx, "slots"), getSetting(ctx, "booking")]);
-  const partners = await eligiblePartners(ctx, service.slug, input.date);
+  const partners = await eligibleForAll(ctx, service.slug, input.extraServiceIds ?? [], input.date);
   const noPartnersYet = partners.length === 0;
   const rules = await ctx.db.select().from(timeRules).where(eq(timeRules.active, true));
   const earliest = addMinutes(ctx.now(), bookingCfg.minLeadHours * 60);
@@ -106,6 +118,22 @@ export async function slotsForDay(ctx: AppContext, input: { serviceId: string; d
     });
   }
   return { date: input.date, slots: result };
+}
+
+/** For each of `days`, the most field staff free at any bookable start time of that day. */
+export async function dayCapacity(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
+  const out: Record<string, number> = {};
+  for (const d of days) {
+    const { slots } = await slotsForDay(ctx, { ...input, date: d });
+    out[d] = slots.reduce((best, s) => (s.tooSoon ? best : Math.max(best, s.free)), 0);
+  }
+  return out;
+}
+
+/** Which of `days` have at least one start time with enough free field staff for the whole visit. */
+export async function freeDaysOf(ctx: AppContext, days: string[], input: { serviceId: string; durationMin: number; cleaners: number; zoneId: string | null; extraServiceIds?: string[] }) {
+  const free = await dayCapacity(ctx, days, input);
+  return days.filter((d) => (free[d] ?? 0) >= input.cleaners);
 }
 
 /** The first of `days` that still has a start time far enough ahead. */

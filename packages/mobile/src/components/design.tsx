@@ -191,9 +191,9 @@ export function StickyCTA({ label, onPress, total, totalLabel, loading, disabled
             accessibilityState={{ disabled: !!inactive, busy: !!loading }}
             disabled={inactive}
             onPress={onPress}
-            style={({ pressed }) => [styles.ctaBtn, { backgroundColor: theme.primary, opacity: inactive ? 0.5 : pressed ? 0.88 : 1 }]}
+            style={({ pressed }) => [styles.ctaBtn, { backgroundColor: theme.cta, opacity: inactive ? 0.5 : pressed ? 0.88 : 1 }]}
           >
-            <T variant="button" style={{ color: theme.onPrimary, fontSize: 16 }}>{loading ? "…" : label}</T>
+            <T variant="button" style={{ color: theme.onCta, fontSize: 16 }}>{loading ? "…" : label}</T>
           </Pressable>
           {secondary}
         </View>
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: round.input, borderWidth: 1, paddingHorizontal: 14 },
   promo: { flexDirection: "row", borderRadius: round.card, padding: 18, gap: 8, overflow: "hidden" },
   promoBtn: { alignSelf: "flex-start", backgroundColor: "#fff", minHeight: 40, borderRadius: 999, paddingHorizontal: 18, alignItems: "center", justifyContent: "center", marginTop: 6 },
-  tile: { height: 68, borderRadius: round.tile, alignItems: "center", justifyContent: "center", shadowColor: "#0F766E", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
-  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  tile: { height: 68, borderRadius: round.tile, alignItems: "center", justifyContent: "center", shadowColor: "#0088C4", shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 1 },
+  serviceCard: { borderRadius: round.card, overflow: "hidden", shadowColor: "#0088C4", shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   pricePill: { flexShrink: 1, borderRadius: 99, paddingHorizontal: 7, height: 28, justifyContent: "center" },
   arrow: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   serviceArt: { alignItems: "center", justifyContent: "center", overflow: "hidden" },

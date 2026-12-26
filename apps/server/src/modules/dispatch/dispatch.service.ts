@@ -1,11 +1,11 @@
 import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { AppContext } from "../../context";
-import { bookings, customerFavourites, jobAssignments, jobOffers, partnerProfiles, services, users, zones, type Booking, type PartnerProfile } from "../../db/schema";
+import { bookingServices, bookings, customerFavourites, jobAssignments, jobOffers, partnerProfiles, services, users, zones, type Booking, type PartnerProfile } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { distanceKm, etaMinutes } from "../../lib/geo";
 import { cancelJob, enqueue } from "../../lib/queue";
 import { addMinutes, localDayOffset, localDayStart, localParts } from "../../lib/time";
-import { busyPartnerIds, eligiblePartners, worksAt, type Availability } from "../catalog/availability.service";
+import { busyPartnerIds, eligibleForAll, worksAt, type Availability } from "../catalog/availability.service";
 import { activePartnerIds, getBooking, logEvent, transition, broadcastBooking, shortName } from "../bookings/booking.state";
 import { notify } from "../notifications/notify";
 import { getSetting } from "../settings/settings.service";
@@ -32,7 +32,8 @@ export async function rankCandidates(ctx: AppContext, b: Booking, opts: { includ
   const [cfg, service] = await Promise.all([getSetting(ctx, "dispatch"), ctx.db.query.services.findFirst({ where: eq(services.id, b.serviceId) })]);
   if (!service) return [];
   const date = localParts(b.startAt).date;
-  const pool = (await eligiblePartners(ctx, service.slug, date)).filter((p) => worksAt(p, b.startAt, b.durationMin, b.zoneId));
+  const extraIds = (await ctx.db.select({ id: bookingServices.serviceId }).from(bookingServices).where(eq(bookingServices.bookingId, b.id))).map((r) => r.id);
+  const pool = (await eligibleForAll(ctx, service.slug, extraIds, date)).filter((p) => worksAt(p, b.startAt, b.durationMin, b.zoneId));
   if (!pool.length) return [];
   const busy = await busyPartnerIds(ctx, pool.map((p) => p.userId), b.startAt, b.endAt, 30, b.id);
   const already = new Set(await activePartnerIds(ctx, b.id));

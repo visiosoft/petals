@@ -27,10 +27,10 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={["top", "bottom"]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.body, styles.column]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
-        {footer && <View style={styles.footer}>{footer}</View>}
+        {footer && <View style={[styles.footer, styles.column]}>{footer}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -72,30 +72,31 @@ export function Button({
       disabled={inactive}
       style={({ pressed }) => [
         styles.button,
-        primary ? { backgroundColor: theme.primary } : { backgroundColor: "transparent" },
+        primary ? { backgroundColor: theme.cta } : { backgroundColor: "transparent" },
         { opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? theme.onPrimary : theme.primary} />
+        <ActivityIndicator color={primary ? theme.onCta : theme.primary} />
       ) : (
-        <Text style={withFont([textStyle("button"), { color: primary ? theme.onPrimary : theme.primary }])}>{label}</Text>
+        <Text style={withFont([textStyle("button"), { color: primary ? theme.onCta : theme.primary, textTransform: "uppercase", letterSpacing: 1.2, fontWeight: "700" }])}>{label}</Text>
       )}
     </Pressable>
   );
 }
 
-export function Field({ label, error, prefix, ...input }: TextInputProps & { label: string; error?: string | null; prefix?: string }) {
+export function Field({ label, hideLabel, error, prefix, ...input }: TextInputProps & { label: string; hideLabel?: boolean; error?: string | null; prefix?: string }) {
   const theme = useTheme();
   return (
     <View style={styles.fieldWrap}>
-      <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>
+      {hideLabel ? null : <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>}
       <View style={[styles.field, { borderColor: error ? theme.errorText : theme.border, backgroundColor: theme.surface }]}>
         {prefix && <Text style={withFont([textStyle("bodyL"), { color: theme.textMuted }])}>{prefix}</Text>}
         <TextInput
           placeholderTextColor={theme.textMuted}
           selectionColor={theme.primary}
           maxFontSizeMultiplier={2}
+          accessibilityLabel={label}
           {...input}
           style={withFont([textStyle("bodyL"), styles.input, { color: theme.text }, input.style])}
         />
@@ -116,6 +117,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  column: { width: "100%", maxWidth: 520, alignSelf: "center" },
   body: { padding: 20, gap: 16, flexGrow: 1 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 8 },
   button: { minHeight: 52, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: 22 },

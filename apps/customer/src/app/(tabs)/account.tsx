@@ -1,4 +1,4 @@
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { Icon, Segmented, T, useAuth, useTheme } from "@petals/mobile";
 import { formatPhone } from "@petals/shared";
@@ -6,6 +6,7 @@ import { Avatar, Btn, Card, Inline, Page, Row, Section, SoftIcon } from "../../c
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Summary } from "../../lib/types";
+import { ask } from "../../lib/alert";
 
 export default function Account() {
   const { user, signOut, api } = useAuth();
@@ -16,7 +17,7 @@ export default function Account() {
   const s = q.data;
 
   return (
-    <Page edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
+    <Page title={t("tabs.account")} edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
       <Card style={{ alignItems: "center", gap: 6, paddingVertical: 24 }}>
         <Avatar name={user?.name} size={88} />
         <T variant="h2" style={{ marginTop: 6 }}>{user?.name ?? ""}</T>
@@ -74,7 +75,7 @@ export default function Account() {
         variant="dangerGhost"
         label={t("common.signOut")}
         onPress={() =>
-          Alert.alert(t("account.signOutConfirm"), undefined, [
+          ask(t("account.signOutConfirm"), undefined, [
             { text: t("common.cancel"), style: "cancel" },
             { text: t("common.signOut"), style: "destructive", onPress: () => void signOut() },
           ])

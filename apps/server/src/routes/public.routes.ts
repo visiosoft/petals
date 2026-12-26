@@ -3,15 +3,16 @@ import multer from "multer";
 import { z } from "zod";
 import { formatUsd } from "@petals/shared";
 import type { AppContext } from "../context";
-import { payments, uploads } from "../db/schema";
+import { consultationRequests, payments, uploads } from "../db/schema";
 import { eq } from "drizzle-orm";
 import { AppError } from "../lib/errors";
 import { requireAuth } from "../modules/auth/middleware";
 import { verifyAccessToken } from "../modules/auth/session.service";
-import { referralDiscountFor } from "../modules/bookings/booking.service";
+import { bookingDetail, createBooking, findOrCreateCustomer, referralDiscountFor } from "../modules/bookings/booking.service";
+import { saveAddress } from "../modules/customers/customer.service";
 import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
-import { firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
+import { dayCapacity, firstBookableDay, nextDays, slotsForDay } from "../modules/catalog/availability.service";
 import { handlePaymentEvent, paymentFailed, paymentSucceeded } from "../modules/money/payment.service";
 import { seedDemo } from "../scripts/seed-demo";
 import { googleConnectCallback } from "../modules/integrations/google-mail";
@@ -28,6 +29,16 @@ export const quoteSchema = z.object({
   units: z.coerce.number().int().min(1).max(50).optional(),
   bringSupplies: z.coerce.boolean().optional(),
   addonIds: z.array(z.string().uuid()).optional(),
+  extraServices: z.array(
+    z.object({
+      serviceId: z.string().uuid(),
+      cleaners: z.coerce.number().int().min(1).max(10).optional(),
+      durationMin: z.coerce.number().int().min(30).max(16 * 60).optional(),
+      units: z.coerce.number().int().min(1).max(50).optional(),
+      bringSupplies: z.coerce.boolean().optional(),
+      addonIds: z.array(z.string().uuid()).optional(),
+    }),
+  ).max(7).optional(),
   startAt: z.coerce.date(),
   frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).optional(),
   promoCode: z.string().max(40).optional().nullable(),
@@ -75,6 +86,53 @@ export function publicRoutes(ctx: AppContext): Router {
     res.json(json);
   });
 
+  // The website's "Book a consultation" form. No account needed; kept for the office to call back.
+  const consultSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().min(7).max(30).regex(/^[0-9+()\-\s.]+$/, "invalid_phone"),
+    email: z.string().trim().toLowerCase().email().max(200).optional().or(z.literal("").transform(() => undefined)),
+    service: z.string().trim().max(120).optional(),
+    bestTime: z.string().trim().max(60).optional(),
+    message: z.string().trim().max(1000).optional(),
+  });
+  const consultSeen = new Map<string, number[]>();
+  r.post("/v1/consultations", async (req, res) => {
+    const input = consultSchema.parse(req.body);
+    // At most 5 requests per hour from one address, so the form can't be used to flood the office.
+    const key = req.ip ?? "?";
+    const now = Date.now();
+    const recent = (consultSeen.get(key) ?? []).filter((t) => now - t < 3600_000);
+    if (recent.length >= 5) throw new AppError(429, "too_many_requests", "Please try again later or call us.");
+    consultSeen.set(key, [...recent, now]);
+    const [row] = await ctx.db.insert(consultationRequests).values(input).returning({ id: consultationRequests.id });
+    ctx.logger.info({ id: row!.id }, "consultation request received");
+    res.status(201).json({ ok: true });
+  });
+
+  // TESTING ONLY: book from the website without the SMS code. Switched off in production
+  // (NODE_ENV=production), where the code step in the pop-up is required again.
+  const guestSchema = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().min(7).max(30),
+    address: z.object({ line1: z.string().trim().min(3).max(300), city: z.string().trim().max(60).optional(), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+    serviceId: z.string().uuid(),
+    startAt: z.coerce.date(),
+    cleaners: z.number().int().min(1).max(10).optional(),
+    durationMin: z.number().int().min(30).max(16 * 60).optional(),
+    units: z.number().int().min(1).max(50).optional(),
+    bringSupplies: z.boolean().optional(),
+    bedrooms: z.number().int().min(0).max(20).nullable().optional(),
+    notes: z.string().trim().max(1000).nullable().optional(),
+  });
+  r.post("/v1/guest-bookings", async (req, res) => {
+    if (ctx.config.isProd) throw new AppError(404, "not_found", "Not found");
+    const { name, phone, address, ...rest } = guestSchema.parse(req.body);
+    const customer = await findOrCreateCustomer(ctx, phone, name);
+    const saved = await saveAddress(ctx, { userId: customer.id }, { label: "Home", area: "", propertyType: "apartment", bedrooms: rest.bedrooms ?? null, isDefault: true, ...address });
+    const { booking, checkoutUrl } = await createBooking(ctx, { ...rest, propertyType: "apartment", addressId: saved.id, frequency: "once", payment: "card", customerId: customer.id, createdBy: { id: customer.id, role: "customer" } });
+    res.status(201).json({ booking: await bookingDetail(ctx, booking, { role: "customer", id: customer.id }), checkoutUrl });
+  });
+
   r.get("/v1/availability", async (req, res) => {
     const q = z
       .object({
@@ -83,10 +141,21 @@ export function publicRoutes(ctx: AppContext): Router {
         durationMin: z.coerce.number().int().min(30).max(16 * 60).default(120),
         cleaners: z.coerce.number().int().min(1).max(10).default(1),
         zoneId: z.string().uuid().optional(),
+        /** Comma-separated ids of more services in the same visit: only cleaners who do them all are counted. */
+        /** "1" also returns freeDays: the days that have a start time with enough free staff. */
+        freeDays: z.enum(["1"]).optional(),
+        extraServiceIds: z.string().optional().transform((v) => (v ? v.split(",").filter(Boolean) : [])).pipe(z.array(z.string().uuid()).max(7)),
       })
       .parse(req.query);
     const days = nextDays(ctx, 14);
-    res.json({ days, ...(await slotsForDay(ctx, { ...q, date: q.date ?? (await firstBookableDay(ctx, days)), zoneId: q.zoneId ?? null })) });
+    const { freeDays, ...rest } = q;
+    const base = { ...rest, zoneId: rest.zoneId ?? null };
+    const dayFree = freeDays ? await dayCapacity(ctx, days, base) : null;
+    res.json({
+      days,
+      ...(dayFree ? { dayFree, freeDays: days.filter((d) => dayFree[d]! >= base.cleaners) } : {}),
+      ...(await slotsForDay(ctx, { ...base, date: rest.date ?? (await firstBookableDay(ctx, days)) })),
+    });
   });
 
   // ── Files ──
@@ -209,8 +278,8 @@ function page(title: string, body: string, lang = "en") {
 <style>body{font-family:system-ui,sans-serif;background:#FAFAF7;color:#14201F;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}
 main{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(20,32,31,.08);padding:32px;max-width:420px;width:100%}
 h1{font-size:22px;margin:0 0 12px}p{color:#4B5856;line-height:1.5}button{width:100%;height:52px;border:0;border-radius:999px;font-weight:700;font-size:16px;margin-top:12px;cursor:pointer}
-.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:12px}.alt{background:#E6F2EF;color:#115E59}
-.code{display:block;margin:12px 0;padding:14px;border:2px dashed #0F766E;border-radius:12px;text-align:center;font-size:26px;letter-spacing:2px;color:#115E59}
-.pay{background:#0F766E;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
+.btn{display:flex;align-items:center;justify-content:center;height:52px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:12px}.alt{background:#E6F2EF;color:#0088C4}
+.code{display:block;margin:12px 0;padding:14px;border:2px dashed #0088C4;border-radius:12px;text-align:center;font-size:26px;letter-spacing:2px;color:#0088C4}
+.pay{background:#0088C4;color:#fff}.fail{background:#FEE2E2;color:#991B1B}</style></head>
 <body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
 }

@@ -46,28 +46,27 @@ export function RatingBadges({ center }: { center?: boolean }) {
 }
 
 /** "Why book with Petals": ratings, what every booking includes, and customer quotes. */
-export function TrustSection() {
+export function TrustSection({ align = "center" }: { align?: "left" | "center" }) {
   const { t } = useT();
   const theme = useTheme();
   const { catalog } = useCatalog();
   const quotes = catalog?.trust?.testimonials ?? [];
+  const left = align === "left";
   return (
     <View style={{ gap: 12 }}>
-      <T variant="h3" style={{ fontWeight: "800" }}>{t("trust.title")}</T>
-      <RatingBadges />
-      <Card style={{ gap: 14 }}>
+      {left ? null : <T variant="h2" style={{ color: theme.primary, textAlign: "center" }}>{t("trust.title")}</T>}
+      <RatingBadges center={!left} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 22, paddingVertical: 8 }}>
         {POINTS.map(([icon, key]) => (
-          <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: theme.primarySoft }}>
-              <Icon name={icon} size={20} color={theme.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <T variant="bodyS" style={{ fontWeight: "800" }}>{t(`${key}.title`)}</T>
-              <T variant="caption" muted>{t(`${key}.body`)}</T>
+          <View key={key} style={left ? { width: "50%", flexDirection: "row", alignItems: "flex-start", gap: 12, paddingRight: 12 } : { width: "50%", alignItems: "center", gap: 6, paddingHorizontal: 8 }}>
+            <Icon name={icon} size={30} color={theme.primary} />
+            <View style={{ flex: left ? 1 : undefined, gap: 2, alignItems: left ? "flex-start" : "center" }}>
+              <T variant="bodyM" style={{ fontWeight: "700", color: theme.primary, textAlign: left ? "left" : "center" }}>{t(`${key}.title`)}</T>
+              <T variant="caption" muted style={{ textAlign: left ? "left" : "center" }}>{t(`${key}.body`)}</T>
             </View>
           </View>
         ))}
-      </Card>
+      </View>
       {quotes.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
           {quotes.map((q, i) => (

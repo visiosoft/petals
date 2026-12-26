@@ -63,6 +63,17 @@ export interface QuoteInput {
   customerId?: string | null;
   /** Admin phone booking: manual discount with a reason. */
   manualDiscountFils?: number;
+  /** More services in the same visit (the first service is the fields above). Each is priced on its own and the visit is the sum. */
+  extraServices?: ExtraServiceInput[];
+}
+
+export interface ExtraServiceInput {
+  serviceId: string;
+  cleaners?: number;
+  durationMin?: number;
+  units?: number;
+  bringSupplies?: boolean;
+  addonIds?: string[];
 }
 
 export interface Quote {
@@ -81,6 +92,15 @@ export interface Quote {
   partnerPayPerCleanerFils: number;
   promotionId: string | null;
   promoDiscountFils: number;
+  /** The other services of a multi-service booking (empty for a normal one). Totals above already include them. */
+  extras: {
+    service: Service;
+    units: number | null;
+    durationMin: number;
+    bringSupplies: boolean;
+    subtotalFils: number;
+    partnerPayFils: number;
+  }[];
 }
 
 function ruleApplies(rule: typeof timeRules.$inferSelect, startAt: Date, serviceId: string) {
@@ -93,7 +113,7 @@ function ruleApplies(rule: typeof timeRules.$inferSelect, startAt: Date, service
 }
 
 /** Server-side price — the same formula the apps preview with, so the shown total is what's charged. */
-export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> {
+async function quoteOne(ctx: AppContext, input: Omit<QuoteInput, "extraServices">): Promise<Quote> {
   const service = await ctx.db.query.services.findFirst({ where: eq(services.id, input.serviceId) });
   if (!service || !service.active) throw new AppError(400, "service_unavailable", "This service isn't available");
 
@@ -195,6 +215,62 @@ export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> 
     partnerPayPerCleanerFils,
     promotionId,
     promoDiscountFils,
+    extras: [],
+  };
+}
+
+/** The most services one booking can hold (the catalog has eight). */
+export const MAX_SERVICES_PER_BOOKING = 8;
+
+/**
+ * Prices a booking. With `extraServices` each extra service is priced like its own booking at the same time and
+ * team size; the visit lasts as long as all of them together, the lines are labelled by service, and the totals add up.
+ * A promo code applies to every service it is valid for; a manual or referral discount comes off the first service.
+ */
+export async function quote(ctx: AppContext, input: QuoteInput): Promise<Quote> {
+  const { extraServices = [], ...base } = input;
+  const main = await quoteOne(ctx, base);
+  if (!extraServices.length) return main;
+
+  const ids = [input.serviceId, ...extraServices.map((e) => e.serviceId)];
+  if (new Set(ids).size !== ids.length) throw new AppError(400, "duplicate_service", "Each service can be picked once");
+  if (ids.length > MAX_SERVICES_PER_BOOKING) throw new AppError(400, "too_many_services", `Pick up to ${MAX_SERVICES_PER_BOOKING} services`);
+
+  const team = main.cleaners;
+  const extras: Quote[] = [];
+  for (const e of extraServices) {
+    const one = { ...e, cleaners: e.cleaners ?? team, startAt: input.startAt, frequency: input.frequency, customerId: input.customerId };
+    try {
+      extras.push(await quoteOne(ctx, { ...one, promoCode: input.promoCode }));
+    } catch (err) {
+      // The code may not cover this service; price it without.
+      if (!input.promoCode || !(err instanceof AppError)) throw err;
+      extras.push(await quoteOne(ctx, { ...one, promoCode: null }));
+    }
+  }
+
+  const parts = [main, ...extras];
+  const lines = parts.flatMap((q) => q.lines.map((l) => ({ ...l, label: `${q.service.nameEn}: ${l.label}` })));
+  // A per-unit service is done by one cleaner whatever the team size, so each team member earns a share of it.
+  const payOf = (q: Quote) => (q.cleaners < team ? Math.round(q.partnerPayPerCleanerFils / team) : q.partnerPayPerCleanerFils);
+  return {
+    ...main,
+    durationMin: parts.reduce((s, q) => s + q.durationMin, 0),
+    addons: parts.flatMap((q) => q.addons),
+    lines,
+    subtotalFils: parts.reduce((s, q) => s + q.subtotalFils, 0),
+    vatFils: parts.reduce((s, q) => s + q.vatFils, 0),
+    totalFils: parts.reduce((s, q) => s + q.totalFils, 0),
+    partnerPayPerCleanerFils: parts.reduce((s, q) => s + payOf(q), 0),
+    promoDiscountFils: parts.reduce((s, q) => s + q.promoDiscountFils, 0),
+    extras: extras.map((q) => ({
+      service: q.service,
+      units: q.units,
+      durationMin: q.durationMin,
+      bringSupplies: q.bringSupplies,
+      subtotalFils: q.subtotalFils,
+      partnerPayFils: payOf(q),
+    })),
   };
 }
 
@@ -233,6 +309,14 @@ export async function codeGivesDiscount(ctx: AppContext, rawCode: string) {
 /** Plain JSON for API responses. */
 export function quoteToJson(q: Quote) {
   return {
+    ...(q.extras.length
+      ? {
+          services: [
+            { serviceId: q.service.id, nameEn: q.service.nameEn, nameEs: q.service.nameEs, units: q.units, durationMin: q.durationMin - q.extras.reduce((s, e) => s + e.durationMin, 0) },
+            ...q.extras.map((e) => ({ serviceId: e.service.id, nameEn: e.service.nameEn, nameEs: e.service.nameEs, units: e.units, durationMin: e.durationMin })),
+          ],
+        }
+      : {}),
     serviceId: q.service.id,
     cleaners: q.cleaners,
     durationMin: q.durationMin,

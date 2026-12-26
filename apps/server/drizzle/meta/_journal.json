@@ -78,6 +78,27 @@
       "when": 1797425216769,
       "tag": "0010_fat_wolfsbane",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797850015344,
+      "tag": "0011_cuddly_moira_mactaggert",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797852305996,
+      "tag": "0012_great_plazm",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797898108292,
+      "tag": "0013_slim_jack_murdock",
+      "breakpoints": true
     }
   ]
 }

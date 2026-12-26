@@ -47,7 +47,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, ico
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", borderRadius: 30, paddingTop: 10, paddingBottom: 6, shadowColor: "#0F766E", shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 4 }, elevation: 12 },
+  bar: { flexDirection: "row", borderRadius: 30, paddingTop: 10, paddingBottom: 6, shadowColor: "#0088C4", shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 4 }, elevation: 12 },
   docked: { borderRadius: 0, paddingTop: 8, borderTopWidth: 1 },
   pill: { width: 60, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   item: { flex: 1, alignItems: "center", gap: 3, minHeight: 48 },
