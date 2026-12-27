@@ -1,17 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
-import { ApiRequestError, createApiClient, type SessionResult } from "@petals/api-client";
-import { ErrorBanner, Field, Icon, T, resolveApiUrl, useAuth, useTheme, type IconName } from "@petals/mobile";
-import { formatUsd, normalizePhone } from "@petals/shared";
+import { router } from "expo-router";
+import { ErrorBanner, Field, Icon, T, useAuth, useTheme, type IconName } from "@petals/mobile";
+import { normalizePhone } from "@petals/shared";
 import { useCatalog } from "../hooks/useCatalog";
-import { clockTime, dayParts } from "../lib/dates";
-import type { Availability, CreateBookingResult, Quote } from "../lib/types";
-
-/** TESTING: false = book without the SMS code (the server only allows this outside production). Set true to require the code again. */
-const REQUIRE_CODE = false;
 
 type Lang = "en" | "es";
-type Mode = "menu" | "consult" | "book";
+type Mode = "menu" | "consult";
 
 const COPY = {
   en: {
@@ -25,6 +20,9 @@ const COPY = {
     consultCta: "Request a call",
     call: "Call for help",
     callText: "Speak to our team, 8 AM – 7 PM.",
+    track: "Track your service",
+    trackText: "Already booked? See your team, time and route.",
+    trackCta: "Track",
     close: "Close",
     back: "Back",
     name: "Your name",
@@ -40,31 +38,8 @@ const COPY = {
     thanksTitle: "Thank you!",
     thanksText: "We have your request and will call you back during contact hours, 8 AM – 7 PM.",
     done: "Done",
-    rooms: "Bedrooms",
-    supplies: "We bring the supplies",
-    day: "Day",
-    time: "Time",
-    noSlots: "No free times found. Please call us.",
-    earliest: "Earliest available time:",
-    loading: "Loading…",
-    total: "Estimated total",
-    duration: (h: string) => `${h} h visit`,
-    next: "Continue",
-    street: "Address",
-    city: "City and ZIP",
-    notes: "How do we get in? (optional)",
-    sendCode: "Text me a code",
-    code: "6-digit code",
-    codeSent: (p: string) => `We texted a code to ${p}.`,
-    confirm: "Confirm booking",
-    working: "Please wait…",
-    bookedTitle: "You are booked!",
-    bookedText: "Your booking is in. Pay now to secure your time, or we will contact you to confirm.",
-    payNow: "Pay now",
-    myBookings: "Go to my bookings",
     errPhone: "Enter a valid US phone number.",
     errName: "Please enter your name.",
-    errAddress: "We could not find that address. Check the street and ZIP.",
     errGeneric: "Something went wrong. Please try again.",
   },
   es: {
@@ -78,6 +53,9 @@ const COPY = {
     consultCta: "Pedir llamada",
     call: "Llama para ayuda",
     callText: "Habla con nuestro equipo, 8 AM – 7 PM.",
+    track: "Sigue tu servicio",
+    trackText: "¿Ya reservaste? Ve tu equipo, hora y ruta.",
+    trackCta: "Seguir",
     close: "Cerrar",
     back: "Atrás",
     name: "Tu nombre",
@@ -93,52 +71,17 @@ const COPY = {
     thanksTitle: "¡Gracias!",
     thanksText: "Recibimos tu solicitud y te llamaremos en horario de contacto, 8 AM – 7 PM.",
     done: "Listo",
-    rooms: "Recámaras",
-    supplies: "Llevamos los insumos",
-    day: "Día",
-    time: "Hora",
-    noSlots: "No encontramos horarios libres. Llámanos.",
-    earliest: "Primer horario disponible:",
-    loading: "Cargando…",
-    total: "Total estimado",
-    duration: (h: string) => `Visita de ${h} h`,
-    next: "Continuar",
-    street: "Dirección",
-    city: "Ciudad y código postal",
-    notes: "¿Cómo entramos? (opcional)",
-    sendCode: "Envíame un código",
-    code: "Código de 6 dígitos",
-    codeSent: (p: string) => `Enviamos un código a ${p}.`,
-    confirm: "Confirmar reserva",
-    working: "Espera…",
-    bookedTitle: "¡Reserva lista!",
-    bookedText: "Tu reserva está dentro. Paga ahora para asegurar tu horario, o te contactaremos para confirmar.",
-    payNow: "Pagar ahora",
-    myBookings: "Ir a mis reservas",
     errPhone: "Ingresa un teléfono de EE. UU. válido.",
     errName: "Ingresa tu nombre.",
-    errAddress: "No encontramos esa dirección. Revisa la calle y el código postal.",
     errGeneric: "Algo salió mal. Inténtalo de nuevo.",
   },
 } as const;
 
-/** Looks the address up on OpenStreetMap; the booking needs coordinates to find the right team. */
-async function geocode(query: string): Promise<{ lat: number; lng: number } | null> {
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`, { headers: { Accept: "application/json" } });
-    const rows = (await res.json()) as { lat: string; lon: string }[];
-    const first = rows[0];
-    return first ? { lat: Number(first.lat), lng: Number(first.lon) } : null;
-  } catch {
-    return null;
-  }
-}
-
-export function BookingPopup({ initialMode = "menu", visible, onClose, lang, phone, call, onSignedIn }: { initialMode?: "menu" | "consult"; visible: boolean; onClose: () => void; lang: Lang; phone: string; call: () => void; onSignedIn?: () => void }) {
+export function BookingPopup({ initialMode = "menu", visible, onClose, lang, phone, call }: { initialMode?: "menu" | "consult"; visible: boolean; onClose: () => void; lang: Lang; phone: string; call: () => void }) {
   const c = COPY[lang];
   const theme = useTheme();
   const ink = theme.primary;
-  const { api, completeSignIn } = useAuth();
+  const { api } = useAuth();
   const { catalog } = useCatalog();
   const [mode, setMode] = useState<Mode>("menu");
 
@@ -146,7 +89,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
     if (visible) setMode(initialMode);
   }, [visible]);
 
-  const title = mode === "menu" ? c.title : mode === "consult" ? c.consult : c.online;
+  const title = mode === "menu" ? c.title : c.consult;
 
   const btn = (label: string, onPress: () => void, tone: "gold" | "outline" = "gold", opts?: { disabled?: boolean }) => (
     <Pressable
@@ -177,6 +120,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
   const [sent, setSent] = useState(false);
 
   const services = catalog?.services ?? [];
+  const bookable = services.filter((x) => x.category === "home");
   const svcName = (s: { nameEn: string; nameEs: string }) => (lang === "es" ? s.nameEs : s.nameEn);
 
   async function sendConsult() {
@@ -189,170 +133,6 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
       setSent(true);
     } catch {
       setError(c.errGeneric);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // ── Online booking ──
-  const [serviceId, setServiceId] = useState<string | null>(null);
-  const [bedrooms, setBedrooms] = useState(2);
-  const [supplies, setSupplies] = useState(false);
-  const [date, setDate] = useState<string | null>(null);
-  const [startAt, setStartAt] = useState<string | null>(null);
-  const [avail, setAvail] = useState<Availability | null>(null);
-  const [availBusy, setAvailBusy] = useState(false);
-  const [price, setPrice] = useState<Quote | null>(null);
-  const [name, setName] = useState("");
-  const [bPhone, setBPhone] = useState("");
-  const [street, setStreet] = useState("");
-  const [code, setCode] = useState("");
-  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
-  const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
-  const [result, setResult] = useState<{ checkoutUrl: string | null; session: SessionResult | null } | null>(null);
-
-  const bookable = useMemo(() => services.filter((s) => s.category === "home"), [services]);
-  const service = services.find((s) => s.id === serviceId);
-  const perUnit = service?.pricingModel === "per_unit";
-  const hours = service && !perUnit ? Math.min(service.maxHours, Math.max(service.minHours, bedrooms + 1)) : 0;
-  const durationMin = hours * 60;
-
-  useEffect(() => {
-    if (mode === "book" && !serviceId && bookable.length) setServiceId((bookable.find((s) => s.slug === "home-cleaning") ?? bookable[0])!.id);
-  }, [mode, serviceId, bookable]);
-
-  useEffect(() => {
-    if (mode !== "book" || !service) return;
-    let live = true;
-    setAvailBusy(true);
-    setAvail(null);
-    api
-      .get<Availability>(`/v1/availability?freeDays=1&serviceId=${service.id}&durationMin=${perUnit ? 120 : durationMin}&cleaners=1${date ? `&date=${date}` : ""}`)
-      .then((a) => {
-        if (!live) return;
-        setAvail(a);
-        if (!date) setDate(a.date);
-      })
-      .catch(() => live && setAvail(null))
-      .finally(() => live && setAvailBusy(false));
-    return () => {
-      live = false;
-    };
-  }, [mode, service?.id, durationMin, date, api, perUnit]);
-
-  useEffect(() => {
-    setStartAt(null);
-  }, [serviceId, bedrooms, date]);
-
-  useEffect(() => {
-    if (!service || !startAt) {
-      setPrice(null);
-      return;
-    }
-    let live = true;
-    api
-      .post<Quote>("/v1/quote", { serviceId: service.id, ...(perUnit ? { units: 1 } : { cleaners: 1, durationMin, bringSupplies: supplies }), startAt })
-      .then((q) => live && setPrice(q))
-      .catch(() => live && setPrice(null));
-    return () => {
-      live = false;
-    };
-  }, [service?.id, startAt, durationMin, supplies, api, perUnit]);
-
-  const days = avail ? avail.days.filter((d) => !avail.dayFree || (avail.dayFree[d] ?? 0) >= 1).slice(0, 7) : [];
-  const slots = (avail?.slots ?? []).filter((s) => s.available && !s.tooSoon);
-
-  // No day or time to choose: the earliest free time is booked, and the team confirms it by phone.
-  useEffect(() => {
-    if (!avail) return;
-    if (slots.length) {
-      if (!startAt) setStartAt(slots[0]!.startAt);
-    } else if (!availBusy) {
-      const next = days.find((d) => d > avail.date);
-      if (next) setDate(next);
-    }
-  }, [avail, startAt, availBusy]);
-
-  async function sendCode() {
-    if (name.trim().length < 2) return setError(c.errName);
-    const p = normalizePhone(bPhone);
-    if (!p) return setError(c.errPhone);
-    if (street.trim().length < 3) return setError(c.errAddress);
-    setBusy(true);
-    setError(null);
-    try {
-      const where = await geocode(street.trim());
-      if (!where) return setError(c.errAddress);
-      setPlace(where);
-      const res = await api.requestOtp({ phone: p, role: "customer", locale: lang });
-      setCodeSentTo(p);
-      if (res.devCode) setCode(res.devCode);
-    } catch (e) {
-      setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function bookAsGuest() {
-    if (name.trim().length < 2) return setError(c.errName);
-    const p = normalizePhone(bPhone);
-    if (!p) return setError(c.errPhone);
-    if (street.trim().length < 3 || !service || !startAt) return setError(c.errAddress);
-    setBusy(true);
-    setError(null);
-    try {
-      const where = await geocode(street.trim());
-      if (!where) return setError(c.errAddress);
-      const booked = await api.post<CreateBookingResult>("/v1/guest-bookings", {
-        name: name.trim(),
-        phone: p,
-        address: { line1: street.trim(), lat: where.lat, lng: where.lng },
-        serviceId: service.id,
-        startAt,
-        ...(perUnit ? { units: 1 } : { cleaners: 1, durationMin, bringSupplies: supplies }),
-        bedrooms,
-      });
-      setResult({ checkoutUrl: booked.checkoutUrl, session: null });
-    } catch (e) {
-      setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirm() {
-    if (!codeSentTo || !service || !startAt || !place) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const session = await api.verifyOtp({ phone: codeSentTo, role: "customer", code: code.trim(), locale: lang });
-      // Use the new session for these calls only; the page stays signed out until the customer chooses to open their bookings.
-      const mine = createApiClient({ baseUrl: resolveApiUrl(), getAccessToken: () => session.tokens.accessToken });
-      await mine.patch("/v1/me", { name: name.trim() });
-      const addr = await mine.post<{ id: string }>("/v1/me/addresses", {
-        label: lang === "es" ? "Casa" : "Home",
-        line1: street.trim(),
-        area: "",
-        lat: place.lat,
-        lng: place.lng,
-        propertyType: "apartment",
-        bedrooms,
-        isDefault: true,
-      });
-      const booked = await mine.post<CreateBookingResult>("/v1/bookings", {
-        serviceId: service.id,
-        addressId: addr.id,
-        startAt,
-        ...(perUnit ? { units: 1 } : { cleaners: 1, durationMin, bringSupplies: supplies }),
-        propertyType: "apartment",
-        bedrooms,
-        frequency: "once",
-        payment: "card",
-      });
-      setResult({ checkoutUrl: booked.checkoutUrl, session });
-    } catch (e) {
-      setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
     } finally {
       setBusy(false);
     }
@@ -373,7 +153,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
 
   const label = (t: string) => <T variant="bodyS" style={{ fontWeight: "700", color: ink }}>{t}</T>;
 
-  const finished = mode === "consult" ? sent : !!result;
+  const finished = mode === "consult" && sent;
   const goBack = () => {
     setError(null);
     setMode("menu");
@@ -392,7 +172,7 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
                     <T variant="caption" style={{ color: theme.cta, fontWeight: "700" }}>{c.back}</T>
                   </Pressable>
                 ) : null}
-                <T variant="h2" style={{ color: ink }}>{finished ? (mode === "consult" ? c.thanksTitle : c.bookedTitle) : title}</T>
+                <T variant="h2" style={{ color: ink }}>{finished ? c.thanksTitle : title}</T>
                 {mode === "menu" ? <T variant="bodyS" muted>{c.lead}</T> : null}
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={c.close} onPress={onClose} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -402,9 +182,10 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
 
             {mode === "menu" ? (
               <>
-                {card("calendar-outline", c.online, c.onlineText, c.onlineCta, () => { setError(null); setMode("book"); }, "gold")}
+                {card("calendar-outline", c.online, c.onlineText, c.onlineCta, () => { onClose(); router.push("/reserve"); }, "gold")}
                 {card("chatbubbles-outline", c.consult, c.consultText, c.consultCta, () => { setError(null); setMode("consult"); }, "outline")}
                 {card("call-outline", c.call, c.callText, phone, call, "outline")}
+                {card("navigate-outline", c.track, c.trackText, c.trackCta, () => { onClose(); router.push("/track"); }, "outline")}
               </>
             ) : null}
 
@@ -433,64 +214,6 @@ export function BookingPopup({ initialMode = "menu", visible, onClose, lang, pho
               </>
             ) : null}
 
-            {mode === "book" && !result ? (
-              <>
-                {label(c.service)}
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{bookable.slice(0, 12).map((s) => chip(svcName(s), serviceId === s.id, () => setServiceId(s.id), s.id))}</View>
-                {!perUnit ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    {label(c.rooms)}
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                      <Pressable accessibilityRole="button" accessibilityLabel="−" onPress={() => setBedrooms((b) => Math.max(0, b - 1))} style={{ width: 40, height: 40, borderRadius: 999, borderWidth: 1.5, borderColor: ink, alignItems: "center", justifyContent: "center" }}><T variant="h4" style={{ color: ink }}>−</T></Pressable>
-                      <T variant="h4" style={{ color: ink, minWidth: 24, textAlign: "center" }}>{bedrooms}</T>
-                      <Pressable accessibilityRole="button" accessibilityLabel="+" onPress={() => setBedrooms((b) => Math.min(8, b + 1))} style={{ width: 40, height: 40, borderRadius: 999, borderWidth: 1.5, borderColor: ink, alignItems: "center", justifyContent: "center" }}><T variant="h4" style={{ color: ink }}>+</T></Pressable>
-                    </View>
-                  </View>
-                ) : null}
-                {startAt ? (
-                  <T variant="bodyS" muted>
-                    {c.earliest} {dayParts(date ?? "", lang).dow} {dayParts(date ?? "", lang).month} {dayParts(date ?? "", lang).num}, {clockTime(slots.find((x) => x.startAt === startAt)?.time ?? "08:00", lang)}
-                  </T>
-                ) : availBusy ? <T variant="bodyS" muted>{c.loading}</T> : <T variant="bodyS" muted>{c.noSlots}</T>}
-                {price ? (
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, backgroundColor: "#F2F4F9" }}>
-                    <T variant="bodyS" muted>{perUnit ? c.total : `${c.duration(String(hours))} · ${c.total}`}</T>
-                    <T variant="h3" style={{ color: ink }}>{formatUsd(price.totalFils, lang)}</T>
-                  </View>
-                ) : null}
-              </>
-            ) : null}
-
-            {mode === "book" && !result ? (
-              <>
-                <View style={{ height: 1, backgroundColor: theme.border }} />
-                <View style={{ flexDirection: "row", gap: 12, flexWrap: "wrap" }}>
-                  <View style={{ flex: 1, minWidth: 200 }}><Field label={c.name} value={name} onChangeText={setName} autoComplete="name" /></View>
-                  <View style={{ flex: 1, minWidth: 200 }}><Field label={c.phone} prefix="+1" value={bPhone} onChangeText={setBPhone} keyboardType="phone-pad" autoComplete="tel" /></View>
-                </View>
-                <Field label={c.street} placeholder="446 Reynolds Circle, San Jose, CA 95112" value={street} onChangeText={setStreet} autoComplete="street-address" />
-                {codeSentTo ? (
-                  <>
-                    <T variant="bodyS" muted>{c.codeSent(codeSentTo)}</T>
-                    <Field label={c.code} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" autoFocus />
-                  </>
-                ) : null}
-                <ErrorBanner message={error} />
-                {!REQUIRE_CODE
-                  ? btn(busy ? c.working : c.confirm, () => void bookAsGuest(), "gold", { disabled: busy || !startAt || !service })
-                  : codeSentTo
-                    ? btn(busy ? c.working : c.confirm, () => void confirm(), "gold", { disabled: busy || code.length !== 6 })
-                    : btn(busy ? c.working : c.sendCode, () => void sendCode(), "gold", { disabled: busy || !startAt || !service })}
-              </>
-            ) : null}
-
-            {mode === "book" && result ? (
-              <>
-                <T variant="bodyM" muted>{c.bookedText}</T>
-                {result.checkoutUrl ? btn(c.payNow, () => void Linking.openURL(result.checkoutUrl!), "gold") : null}
-                {result.session ? btn(c.myBookings, () => { onSignedIn?.(); void completeSignIn(result.session!); }, result.checkoutUrl ? "outline" : "gold") : btn(c.done, onClose, result.checkoutUrl ? "outline" : "gold")}
-              </>
-            ) : null}
           </ScrollView>
         </Pressable>
       </Pressable>

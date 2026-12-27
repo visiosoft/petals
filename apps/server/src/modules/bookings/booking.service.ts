@@ -65,8 +65,9 @@ export interface CreateBookingInput {
    * card = hosted checkout · wallet · invoice (business accounts) · cash (admin only)
    * link = admin texts the checkout link · deferred = subscription visit, charged 48 h before
    * none = free (re-cleans)
+   * request = website request: nothing is charged or held; the office confirms it and collects payment
    */
-  payment: "card" | "wallet" | "invoice" | "cash" | "link" | "deferred" | "none";
+  payment: "card" | "wallet" | "invoice" | "cash" | "link" | "deferred" | "none" | "request";
   saveCard?: boolean;
   manualDiscountFils?: number;
   manualDiscountReason?: string;
@@ -183,7 +184,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
       vatFils,
       totalFils,
       partnerPayFils: q.partnerPayPerCleanerFils,
-      paymentMethod: ({ card: "card", link: "card", deferred: "card", wallet: "wallet", none: "wallet", invoice: "invoice", cash: "cash" } as const)[input.payment],
+      paymentMethod: ({ card: "card", link: "card", deferred: "card", wallet: "wallet", none: "wallet", invoice: "invoice", cash: "cash", request: "card" } as const)[input.payment],
       holdExpiresAt,
       promotionId: q.promotionId,
       affiliateId: input.businessId ? null : await affiliateForBooking(ctx, customer, q.promotionId),
@@ -231,6 +232,8 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     await payFromWallet(ctx, booking);
   } else if (input.payment === "invoice" || input.payment === "cash" || input.payment === "none") {
     await transition(ctx, booking.id, "confirmed", input.createdBy.role === "admin" ? input.createdBy : system);
+  } else if (input.payment === "request") {
+    // Stays "requested" with no expiry until someone in the office confirms or cancels it.
   } else if (input.payment === "deferred") {
     const chargeAt = new Date(Math.max(ctx.now().getTime(), input.startAt.getTime() - 48 * 3600_000));
     await enqueue(ctx, "subscription.charge", { bookingId: booking.id }, { runAt: chargeAt, dedupeKey: `subcharge:${booking.id}` });
@@ -532,6 +535,29 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     createdByRole: b.createdByRole,
     zoneId: b.zoneId,
     preferredPartnerId: b.preferredPartnerId,
+  };
+}
+
+/** What the website's tracking page may show someone who knows the booking number and phone. */
+export async function trackBooking(ctx: AppContext, ref: string, rawPhone: string) {
+  const phone = normalizePhone(rawPhone);
+  const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.ref, ref) });
+  const owner = b ? await ctx.db.query.users.findFirst({ where: eq(users.id, b.customerId), columns: { phone: true } }) : null;
+  // The same answer for a wrong number and a wrong phone, so neither can be guessed.
+  if (!b || !phone || owner?.phone !== phone) throw new AppError(404, "not_found", "We couldn't find a booking with that number and phone.");
+  const d = await bookingDetail(ctx, b, { role: "customer", id: b.customerId });
+  return {
+    ref: d.ref,
+    status: d.status,
+    service: d.service && { nameEn: d.service.nameEn, nameEs: d.service.nameEs },
+    startAt: d.startAt,
+    durationMin: d.durationMin,
+    cleaners: d.cleaners,
+    addons: d.addons.map((a) => ({ nameEn: a.nameEn, nameEs: a.nameEs })),
+    totalFils: b.totalFils,
+    address: { line1: (b.addressSnapshot as { line1?: string }).line1 ?? "", lat: b.lat, lng: b.lng },
+    team: d.partners.map((p) => ({ name: p.name, rating: p.rating, jobsDone: p.jobsDone, location: "location" in p ? p.location : null })),
+    lateMinutes: d.lateMinutes,
   };
 }
 

@@ -9,6 +9,19 @@ import { addons, promotions, services, timeRules, zones } from "../db/schema";
 import { usd } from "@petals/shared";
 
 const ZONES: [string, string, string, number, number][] = [
+  // San Jose: where the office is.
+  ["downtown-san-jose", "Downtown San Jose", "Centro de San José", 37.3355, -121.8893],
+  ["north-san-jose", "North San Jose", "Norte de San José", 37.3873, -121.93],
+  ["rose-garden", "Rose Garden", "Rose Garden", 37.333, -121.93],
+  ["willow-glen", "Willow Glen", "Willow Glen", 37.305, -121.9],
+  ["west-san-jose", "West San Jose", "Oeste de San José", 37.298, -121.99],
+  ["cambrian", "Cambrian", "Cambrian", 37.257, -121.93],
+  ["almaden-valley", "Almaden Valley", "Almaden Valley", 37.22, -121.86],
+  ["berryessa", "Berryessa", "Berryessa", 37.386, -121.86],
+  ["east-san-jose", "East San Jose", "Este de San José", 37.35, -121.825],
+  ["evergreen", "Evergreen", "Evergreen", 37.31, -121.79],
+  ["santa-teresa", "Santa Teresa", "Santa Teresa", 37.235, -121.79],
+  // Los Angeles: used by the sample data.
   ["santa-monica", "Santa Monica", "Santa Monica", 34.0195, -118.4912],
   ["venice", "Venice", "Venice", 33.985, -118.4695],
   ["west-la", "West LA", "West LA", 34.0407, -118.4468],

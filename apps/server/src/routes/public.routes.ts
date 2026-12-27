@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { AppError } from "../lib/errors";
 import { requireAuth } from "../modules/auth/middleware";
 import { verifyAccessToken } from "../modules/auth/session.service";
-import { bookingDetail, createBooking, findOrCreateCustomer, referralDiscountFor } from "../modules/bookings/booking.service";
+import { bookingDetail, createBooking, findOrCreateCustomer, referralDiscountFor, trackBooking } from "../modules/bookings/booking.service";
 import { saveAddress } from "../modules/customers/customer.service";
 import { visitInvite } from "../modules/affiliates/affiliate.service";
 import { getCatalog, quote, quoteToJson } from "../modules/catalog/catalog.service";
@@ -110,7 +110,8 @@ export function publicRoutes(ctx: AppContext): Router {
   });
 
   // TESTING ONLY: book from the website without the SMS code. Switched off in production
-  // (NODE_ENV=production), where the code step in the pop-up is required again.
+  // (NODE_ENV=production): add phone verification to the booking page before going live.
+  // Nothing is charged: the request waits in the admin panel for the office to confirm it.
   const guestSchema = z.object({
     name: z.string().trim().min(2).max(100),
     phone: z.string().trim().min(7).max(30),
@@ -122,15 +123,34 @@ export function publicRoutes(ctx: AppContext): Router {
     units: z.number().int().min(1).max(50).optional(),
     bringSupplies: z.boolean().optional(),
     bedrooms: z.number().int().min(0).max(20).nullable().optional(),
-    notes: z.string().trim().max(1000).nullable().optional(),
+    bathrooms: z.number().int().min(0).max(20).nullable().optional(),
+    sqft: z.number().int().min(100).max(100_000).nullable().optional(),
+    addonIds: z.array(z.string().uuid()).max(20).optional(),
+    frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).default("once"),
+    notes: z.string().trim().max(900).nullable().optional(),
   });
   r.post("/v1/guest-bookings", async (req, res) => {
     if (ctx.config.isProd) throw new AppError(404, "not_found", "Not found");
-    const { name, phone, address, ...rest } = guestSchema.parse(req.body);
+    const { name, phone, address, notes, ...rest } = guestSchema.parse(req.body);
+    // Repeat visits are set up by the office, so say clearly what the customer asked for.
+    const repeat = rest.frequency === "once" ? null : `Customer asked for ${rest.frequency} visits: set up the repeat.`;
     const customer = await findOrCreateCustomer(ctx, phone, name);
     const saved = await saveAddress(ctx, { userId: customer.id }, { label: "Home", area: "", propertyType: "apartment", bedrooms: rest.bedrooms ?? null, isDefault: true, ...address });
-    const { booking, checkoutUrl } = await createBooking(ctx, { ...rest, propertyType: "apartment", addressId: saved.id, frequency: "once", payment: "card", customerId: customer.id, createdBy: { id: customer.id, role: "customer" } });
+    const { booking, checkoutUrl } = await createBooking(ctx, { ...rest, notes: [repeat, notes].filter(Boolean).join(" ") || null, propertyType: "apartment", addressId: saved.id, payment: "request", customerId: customer.id, createdBy: { id: customer.id, role: "customer" } });
     res.status(201).json({ booking: await bookingDetail(ctx, booking, { role: "customer", id: customer.id }), checkoutUrl });
+  });
+
+  // The website's "Track your service". The booking number alone isn't enough (numbers run in
+  // order), so the phone number used to book must match too.
+  const trackSeen = new Map<string, number[]>();
+  r.post("/v1/track", async (req, res) => {
+    const input = z.object({ ref: z.string().trim().toUpperCase().min(3).max(20), phone: z.string().trim().min(7).max(30) }).parse(req.body);
+    const key = req.ip ?? "?";
+    const now = Date.now();
+    const recent = (trackSeen.get(key) ?? []).filter((t) => now - t < 600_000);
+    if (recent.length >= 60) throw new AppError(429, "too_many_requests", "Please wait a few minutes and try again.");
+    trackSeen.set(key, [...recent, now]);
+    res.json(await trackBooking(ctx, input.ref, input.phone));
   });
 
   r.get("/v1/availability", async (req, res) => {

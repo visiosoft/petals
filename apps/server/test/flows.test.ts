@@ -42,7 +42,7 @@ describe("Phase 1 · catalog, quote, booking and payment", () => {
   it("serves the catalog and prices the design's preview from the catalog ($168.75, no tax)", async () => {
     const cat = await request(t.app).get("/v1/catalog").expect(200);
     expect(cat.body.services.length).toBe(24);
-    expect(cat.body.zones.length).toBe(14);
+    expect(cat.body.zones.length).toBe(25);
     const home = cat.body.services.find((s: { slug: string }) => s.slug === "home-cleaning");
     const fridge = home.addons.find((a: { nameEn: string }) => a.nameEn === "Inside fridge");
     // 1 cleaner · 3 hrs · supplies · fridge · weekly, on a Tuesday 10:00 (no time rules)

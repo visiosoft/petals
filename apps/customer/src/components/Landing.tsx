@@ -1,6 +1,7 @@
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { router } from "expo-router";
 import { Icon, T, useTheme, type IconName } from "@petals/mobile";
 import { useCatalog } from "../hooks/useCatalog";
 import { useT } from "../lib/i18n";
@@ -408,6 +409,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
             ) : null}
           </View>
           {language}
+          {wide ? button(tr.pick("Track your service", "Sigue tu servicio"), () => router.push("/track"), "outline") : null}
           {button(wide ? c.book : c.signIn, wide ? onStart : goBooking, "gold")}
         </View>
       </View>

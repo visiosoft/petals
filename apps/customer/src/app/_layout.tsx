@@ -32,7 +32,9 @@ function Shell() {
 
   // Signed out anywhere (sign-out, expired session) → back to the sign-in gate.
   useEffect(() => {
-    if (status === "signedOut" && segments.length > 0) router.replace("/");
+    // The website's booking and tracking pages are open to everyone.
+    const open = segments[0] === "reserve" || segments[0] === "track";
+    if (status === "signedOut" && segments.length > 0 && !open) router.replace("/");
   }, [status, segments]);
 
   useEffect(() => {
