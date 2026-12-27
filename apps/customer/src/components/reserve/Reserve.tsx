@@ -14,24 +14,21 @@ import { Button, CALL, Card, Label, PHONE, PageBar } from "./parts";
 
 type Frequency = "once" | "weekly" | "biweekly" | "monthly";
 
+/** The display serif of the booking design; falls back to Georgia where it is not installed. */
+const SERIF = '"Noto Serif Display", "Playfair Display", Georgia, serif';
+
 const COPY = {
   en: {
     steps: ["Date & time", "Frequency & notes", "Review & confirm"],
-    home: "Your home and service",
     service: "Service",
-    bedrooms: "Bedrooms",
-    bathrooms: "Bathrooms",
-    sqft: "Square feet (optional)",
-    cleaners: "Cleaners",
-    hours: "Hours",
-    quantity: "Quantity",
-    addons: "Add-ons",
-    pick: "Pick a date and arrival time",
-    live: "Times come from our team calendar.",
-    closed: "Full",
-    open: (n: number) => `${n} open`,
-    booked: "Not available",
-    arrival: "Arrival time",
+    pick: "Pick a date and arrival window",
+    live: "Availability is live. Windows show how many teams are open — fewer teams means less flexibility if we run long at an earlier home.",
+    closed: "Closed",
+    teams: (n: number) => (n === 1 ? "1 team" : `${n} teams`),
+    open: (n: number) => (n === 1 ? "1 team open" : `${n} teams open`),
+    booked: "Fully booked",
+    soon: "Too soon",
+    arrival: "Arrival window",
     loading: "Loading…",
     none: "No free times on this day. Please pick another.",
     often: "How often, and anything we should know",
@@ -47,7 +44,7 @@ const COPY = {
     phone: "Phone number",
     address: "Home address",
     edit: "Edit",
-    rows: ["Date and time", "Home", "Service", "Instructions"],
+    rows: ["Date and time", "Service", "Instructions"],
     noNotes: "None added",
     pay: "No payment now. Our team checks your request, confirms it and then arranges payment.",
     back: "Back",
@@ -56,8 +53,13 @@ const COPY = {
     working: "Please wait…",
     visit: "Your visit",
     choose: "Choose a date",
-    window: "arrival",
-    total: "Estimated total per visit",
+    window: "arrival window",
+    total: "Total per visit",
+    freqKey: { once: "", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" },
+    cleanersN: (n: number) => (n === 1 ? "1 cleaner" : `${n} cleaners`),
+    each: (h: string) => `${h} hrs each`,
+    hrs: "hrs",
+    discount: "discount",
     errName: "Please enter your name.",
     errPhone: "Enter a valid US phone number.",
     errAddress: "We could not find that address. Check the street, city and ZIP.",
@@ -72,21 +74,15 @@ const COPY = {
   },
   es: {
     steps: ["Fecha y hora", "Frecuencia y notas", "Revisar y confirmar"],
-    home: "Tu hogar y servicio",
     service: "Servicio",
-    bedrooms: "Recámaras",
-    bathrooms: "Baños",
-    sqft: "Pies cuadrados (opcional)",
-    cleaners: "Limpiadores",
-    hours: "Horas",
-    quantity: "Cantidad",
-    addons: "Extras",
-    pick: "Elige fecha y hora de llegada",
-    live: "Los horarios vienen del calendario del equipo.",
-    closed: "Lleno",
-    open: (n: number) => `${n} libres`,
-    booked: "No disponible",
-    arrival: "Hora de llegada",
+    pick: "Elige fecha y horario de llegada",
+    live: "Disponibilidad en vivo. Cada horario muestra cuántos equipos quedan libres: con menos equipos hay menos margen si nos retrasamos en una casa anterior.",
+    closed: "Cerrado",
+    teams: (n: number) => (n === 1 ? "1 equipo" : `${n} equipos`),
+    open: (n: number) => (n === 1 ? "1 equipo libre" : `${n} equipos libres`),
+    booked: "Lleno",
+    soon: "Muy pronto",
+    arrival: "Horario de llegada",
     loading: "Cargando…",
     none: "No hay horarios ese día. Elige otro.",
     often: "Con qué frecuencia y qué debemos saber",
@@ -102,7 +98,7 @@ const COPY = {
     phone: "Teléfono",
     address: "Dirección",
     edit: "Editar",
-    rows: ["Fecha y hora", "Hogar", "Servicio", "Instrucciones"],
+    rows: ["Fecha y hora", "Servicio", "Instrucciones"],
     noNotes: "Ninguna",
     pay: "No se cobra ahora. Revisamos tu solicitud, la confirmamos y luego coordinamos el pago.",
     back: "Atrás",
@@ -111,8 +107,13 @@ const COPY = {
     working: "Espera…",
     visit: "Tu visita",
     choose: "Elige una fecha",
-    window: "llegada",
-    total: "Total estimado por visita",
+    window: "horario de llegada",
+    total: "Total por visita",
+    freqKey: { once: "", weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly" },
+    cleanersN: (n: number) => (n === 1 ? "1 limpiador" : `${n} limpiadores`),
+    each: (h: string) => `${h} h cada uno`,
+    hrs: "h",
+    discount: "descuento",
     errName: "Ingresa tu nombre.",
     errPhone: "Ingresa un teléfono de EE. UU. válido.",
     errAddress: "No encontramos esa dirección. Revisa calle, ciudad y código postal.",
@@ -138,15 +139,7 @@ export function Reserve() {
   const { api } = useAuth();
   const { catalog } = useCatalog();
 
-  const [step, setStep] = useState(0);
-  const [serviceId, setServiceId] = useState<string | null>(null);
-  const [bedrooms, setBedrooms] = useState(2);
-  const [bathrooms, setBathrooms] = useState(1);
-  const [sqft, setSqft] = useState("");
-  const [cleaners, setCleaners] = useState(1);
-  const [hoursPick, setHours] = useState<number | null>(null);
-  const [units, setUnits] = useState(1);
-  const [addonIds, setAddonIds] = useState<string[]>([]);
+  const [step, setStep] = useState(1);
   const [date, setDate] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [startAt, setStartAt] = useState<string | null>(null);
@@ -163,15 +156,13 @@ export function Reserve() {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ ref: string } | null>(null);
 
+  // The website books a standard home cleaning (1 cleaner, 3 hours): customers do not choose a service or size.
   const services = (catalog?.services ?? []).filter((s) => s.category === "home");
-  const service = services.find((s) => s.id === serviceId) ?? services.find((s) => s.slug === "home-cleaning") ?? services[0];
+  const service = services.find((s) => s.slug === "home-cleaning") ?? services[0];
   const perUnit = service?.pricingModel === "per_unit";
-  const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-  const hours = service && !perUnit ? clamp(hoursPick ?? bedrooms + 1, service.minHours, service.maxHours) : 2;
-  const durationMin = hours * 60;
-  const team = service ? clamp(cleaners, 1, service.maxCleaners) : 1;
-  const addons = (service?.addons ?? []).filter((a) => addonIds.includes(a.id));
-  const size = service ? (perUnit ? { units } : { cleaners: team, durationMin }) : {};
+  const team = 1;
+  const durationMin = service ? Math.min(service.maxHours, Math.max(service.minHours, 3)) * 60 : 180;
+  const size = service ? (perUnit ? { units: 1 } : { cleaners: team, durationMin }) : {};
   const nameOf = (x: { nameEn: string; nameEs: string }) => tr.pick(x.nameEn, x.nameEs);
 
   useEffect(() => {
@@ -192,14 +183,14 @@ export function Reserve() {
     return () => {
       live = false;
     };
-  }, [service?.id, durationMin, team, date, api, perUnit]);
+  }, [service?.id, durationMin, date, api, perUnit]);
 
-  const priceKey = JSON.stringify([service?.id, size, addonIds, startAt, frequency]);
+  const priceKey = JSON.stringify([service?.id, size, startAt, frequency]);
   useEffect(() => {
     if (!service) return;
     let live = true;
     api
-      .post<Quote>("/v1/quote", { serviceId: service.id, ...size, addonIds: addons.map((a) => a.id), frequency, ...(startAt ? { startAt } : {}) })
+      .post<Quote>("/v1/quote", { serviceId: service.id, ...size, frequency, ...(startAt ? { startAt } : {}) })
       .then((q) => live && setPrice(q))
       .catch(() => live && setPrice(null));
     return () => {
@@ -214,7 +205,10 @@ export function Reserve() {
   const longDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(lang === "es" ? "es-US" : "en-US", { weekday: "long", month: "long", day: "numeric" });
   const slot = avail?.slots.find((s) => s.startAt === startAt);
   const when = date && slot ? `${longDate(date)} · ${clockTime(slot.time, lang)}` : null;
-  const homeLine = `${bedrooms} ${tr.pick("bed", "rec.")} · ${bathrooms} ${tr.pick("bath", "baño")}${sqft ? ` · ${sqft} sq ft` : ""}`;
+  const serviceName = service ? nameOf(service) : "";
+  // A "team" is as many cleaners as this visit needs.
+  const teamsOf = (free: number) => Math.floor(free / team);
+  const hoursText = (min: number) => String(Math.round((min / 60) * 100) / 100);
 
   async function submit() {
     if (name.trim().length < 2) return setError(c.errName);
@@ -233,11 +227,7 @@ export function Reserve() {
         serviceId: service.id,
         startAt,
         ...size,
-        addonIds: addons.map((a) => a.id),
         frequency,
-        bedrooms,
-        bathrooms,
-        sqft: Number(sqft) >= 100 ? Number(sqft) : null,
         notes: notes || null,
       });
       setDone({ ref: res.booking.ref });
@@ -261,92 +251,66 @@ export function Reserve() {
     </Pressable>
   );
 
-  const counter = (label: string, value: number, set: (n: number) => void, min: number, max: number) => (
-    <View style={{ gap: 6, minWidth: 130 }}>
-      <Label>{label}</Label>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {([["−", -1], [null, 0], ["+", 1]] as const).map(([sign, by]) =>
-          sign ? (
-            <Pressable key={sign} accessibilityRole="button" accessibilityLabel={`${label} ${sign}`} onPress={() => set(clamp(value + by, min, max))} style={{ width: 40, height: 40, borderRadius: 6, borderWidth: 1, borderColor: theme.border, alignItems: "center", justifyContent: "center" }}>
-              <T variant="h4" style={{ color: ink }}>{sign}</T>
-            </Pressable>
-          ) : (
-            <T key="value" variant="h4" style={{ color: ink, minWidth: 24, textAlign: "center" }}>{value}</T>
-          ),
-        )}
-      </View>
-    </View>
-  );
-
   const days = avail?.days ?? [];
   const shown = days.slice(page * 7, page * 7 + 7);
+  // With no cleaners for a service yet the office still takes requests, so no day is greyed out.
+  const anyStaff = Object.values(avail?.dayFree ?? {}).some((n) => n > 0);
+  const serif = { fontFamily: SERIF, fontWeight: "400" as const };
 
-  const stepOne = (
+  const arrow = (label: string, name: string, off: boolean, onPress: () => void) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} disabled={off} onPress={onPress} style={{ width: 32, height: 32, borderRadius: 6, borderWidth: 1, borderColor: theme.border, alignItems: "center", justifyContent: "center", opacity: off ? 0.4 : 1 }}>
+      <T variant="bodyM" style={{ color: ink }}>{label}</T>
+    </Pressable>
+  );
+
+  const dateStep = (
     <>
-      <Card>
-        {title(c.home)}
-        <Label>{c.service}</Label>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {services.map((s) => choice(nameOf(s), service?.id === s.id, () => { setServiceId(s.id); setAddonIds([]); setHours(null); }, s.id))}
+      <View style={{ gap: 8 }}>
+        <T variant="h2" style={{ color: ink, ...serif, fontSize: 28, lineHeight: 36 }}>{c.pick}</T>
+        <T variant="bodyS" muted>{c.live}</T>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
+        <Label>{shown[0] ? `${dayParts(shown[0], lang).month} ${shown[0].slice(0, 4)}` : ""}</Label>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {arrow("‹", tr.pick("Earlier days", "Días anteriores"), page === 0, () => setPage(page - 1))}
+          {arrow("›", tr.pick("Later days", "Días siguientes"), (page + 1) * 7 >= days.length, () => setPage(page + 1))}
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24 }}>
-          {counter(c.bedrooms, bedrooms, setBedrooms, 0, 8)}
-          {counter(c.bathrooms, bathrooms, setBathrooms, 0, 8)}
-          {perUnit ? counter(c.quantity, units, setUnits, 1, 20) : (
-            <>
-              {counter(c.cleaners, team, setCleaners, 1, service?.maxCleaners ?? 1)}
-              {counter(c.hours, hours, setHours, service?.minHours ?? 1, service?.maxHours ?? 8)}
-            </>
-          )}
-        </View>
-        <Field label={c.sqft} value={sqft} onChangeText={(v) => setSqft(v.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" />
-        {service?.addons.length ? (
-          <>
-            <Label>{c.addons}</Label>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {service.addons.map((a) => choice(`${nameOf(a)} · ${formatUsd(a.priceFils, lang)}`, addonIds.includes(a.id), () => setAddonIds((l) => (l.includes(a.id) ? l.filter((x) => x !== a.id) : [...l, a.id])), a.id))}
-            </View>
-          </>
-        ) : null}
-      </Card>
-      <Card>
-        {title(c.pick, c.live)}
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <Label>{shown[0] ? `${dayParts(shown[0], lang).month} ${shown[0].slice(0, 4)}` : ""}</Label>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button label="‹" tone="outline" disabled={page === 0} onPress={() => setPage(page - 1)} />
-            <Button label="›" tone="outline" disabled={(page + 1) * 7 >= days.length} onPress={() => setPage(page + 1)} />
-          </View>
-        </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {shown.map((d) => {
-            const p = dayParts(d, lang);
-            const free = avail?.dayFree?.[d] ?? 0;
-            const on = date === d;
-            return (
-              <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => { setDate(d); setStartAt(null); }} style={{ flexGrow: 1, flexBasis: wide ? 0 : 72, alignItems: "center", gap: 4, paddingVertical: 14, borderRadius: 6, borderWidth: 1, borderColor: on ? ink : theme.border, backgroundColor: on ? ink : "#FFFFFF" }}>
-                <T variant="caption" style={{ color: on ? "#FFFFFF" : theme.textMuted, textTransform: "uppercase" }}>{p.dow}</T>
-                <T variant="h3" style={{ color: on ? "#FFFFFF" : ink }}>{p.num}</T>
-                {free ? <T variant="caption" style={{ color: on ? "#FFFFFF" : theme.textMuted }}>{c.open(free)}</T> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+      </View>
+      <View style={{ flexDirection: "row", gap: wide ? 8 : 4 }}>
+        {shown.map((d) => {
+          const p = dayParts(d, lang);
+          const free = teamsOf(avail?.dayFree?.[d] ?? 0);
+          const off = anyStaff && !free;
+          const on = date === d;
+          const soft = on ? "#FFFFFF" : theme.textMuted;
+          return (
+            <Pressable key={d} accessibilityRole="button" accessibilityState={{ selected: on, disabled: off }} disabled={off} onPress={() => { setDate(d); setStartAt(null); }} style={{ flex: 1, alignItems: "center", gap: 2, paddingVertical: 10, borderRadius: 6, borderWidth: 1, borderColor: on ? ink : theme.border, backgroundColor: on ? ink : off ? "#F7F8FB" : "#FFFFFF", opacity: off ? 0.5 : 1 }}>
+              <T variant="caption" style={{ color: soft, fontSize: 11, textTransform: "uppercase" }}>{p.dow}</T>
+              <T variant="h3" style={{ color: on ? "#FFFFFF" : ink }}>{p.num}</T>
+              <T variant="caption" numberOfLines={1} style={{ color: soft, fontSize: wide ? 11 : 9, fontWeight: "400" }}>{free ? c.teams(free) : off ? c.closed : " "}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ marginTop: 8 }}>
         <Label>{date ? `${c.arrival} · ${longDate(date)}` : c.arrival}</Label>
-        {availBusy ? <T variant="bodyS" muted>{c.loading}</T> : null}
-        {!availBusy && avail && !avail.slots.some((s) => s.available) ? <T variant="bodyS" muted>{c.none}</T> : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {(avail?.slots ?? []).map((s) => {
-            const on = startAt === s.startAt;
-            return (
-              <Pressable key={s.startAt} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !s.available }} disabled={!s.available} onPress={() => setStartAt(s.startAt)} style={{ flexGrow: 1, flexBasis: wide ? "22%" : "45%", padding: 12, gap: 4, borderRadius: 6, borderWidth: 1, borderColor: on ? ink : theme.border, backgroundColor: on ? ink : s.available ? "#FFFFFF" : "#F5F6FA", opacity: s.available ? 1 : 0.55 }}>
+      </View>
+      {availBusy ? <T variant="bodyS" muted>{c.loading}</T> : null}
+      {!availBusy && avail && !avail.slots.some((s) => s.available) ? <T variant="bodyS" muted>{c.none}</T> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", margin: -4 }}>
+        {(avail?.slots ?? []).map((s) => {
+          const on = startAt === s.startAt;
+          const free = teamsOf(s.free);
+          return (
+            <View key={s.startAt} style={{ width: wide ? "25%" : "50%", padding: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: on, disabled: !s.available }} disabled={!s.available} onPress={() => setStartAt(s.startAt)} style={{ paddingVertical: 8, paddingHorizontal: 8, gap: 2, borderRadius: 6, borderWidth: 1, borderColor: on ? ink : theme.border, backgroundColor: on ? ink : s.available ? "#FFFFFF" : "#F7F8FB", opacity: s.available ? 1 : 0.5 }}>
                 <T variant="bodyM" style={{ color: on ? "#FFFFFF" : ink, fontWeight: "700" }}>{clockTime(s.time, lang)}</T>
-                <T variant="caption" style={{ color: on ? "#FFFFFF" : theme.textMuted }}>{!s.available ? c.booked : s.free ? c.open(s.free) : " "}</T>
+                <T variant="caption" numberOfLines={1} style={{ color: on ? "#FFFFFF" : theme.textMuted, fontSize: 11, fontWeight: "400" }}>{!s.available ? (s.tooSoon ? c.soon : c.booked) : free ? c.open(free) : " "}</T>
               </Pressable>
-            );
-          })}
-        </View>
-      </Card>
+            </View>
+          );
+        })}
+      </View>
     </>
   );
 
@@ -375,10 +339,9 @@ export function Reserve() {
   );
 
   const rows: [string, string, number][] = [
-    [c.rows[0], when ?? "—", 0],
-    [c.rows[1], homeLine, 0],
-    [c.rows[2], [service ? nameOf(service) : "", c.freq[frequency][0], ...addons.map(nameOf)].join(" · "), 0],
-    [c.rows[3], notes || c.noNotes, 1],
+    [c.rows[0], when ?? "—", 1],
+    [c.rows[1], `${serviceName} · ${c.freq[frequency][0]}`, 2],
+    [c.rows[2], notes || c.noNotes, 2],
   ];
 
   const stepThree = (
@@ -404,34 +367,60 @@ export function Reserve() {
     </Card>
   );
 
+  // "Cleaning (2 × 3 hrs × $45)" reads as "Cleaning · 2 × 3 hrs × $45"; repeat discounts show their rate.
+  const lineLabel = (l: Quote["lines"][number]) =>
+    l.kind === "discount" && saving[frequency] && l.label === c.freqKey[frequency]
+      ? `${c.freq[frequency][0]} ${c.discount} · ${saving[frequency]}%`
+      : l.label.replace(/^(.+?) \((.+)\)$/, "$1 · $2").replace("· 1 × ", "· ");
+
   const summary = (
-    <View style={{ width: wide ? 340 : "100%", borderWidth: 1, borderColor: theme.border, borderRadius: 6, overflow: "hidden", backgroundColor: "#FFFFFF" }}>
-      <View style={{ backgroundColor: ink, padding: 22, gap: 6 }}>
+    <View style={{ width: wide ? 308 : "100%", borderWidth: 1, borderColor: theme.border, borderRadius: 6, overflow: "hidden", backgroundColor: "#FFFFFF" }}>
+      <View style={{ backgroundColor: ink, padding: 20, gap: 4 }}>
         <T variant="caption" style={{ color: theme.cta, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase" }}>{c.visit}</T>
-        <T variant="h3" style={{ color: "#FFFFFF" }}>{date && slot ? longDate(date) : c.choose}</T>
-        {slot ? <T variant="bodyS" style={{ color: "#FFFFFF" }}>{clockTime(slot.time, lang)} {c.window}</T> : null}
+        <T variant="h3" style={{ color: "#FFFFFF", ...serif, fontSize: 23, lineHeight: 30 }}>{date && slot ? longDate(date) : c.choose}</T>
+        {slot ? <T variant="caption" style={{ color: "#FFFFFF" }}>{clockTime(slot.time, lang)} {c.window}{perUnit ? "" : ` · ${c.cleanersN(team)}`}</T> : null}
       </View>
-      <View style={{ padding: 22, gap: 12 }}>
-        <T variant="bodyS" muted>{homeLine}</T>
+      <View style={{ padding: 20, gap: 12 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+          <T variant="bodyS" muted style={{ flex: 1 }}>{serviceName}</T>
+          {price && !perUnit ? <T variant="bodyS" style={{ color: ink, fontWeight: "700" }}>{hoursText(price.durationMin * price.cleaners)} {c.hrs}</T> : null}
+        </View>
         {(price?.lines ?? []).map((l, i) => (
           <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-            <T variant="bodyS" style={{ flex: 1, color: l.kind === "discount" ? theme.cta : theme.textMuted }}>{l.label}</T>
-            <T variant="bodyS" style={{ color: l.kind === "discount" ? theme.cta : ink }}>{formatUsd(l.amountFils, lang)}</T>
+            <T variant="bodyS" style={{ flex: 1, color: l.kind === "discount" ? theme.cta : theme.textMuted, fontWeight: l.kind === "discount" ? "700" : "400" }}>{lineLabel(l)}</T>
+            <T variant="bodyS" style={{ color: l.kind === "discount" ? theme.cta : ink, fontWeight: l.kind === "discount" ? "700" : "400" }}>{formatUsd(l.amountFils, lang)}</T>
           </View>
         ))}
-        <View style={{ height: 1, backgroundColor: theme.border }} />
+        <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 6 }} />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <T variant="bodyS" style={{ flex: 1, color: ink, fontWeight: "700" }}>{c.total}</T>
-          <T variant="h2" style={{ color: ink }}>{price ? formatUsd(price.totalFils, lang) : "—"}</T>
+          <T variant="h2" style={{ color: ink, ...serif, fontSize: 30, lineHeight: 36 }}>{price ? formatUsd(price.totalFils, lang) : "—"}</T>
         </View>
+        {price && !perUnit ? (
+          <View style={{ flexDirection: "row", gap: 6, padding: 12, borderRadius: 6, backgroundColor: "#F7F8FB" }}>
+            <T variant="caption" style={{ color: theme.cta }}>✦</T>
+            <T variant="caption" muted style={{ flex: 1 }}>{c.cleanersN(price.cleaners)}, {c.each(hoursText(price.durationMin))}{street.trim().length >= 5 ? ` · ${street.trim()}` : ""}</T>
+          </View>
+        ) : null}
       </View>
+    </View>
+  );
+
+  const nav = (
+    <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+      <Button label={c.back} tone="outline" onPress={() => (step > 1 ? setStep(step - 1) : router.push("/"))} />
+      {step < 3 ? (
+        <Button label={c.next} disabled={!startAt} onPress={() => setStep(step + 1)} />
+      ) : (
+        <Button label={busy ? c.working : c.confirm} disabled={busy || !startAt} onPress={() => void submit()} />
+      )}
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: "#FAF9F6" }}>
       <PageBar other="track" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 1060, alignSelf: "center", padding: 20, gap: 24, paddingBottom: 56 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: "100%", maxWidth: 850, alignSelf: "center", padding: 20, gap: 24, paddingBottom: 56 }}>
         {done ? (
           <Card style={{ alignItems: "center", maxWidth: 620, width: "100%", alignSelf: "center" }}>
             <Icon name="checkmark-circle" size={56} color={theme.cta} />
@@ -446,30 +435,36 @@ export function Reserve() {
         ) : (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              {c.steps.map((s, i) => (
-                <View key={s} style={{ flex: i ? 1 : undefined, flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  {i ? <View style={{ flex: 1, height: 1, backgroundColor: step >= i ? ink : theme.border }} /> : null}
-                  <View style={{ width: 26, height: 26, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: step >= i ? ink : "#E3E8F1" }}>
-                    <T variant="caption" style={{ color: step >= i ? "#FFFFFF" : ink, fontWeight: "700" }}>{i + 1}</T>
+              {c.steps.map((s, i) => {
+                const reached = step >= i + 1;
+                const current = step === i + 1;
+                return (
+                  <View key={s} style={{ flex: i ? 1 : undefined, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    {i ? <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} /> : null}
+                    <View style={{ width: 22, height: 22, borderRadius: 999, alignItems: "center", justifyContent: "center", backgroundColor: reached ? ink : "#E3E8F1" }}>
+                      <T variant="caption" style={{ color: reached ? "#FFFFFF" : theme.textMuted, fontWeight: "700", fontSize: 11 }}>{i + 1}</T>
+                    </View>
+                    {wide || current ? <T variant="bodyS" style={{ color: current ? ink : theme.textMuted, fontWeight: "700", fontSize: 13 }}>{s}</T> : null}
                   </View>
-                  {wide || step === i ? <T variant="bodyS" style={{ color: step === i ? ink : theme.textMuted, fontWeight: "700" }}>{s}</T> : null}
-                </View>
-              ))}
+                );
+              })}
             </View>
-            <View style={{ flexDirection: wide ? "row" : "column", alignItems: "flex-start", gap: 24 }}>
+            <View style={{ flexDirection: wide ? "row" : "column", alignItems: "flex-start", gap: 22 }}>
               <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : "100%", gap: 20 }}>
-                {step === 0 ? stepOne : step === 1 ? stepTwo : stepThree}
-                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-                  <Button label={c.back} tone="outline" onPress={() => (step ? setStep(step - 1) : router.push("/"))} />
-                  {step < 2 ? (
-                    <Button label={c.next} disabled={!startAt} onPress={() => setStep(step + 1)} />
-                  ) : (
-                    <Button label={busy ? c.working : c.confirm} disabled={busy || !startAt} onPress={() => void submit()} />
-                  )}
-                </View>
-                <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(CALL)}>
-                  <T variant="caption" muted>{c.help} {PHONE}</T>
-                </Pressable>
+                {step === 1 ? (
+                  <Card style={{ padding: wide ? 28 : 16, gap: 14 }}>
+                    {dateStep}
+                    <View style={{ borderTopWidth: 1, borderTopColor: theme.border, marginTop: 10, paddingTop: 20 }}>{nav}</View>
+                  </Card>
+                ) : (
+                  <>
+                    {step === 2 ? stepTwo : stepThree}
+                    {nav}
+                    <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(CALL)}>
+                      <T variant="caption" muted>{c.help} {PHONE}</T>
+                    </Pressable>
+                  </>
+                )}
               </View>
               {summary}
             </View>

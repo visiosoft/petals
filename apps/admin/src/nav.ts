@@ -24,6 +24,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: "/live", label: "admin.nav.liveOps", icon: "map" },
       { path: "/bookings", label: "admin.nav.bookings", icon: "calendar" },
       { path: "/dispatch", label: "admin.nav.dispatch", icon: "send" },
+      { path: "/consultations", label: "admin.nav.consultations", icon: "message" },
     ],
   },
   {

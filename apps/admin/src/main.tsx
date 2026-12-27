@@ -27,6 +27,7 @@ import { SettingsPage } from "./pages/Settings";
 import { FinancePage } from "./pages/Finance";
 import { SupportPage } from "./pages/Support";
 import { ReportsPage } from "./pages/Reports";
+import { ConsultationsPage } from "./pages/Consultations";
 import "./styles.css";
 import "./admin.css";
 
@@ -66,6 +67,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="bookings" element={<BookingsPage />} />
               <Route path="bookings/new" element={<PhoneBookingPage />} />
               <Route path="bookings/:id" element={<BookingDetailPage />} />
+              <Route path="consultations" element={<ConsultationsPage />} />
               <Route path="partners" element={<PartnersPage />} />
               <Route path="partners/:id" element={<PartnerDetailPage />} />
               <Route path="partners/:id/review" element={<PartnerReviewPage />} />
