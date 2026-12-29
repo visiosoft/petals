@@ -94,6 +94,10 @@ export function PhoneBookingPage() {
   const [addonIds, setAddonIds] = useState<string[]>([]);
   const [propertyType, setPropertyType] = useState("");
   const [bedrooms, setBedrooms] = useState("");
+  const [bathrooms, setBathrooms] = useState("");
+  const [sqft, setSqft] = useState("");
+  // Only whole, sensible numbers are sent; anything else is left out of the price.
+  const homeSize = { bathrooms: /^\d{1,2}$/.test(bathrooms) && Number(bathrooms) <= 20 ? Number(bathrooms) : null, sqft: /^\d{3,5}$/.test(sqft) ? Number(sqft) : null };
   useEffect(() => {
     if (!service) return;
     setAddonIds([]);
@@ -163,9 +167,10 @@ export function PhoneBookingPage() {
             promoCode: promo.trim() || undefined,
             manualDiscountFils: discountFils > 0 ? discountFils : undefined,
             customerId: lookup?.id,
+            ...homeSize,
           }
         : null,
-    [service, date, time, perUnit, cleaners, durationMin, units, supplies, addonIds, promo, discountFils, lookup?.id],
+    [service, date, time, perUnit, cleaners, durationMin, units, supplies, addonIds, promo, discountFils, lookup?.id, homeSize.bathrooms, homeSize.sqft],
   );
   useEffect(() => {
     if (!quoteBody) return;
@@ -221,6 +226,7 @@ export function PhoneBookingPage() {
           notes: notes.trim() || null,
           propertyType: propertyType || null,
           bedrooms: bedrooms ? Number(bedrooms) : null,
+          ...homeSize,
           promoCode: promo.trim() || null,
           payment,
           businessId: payment === "invoice" ? businessId : null,
@@ -310,6 +316,12 @@ export function PhoneBookingPage() {
                       </Field>
                       <Field label={tr("pb.bedrooms")}>
                         <input type="number" className="input" min={0} max={20} value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} />
+                      </Field>
+                      <Field label={tr("pb.bathrooms")}>
+                        <TextInput inputMode="numeric" value={bathrooms} onChange={(e) => setBathrooms(e.target.value)} />
+                      </Field>
+                      <Field label={tr("pb.sqft")}>
+                        <TextInput inputMode="numeric" value={sqft} onChange={(e) => setSqft(e.target.value)} />
                       </Field>
                       {perUnit ? (
                         <Field label={tr("pb.units", { unit: (locale === "es" ? service.unitLabelEs : service.unitLabelEn) ?? "" })} hint={tr("pb.unitPrice", { price: formatUsd(service.rateFils, locale) })}>

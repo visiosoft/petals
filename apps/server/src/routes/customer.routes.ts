@@ -1,3 +1,4 @@
+import { quoteSchema } from "./public.routes";
 import { Router } from "express";
 import { z } from "zod";
 import { and, asc, eq } from "drizzle-orm";
@@ -61,6 +62,9 @@ const bookingSchema = z.object({
   notes: z.string().trim().max(1000).nullable().optional(),
   propertyType: z.string().max(30).nullable().optional(),
   bedrooms: z.number().int().min(0).max(20).nullable().optional(),
+  bathrooms: z.number().int().min(0).max(20).nullable().optional(),
+  sqft: z.number().int().min(100).max(50000).nullable().optional(),
+  extraServices: quoteSchema.shape.extraServices,
   promoCode: z.string().trim().max(40).nullable().optional(),
   preferredPartnerId: z.string().uuid().nullable().optional(),
   frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).default("once"),
@@ -131,6 +135,8 @@ export function customerRoutes(ctx: AppContext): Router {
       }
     }
     if (input.frequency !== "once") {
+      // A subscription repeats one service only; refuse rather than silently drop the others.
+      if (input.extraServices?.length) throw new AppError(400, "invalid_frequency", "Recurring visits are for one service. Book once, or choose one service.");
       if (input.payment === "invoice") throw new AppError(400, "invalid_payment", "Subscriptions are paid by card or wallet");
       const result = await createSubscription(ctx, me(req), {
         serviceId: input.serviceId,

@@ -2,8 +2,7 @@ import { color, radius, space, type as typeScale, touchTarget, type TypeStyle } 
 import type { TextStyle } from "react-native";
 
 /**
- * Mobile palette: deep teal on a mint-tinted white with a warm yellow accent (chosen by the owner, Dec 2026),
- * in line with the admin web's teal in @petals/tokens.
+ * Mobile palette: the GoWash look (blue to aqua gradient, slate text, white cards), chosen by the owner Dec 2026.
  * Change the look of both apps here — screens should use these theme values, not hex codes.
  */
 export interface Theme {
@@ -18,6 +17,9 @@ export interface Theme {
   /** Second stop of the primary gradient (banners). */
   primaryAlt: string;
   onPrimary: string;
+  /** The main call-to-action buttons. */
+  cta: string;
+  onCta: string;
   primarySoft: string;
   /** Text/icons on top of a primary-coloured banner, softer than pure white. */
   onPrimaryMuted: string;
@@ -33,44 +35,68 @@ export interface Theme {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: "#F3FBF8", // pale mint, so the white cards and teal accents stand out
+  bg: "#FFFFFF",
   surface: "#FFFFFF",
-  raised: "#E4F4EE",
-  text: "#0F2A26", // deep green-black
-  textMuted: "#4F6B65",
-  border: "#D8EDE6",
-  primary: "#0F766E", // white text on this is above 5:1
-  primaryAlt: "#107A70",
+  raised: "#F4F7F9", // GoWash light grey panels
+  text: "#232A34", // GoWash slate
+  textMuted: "#5D6670",
+  border: "#E3E8EC",
+  primary: "#0088C4", // GoWash blue, a little deeper so white text stays readable
+  primaryAlt: "#12B5D5", // gradient end (GoWash blue to aqua)
   onPrimary: "#FFFFFF",
-  primarySoft: "#DDF3EC",
-  onPrimaryMuted: "#EFFCF8",
+  cta: "#0088C4",
+  onCta: "#FFFFFF",
+  primarySoft: "#E6F4FB",
+  onPrimaryMuted: "#E3F6FB",
   errorBg: color.error.bg,
   errorText: color.error.ink,
-  heroFrom: "#CBEEE2",
-  heroTo: "#F3FBF8",
-  accent: "#9A6200", // amber dark enough for icons on accentSoft
-  accentSoft: "#FFF1C9",
+  heroFrom: "#D9F1FA",
+  heroTo: "#FFFFFF",
+  accent: "#0E9EA0", // GoWash aqua, darkened for text on accentSoft
+  accentSoft: "#DDF7F7",
 };
 
 export const darkTheme: Theme = {
   dark: true,
-  bg: "#0B1413",
-  surface: "#16211F",
-  raised: "#1E2B29",
-  text: "#F4F6F5",
-  textMuted: "#A3B1AE",
-  border: "#2A3936",
-  primary: "#5EEAD4", // dark text on this
-  primaryAlt: "#2DD4BF",
-  onPrimary: "#0B1413",
-  primarySoft: "#173530",
-  onPrimaryMuted: "#0F2E29",
+  bg: "#151B24",
+  surface: "#1D2530",
+  raised: "#26303D",
+  text: "#F2F5F7",
+  textMuted: "#A5B0BB",
+  border: "#33404F",
+  primary: "#4FC3EE", // dark text on this
+  primaryAlt: "#2DD4D6",
+  onPrimary: "#151B24",
+  cta: "#4FC3EE",
+  onCta: "#151B24",
+  primarySoft: "#26303D",
+  onPrimaryMuted: "#1D2530",
   errorBg: "#3B1414",
   errorText: "#FCA5A5",
-  heroFrom: "#143029",
-  heroTo: "#0B1413",
+  heroFrom: "#1D2530",
+  heroTo: "#151B24",
   accent: "#FFD666",
   accentSoft: "#3A2F12",
+};
+
+/** The customer website: the navy and gold of petalsre.com on cream. The partner app keeps the themes above. */
+export const customerTheme: Theme = {
+  ...lightTheme,
+  bg: "#FDF7E6",
+  raised: "#F4EEDC",
+  text: "#1C2333",
+  textMuted: "#5B6274",
+  border: "#E9E2CC",
+  primary: "#0B1F5B",
+  primaryAlt: "#1B3577",
+  primarySoft: "#E8ECF6",
+  onPrimaryMuted: "#D5DCF0",
+  cta: "#C88A1A",
+  onCta: "#0B1F5B",
+  heroFrom: "#EEEEEE",
+  heroTo: "#FDF7E6",
+  accent: "#0B1F5B",
+  accentSoft: "#F8EBD0",
 };
 
 /** Corner sizes for the softer, rounder look (mobile only; the admin keeps its own). */
@@ -78,7 +104,8 @@ export const round = { card: 22, sheet: 28, button: 999, chip: 999, input: 16, t
 
 export function textStyle(name: TypeStyle): TextStyle {
   const [fontSize, lineHeight, weight] = typeScale[name];
-  return { fontSize, lineHeight, fontWeight: String(weight) as TextStyle["fontWeight"] };
+  const heading = name === "display" || name === "button" || name.startsWith("h");
+  return { fontSize, lineHeight, fontWeight: String(weight) as TextStyle["fontWeight"], ...(heading ? { fontFamily: "heading" } : {}) };
 }
 
 export { radius, space, touchTarget };

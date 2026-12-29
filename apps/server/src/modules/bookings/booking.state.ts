@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { canTransition, type JobStatus, type StatusActor } from "@petals/shared";
 import type { AppContext } from "../../context";
+import { includedChecklist } from "../catalog/checklist";
 import { bookingEvents, bookings, checklistItems, jobAssignments, jobOffers, services, users, type Booking } from "../../db/schema";
 import { AppError } from "../../lib/errors";
 import { cancelJob, enqueue } from "../../lib/queue";
@@ -75,7 +76,7 @@ export async function ensureChecklist(ctx: AppContext, b: Booking) {
   const existing = await ctx.db.query.checklistItems.findFirst({ where: eq(checklistItems.bookingId, b.id) });
   if (existing) return;
   const service = await ctx.db.query.services.findFirst({ where: eq(services.id, b.serviceId) });
-  const template = (service?.checklist ?? []) as { room: string; tasks: string[] }[];
+  const template = includedChecklist(service?.checklist);
   const extras = (b.price as { addons?: { nameEn: string }[] }).addons ?? [];
   let order = 0;
   const rows = template.flatMap((r) => r.tasks.map((task) => ({ bookingId: b.id, room: r.room, task, sortOrder: order++ })));

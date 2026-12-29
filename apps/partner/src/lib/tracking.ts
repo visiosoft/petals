@@ -71,7 +71,7 @@ export async function startTracking(onPosition: (p: Position) => void, texts: Tr
         pausesUpdatesAutomatically: false,
         activityType: Location.ActivityType.AutomotiveNavigation,
         showsBackgroundLocationIndicator: true,
-        foregroundService: { notificationTitle: texts.noticeTitle, notificationBody: texts.noticeBody, notificationColor: "#0F766E" },
+        foregroundService: { notificationTitle: texts.noticeTitle, notificationBody: texts.noticeBody, notificationColor: "#0088C4" },
       });
       return { mode: "background", stop: stopTracking };
     } catch {

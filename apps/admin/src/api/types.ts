@@ -54,7 +54,7 @@ export interface Service {
   maxCleaners: number;
   partnerPayFils: number;
   partnerShareBps: number;
-  checklist: { room: string; tasks: string[] }[];
+  checklist: { room: string; tasks: string[]; off?: string[] }[];
   active: boolean;
   sortOrder: number;
   addons: Addon[];
@@ -153,6 +153,13 @@ export interface Overview {
   /** "08" → count */
   byHourToday: Record<string, number>;
   byHourLastWeek: Record<string, number>;
+  todayWork: { done: number; running: number; notStarted: number };
+  /** Monday to Sunday of this week. */
+  weekRevenue: { date: string; revenueFils: number }[];
+  /** This week's booked value per service, biggest first. */
+  serviceTotals: { serviceEn: string; totalFils: number }[];
+  toApprove: number;
+  toAssign: number;
   liveTable: LiveRow[];
   needsAttention: Alert[];
   support: { open: number; disputes: number };
@@ -761,6 +768,7 @@ export interface SettingsMap {
     maxOffers: number;
     weights: { distance: number; rating: number; availability: number; favourite: number };
   };
+  sizePricing: { includedBathrooms: number; extraBathroomFils: number; includedSqft: number; stepSqft: number; stepFils: number };
   plans: { weeklyBps: number; biweeklyBps: number; monthlyBps: number };
   slots: { firstStart: string; lastStart: string; stepMinutes: number };
   booking: { unpaidHoldMinutes: number; autoCloseHours: number; checkInRadiusM: number; minLeadHours: number };

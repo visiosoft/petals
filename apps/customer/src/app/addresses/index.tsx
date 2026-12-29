@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router } from "expo-router";
 import { ErrorBanner, Pill, T, useAuth } from "@petals/mobile";
 import { Async, Btn, Card, Empty, Inline, LinkBtn, Page } from "../../components/ui";
 import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Address } from "../../lib/types";
+import { ask } from "../../lib/alert";
 
 /** Design CustAccount 3: saved addresses — default, edit, delete, add. Long addresses wrap to 3 lines. */
 export default function Addresses() {
@@ -37,7 +38,7 @@ export default function Addresses() {
   }
 
   function remove(a: Address) {
-    Alert.alert(t("address.deleteConfirm"), a.line1, [
+    ask(t("address.deleteConfirm"), a.line1, [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),

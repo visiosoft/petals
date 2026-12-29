@@ -19,8 +19,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets, type Edge } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Avatar as KitAvatar, ErrorBanner, Icon, T, round, textStyle, withFont, useTheme, type IconName } from "@petals/mobile";
-import { serviceImage, surprisedHelper } from "../lib/images";
+import { serviceImage, siteFloral, surprisedHelper } from "../lib/images";
 import { useT } from "../lib/i18n";
+import { Backdrop, SiteNav } from "./site";
 
 export const colors = {
   sand: "#FFF6DC",
@@ -31,8 +32,8 @@ export const colors = {
   warningBg: "#FEF3C7",
   info: "#1D4ED8",
   infoBg: "#DBEAFE",
-  primary100: "#DDF3EC",
-  primary800: "#115E59",
+  primary100: "#E8ECF6",
+  primary800: "#0B1F5B",
   gray200: "#ECEFEE",
   gray300: "#D5DBDA",
   star: "#F59E0B",
@@ -50,6 +51,8 @@ export function Page({
   edges = ["top", "bottom"],
   scroll = true,
   gap = 16,
+  maxWidth = 760,
+  scene,
 }: {
   title?: string;
   onBack?: boolean | (() => void);
@@ -61,33 +64,47 @@ export function Page({
   edges?: Edge[];
   scroll?: boolean;
   gap?: number;
+  /** Widest the content column gets on a desktop screen. */
+  maxWidth?: number;
+  /** Decoration that stays behind the scrolling body. */
+  scene?: ReactNode;
 }) {
   const theme = useTheme();
   const back = onBack === true ? () => (router.canGoBack() ? router.back() : router.replace("/")) : onBack || undefined;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={footer ? edges.filter((e) => e !== "bottom") : edges}>
+      <SiteNav />
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         {title !== undefined || back ? (
-          <View style={styles.header}>
-            <View style={styles.headerRow}>
-              {back ? <BackButton onPress={back} /> : null}
-              <T variant="h3" style={{ flex: 1 }} numberOfLines={1}>{title ?? ""}</T>
-              {right}
-            </View>
+          <View>
+            <Backdrop source={siteFloral} style={[styles.header, { borderBottomWidth: 3, borderBottomColor: theme.cta }]}>
+              <View style={[styles.headerRow, styles.column, { maxWidth }]}>
+                <View style={styles.headerSide}>{back ? <BackButton onPress={back} /> : null}</View>
+                <T variant="h2" style={[styles.headerTitle, { color: theme.primary }]} numberOfLines={1}>{title ?? ""}</T>
+                <View style={[styles.headerSide, { alignItems: "flex-end" }]}>{right}</View>
+              </View>
+            </Backdrop>
           </View>
         ) : null}
         {scroll ? (
+          <View style={styles.fill}>
+          {scene}
           <ScrollView
-            contentContainerStyle={[styles.body, { gap }]}
+            contentContainerStyle={[styles.body, styles.column, { gap, maxWidth }]}
             keyboardShouldPersistTaps="handled"
             refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} /> : undefined}
           >
             {children}
           </ScrollView>
+          </View>
         ) : (
-          <View style={[styles.fill, { gap }]}>{children}</View>
+          <View style={[styles.fill, styles.column, { gap, maxWidth }]}>{children}</View>
         )}
-        {footer ? <Footer>{footer}</Footer> : null}
+        {footer ? (
+          <Footer>
+            <View style={[styles.column, { maxWidth, gap: 8 }]}>{footer}</View>
+          </Footer>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -208,7 +225,7 @@ export function Btn({
   const theme = useTheme();
   const inactive = disabled || loading;
   const look: Record<BtnVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: theme.primary, fg: theme.onPrimary },
+    primary: { bg: theme.cta, fg: theme.onCta },
     secondary: { bg: theme.primarySoft, fg: theme.primary, border: theme.primary },
     ghost: { bg: "transparent", fg: theme.primary },
     danger: { bg: "#B91C1C", fg: "#FFFFFF" },
@@ -310,6 +327,7 @@ export function Option({
   right,
   kind = "radio",
   disabled,
+  solid,
 }: {
   title: string;
   sub?: string | null;
@@ -318,8 +336,12 @@ export function Option({
   right?: ReactNode;
   kind?: "radio" | "check";
   disabled?: boolean;
+  /** Fill the whole row with the main colour when chosen. */
+  solid?: boolean;
 }) {
   const theme = useTheme();
+  const filled = solid && selected;
+  const ink = filled ? { color: theme.onPrimary } : undefined;
   return (
     <Pressable
       accessibilityRole={kind === "radio" ? "radio" : "checkbox"}
@@ -328,20 +350,20 @@ export function Option({
       onPress={onPress}
       style={[
         styles.option,
-        { borderColor: selected ? theme.primary : theme.raised, backgroundColor: selected ? theme.primarySoft : theme.surface, opacity: disabled ? 0.5 : 1 },
+        { borderColor: selected ? theme.primary : theme.raised, backgroundColor: filled ? theme.primary : selected ? theme.primarySoft : theme.surface, opacity: disabled ? 0.5 : 1 },
       ]}
     >
       <View
         style={[
           kind === "radio" ? styles.radio : styles.check,
-          { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected && kind === "check" ? theme.primary : "transparent" },
+          { borderColor: filled ? theme.onPrimary : selected ? theme.primary : theme.border, backgroundColor: selected && kind === "check" ? theme.primary : "transparent" },
         ]}
       >
-        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: theme.primary }]} /> : <Icon name="checkmark" size={14} color="#fff" /> : null}
+        {selected ? kind === "radio" ? <View style={[styles.radioDot, { backgroundColor: filled ? theme.onPrimary : theme.primary }]} /> : <Icon name="checkmark" size={14} color="#fff" /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <T style={{ fontWeight: "700" }}>{title}</T>
-        {sub ? <T variant="bodyS" muted>{sub}</T> : null}
+        <T style={[{ fontWeight: "700" }, ink]}>{title}</T>
+        {sub ? <T variant="bodyS" muted style={ink}>{sub}</T> : null}
       </View>
       {right}
     </Pressable>
@@ -456,11 +478,11 @@ export function LinkBtn({ label, onPress, tone }: { label: string; onPress: () =
 }
 
 /** Bold label above a group of content. */
-export function Section({ title, right, children, gap = 10 }: { title: string; right?: ReactNode; children: ReactNode; gap?: number }) {
+export function Section({ title, right, children, gap = 10, big }: { title: string; right?: ReactNode; children: ReactNode; gap?: number; big?: boolean }) {
   return (
     <View style={{ gap }}>
       <View style={styles.rowBetween}>
-        <T variant="h4" style={{ flex: 1 }}>{title}</T>
+        <T variant={big ? "h3" : "h4"} style={{ flex: 1 }}>{title}</T>
         {right}
       </View>
       {children}
@@ -478,12 +500,13 @@ export function KV({ label, value, strong }: { label: string; value: string; str
   );
 }
 
-export function TextArea({ label, ...input }: TextInputProps & { label: string }) {
+export function TextArea({ label, hideLabel, ...input }: TextInputProps & { label: string; hideLabel?: boolean }) {
   const theme = useTheme();
   return (
     <View style={{ gap: 6 }}>
-      <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>
+      {hideLabel ? null : <T variant="bodyS" style={{ fontWeight: "600" }}>{label}</T>}
       <TextInput
+        accessibilityLabel={label}
         multiline
         textAlignVertical="top"
         placeholderTextColor={theme.textMuted}
@@ -524,7 +547,10 @@ export { ErrorBanner };
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { paddingHorizontal: 20, paddingTop: 4 },
+  header: { paddingHorizontal: 20, paddingVertical: 22 },
+  column: { width: "100%", alignSelf: "center" },
+  headerSide: { minWidth: 44 },
+  headerTitle: { flex: 1, textAlign: "center", fontWeight: "800" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   round44: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", shadowColor: "#14201F", shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   card: { borderRadius: round.card, padding: 16, gap: 8, shadowColor: "#14201F", shadowOpacity: 0.06, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 2 },

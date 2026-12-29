@@ -19,9 +19,11 @@ import { downloadFromApi } from "../money/download";
 const PAGE_SIZES = [25, 50, 100];
 const LIVE = "partner_assigned,on_the_way,arrived,in_progress";
 const WAITING = "confirmed,rescheduled";
+/** New requests to approve, plus approved ones with no cleaner yet. The dashboard links here. */
+const NEEDS_ACTION = "requested,confirmed,rescheduled";
 
-type TabKey = "all" | "waiting" | "live" | "completed" | "cancelled";
-const TAB_STATUS: Record<TabKey, string> = { all: "", waiting: WAITING, live: LIVE, completed: "completed,closed", cancelled: "cancelled" };
+type TabKey = "all" | "action" | "waiting" | "live" | "completed" | "cancelled";
+const TAB_STATUS: Record<TabKey, string> = { all: "", action: NEEDS_ACTION, waiting: WAITING, live: LIVE, completed: "completed,closed", cancelled: "cancelled" };
 
 const csv = (v: string) => (v ? v.split(",").filter(Boolean) : []);
 
@@ -77,6 +79,7 @@ export function BookingsPage() {
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: "all", label: tr("c.all") },
+    { key: "action", label: tr("bk.tab.needsAction") },
     { key: "waiting", label: tr("ui.tab.waiting") },
     { key: "live", label: tr("bk.filter.live") },
     { key: "completed", label: t("status.completed") },
@@ -86,6 +89,7 @@ export function BookingsPage() {
 
   const statusOptions = useMemo(
     () => [
+      { value: NEEDS_ACTION, label: tr("bk.tab.needsAction") },
       { value: WAITING, label: tr("bk.filter.unassigned") },
       { value: LIVE, label: tr("bk.filter.live") },
       ...JOB_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) })),

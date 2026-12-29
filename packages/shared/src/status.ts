@@ -79,7 +79,7 @@ export const STATUS_BADGE: Record<JobStatus, { bg: string; fg: string }> = {
   requested: { bg: "#F4F6F5", fg: "#2B3836" },
   confirmed: { bg: "#DBEAFE", fg: "#1E40AF" },
   partner_assigned: { bg: "#E0E7FF", fg: "#3730A3" },
-  on_the_way: { bg: "#CCFBF1", fg: "#115E59" },
+  on_the_way: { bg: "#DDE3F5", fg: "#0B1F5B" },
   arrived: { bg: "#99F6E4", fg: "#134E4A" },
   in_progress: { bg: "#FEF3C7", fg: "#92400E" },
   completed: { bg: "#DCFCE7", fg: "#166534" },

@@ -103,6 +103,27 @@ export async function overview(ctx: AppContext, zoneId?: string) {
     }
     return h;
   };
+  // This week, Monday to Sunday, for the revenue chart.
+  const monday = -((new Date(`${localParts(now).date}T00:00:00Z`).getUTCDay() + 6) % 7);
+  const weekDays = await Promise.all(
+    Array.from({ length: 7 }, async (_, i) => {
+      const from = localDayOffset(now, monday + i);
+      const rows = await bookingRows(ctx, from, localDayOffset(now, monday + i + 1), zoneId);
+      return { date: localParts(from).date, rows };
+    }),
+  );
+  const weekExtras = await paidExtras(ctx, weekDays.flatMap((d) => d.rows.map((r) => r.id)));
+  const weekRevenue = weekDays.map((d) => ({
+    date: d.date,
+    revenueFils: d.rows.filter(notCancelled).reduce((s, r) => s + r.totalFils + (weekExtras.get(r.id)?.amountFils ?? 0) + (weekExtras.get(r.id)?.vatFils ?? 0), 0),
+  }));
+  const byService = new Map<string, number>();
+  for (const r of weekDays.flatMap((d) => d.rows).filter(notCancelled)) byService.set(r.serviceEn, (byService.get(r.serviceEn) ?? 0) + r.totalFils);
+  const running = todayRows.filter((r) => LIVE.includes(r.status as (typeof LIVE)[number]) && r.status !== "partner_assigned").length;
+  const finishedToday = todayRows.filter((r) => ["completed", "closed", "disputed"].includes(r.status)).length;
+  // Waiting on the office: requests to approve, and approved visits from today on with no cleaner.
+  const [toApprove] = await ctx.db.select({ n: count() }).from(bookings).where(and(eq(bookings.status, "requested"), gte(bookings.startAt, today)));
+  const [toAssign] = await ctx.db.select({ n: count() }).from(bookings).where(and(inArray(bookings.status, ["confirmed", "rescheduled"]), gte(bookings.startAt, today)));
   const late = todayRows.filter((r) => (r.lateMinutes ?? 0) > 0 && notCancelled(r));
   const done = finished?.n ?? 0;
   return {
@@ -121,6 +142,11 @@ export async function overview(ctx: AppContext, zoneId?: string) {
     partnerApplications: applications?.n ?? 0,
     byHourToday: byHour(todayRows),
     byHourLastWeek: byHour(lastWeekRows),
+    todayWork: { done: finishedToday, running, notStarted: todayRows.filter(notCancelled).length - finishedToday - running },
+    weekRevenue,
+    serviceTotals: [...byService].map(([serviceEn, totalFils]) => ({ serviceEn, totalFils })).sort((a, b) => b.totalFils - a.totalFils),
+    toApprove: toApprove?.n ?? 0,
+    toAssign: toAssign?.n ?? 0,
     liveTable: todayRows.filter((r) => notCancelled(r) && !["closed"].includes(r.status)).slice(0, 50),
     needsAttention: (await liveAlerts(ctx)).slice(0, 10),
   };

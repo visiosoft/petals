@@ -3,15 +3,15 @@ import { Stack, router, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as Notifications from "expo-notifications";
-import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, lightTheme, useAuth } from "@petals/mobile";
+import { AuthProvider, FontGate, LocaleProvider, RealtimeProvider, ThemeProvider, customerTheme, useAuth } from "@petals/mobile";
 import { useCaptureInvite } from "../lib/invite";
 import { registerPushToken, setupForegroundNotifications } from "../lib/push";
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={lightTheme}>
-        <FontGate background={lightTheme.bg}>
+      <ThemeProvider value={customerTheme}>
+        <FontGate background={customerTheme.bg} design="site">
           <LocaleProvider>
             <AuthProvider role="customer">
               <RealtimeProvider>
@@ -32,7 +32,9 @@ function Shell() {
 
   // Signed out anywhere (sign-out, expired session) → back to the sign-in gate.
   useEffect(() => {
-    if (status === "signedOut" && segments.length > 0) router.replace("/");
+    // The website's booking and tracking pages are open to everyone.
+    const open = segments[0] === "reserve" || segments[0] === "track";
+    if (status === "signedOut" && segments.length > 0 && !open) router.replace("/");
   }, [status, segments]);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ function Shell() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: lightTheme.bg } }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: customerTheme.bg } }}>
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
       </Stack>
     </>

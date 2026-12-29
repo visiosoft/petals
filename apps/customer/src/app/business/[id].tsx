@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Chip, ErrorBanner, Field, Pill, Segmented, StatusBadge, T, useAuth, useTheme } from "@petals/mobile";
 import { normalizePhone, formatPhone } from "@petals/shared";
@@ -12,6 +12,7 @@ import { bookHref } from "../../lib/nav";
 import { openCheckout } from "../../lib/pay";
 import { SQFT_PER_M2 } from "../../lib/units";
 import type { BusinessOverview, BusinessRole } from "../../lib/types";
+import { ask } from "../../lib/alert";
 
 type Tab = "sites" | "contracts" | "team" | "invoices";
 const ROLES: BusinessRole[] = ["owner", "site_manager", "billing"];
@@ -160,7 +161,7 @@ export default function BusinessScreen() {
                 onPress={
                   owner
                     ? () =>
-                        Alert.alert(m.name ?? "", undefined, [
+                        ask(m.name ?? "", undefined, [
                           { text: t("common.cancel"), style: "cancel" },
                           { text: t("biz.removeMember"), style: "destructive", onPress: () => void act(`rm-${m.userId}`, () => api.del(`/v1/business/${biz.id}/members/${m.userId}`)) },
                         ])

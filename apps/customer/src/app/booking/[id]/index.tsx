@@ -96,7 +96,7 @@ export default function BookingScreen() {
       <LinearGradient colors={[theme.primary, theme.primaryAlt]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 28, padding: 20, gap: 8, overflow: "hidden" }}>
         <View pointerEvents="none" style={{ position: "absolute", top: -40, right: -30, width: 150, height: 150, borderRadius: 75, backgroundColor: "rgba(255,255,255,0.12)" }} />
         <T variant="h2" style={{ color: theme.onPrimary }}>
-          {tr.name(b.service)} · {what}
+          {[tr.name(b.service), ...(b.extraServices ?? []).map((x) => tr.name(x))].join(" + ")} · {what}
           {b.subscriptionId ? ` · ${t("booking.recurring")}` : ""}
         </T>
         <Inline gap={6}>

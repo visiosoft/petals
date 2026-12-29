@@ -4,6 +4,7 @@ import type { AppContext } from "../../context";
 import {
   addresses,
   bookingAddons,
+  bookingServices,
   bookingEvents,
   bookings,
   businessMembers,
@@ -28,7 +29,7 @@ import { nextBookingRef } from "../../lib/refs";
 import { addMinutes } from "../../lib/time";
 import { nearestZone } from "../../lib/geo";
 import { affiliateForBooking } from "../affiliates/affiliate.service";
-import { codeGivesDiscount, quote, quoteToJson, type Frequency } from "../catalog/catalog.service";
+import { codeGivesDiscount, quote, quoteToJson, type ExtraServiceInput, type Frequency } from "../catalog/catalog.service";
 import { notify } from "../notifications/notify";
 import { getSetting } from "../settings/settings.service";
 import { balance, creditWallet } from "../money/ledger.service";
@@ -46,9 +47,13 @@ export interface CreateBookingInput {
   units?: number;
   bringSupplies?: boolean;
   addonIds?: string[];
+  /** More services in the same visit; see quote(). */
+  extraServices?: ExtraServiceInput[];
   notes?: string | null;
   propertyType?: string | null;
   bedrooms?: number | null;
+  bathrooms?: number | null;
+  sqft?: number | null;
   promoCode?: string | null;
   preferredPartnerId?: string | null;
   frequency?: Frequency;
@@ -60,8 +65,9 @@ export interface CreateBookingInput {
    * card = hosted checkout · wallet · invoice (business accounts) · cash (admin only)
    * link = admin texts the checkout link · deferred = subscription visit, charged 48 h before
    * none = free (re-cleans)
+   * request = website request: nothing is charged or held; the office confirms it and collects payment
    */
-  payment: "card" | "wallet" | "invoice" | "cash" | "link" | "deferred" | "none";
+  payment: "card" | "wallet" | "invoice" | "cash" | "link" | "deferred" | "none" | "request";
   saveCard?: boolean;
   manualDiscountFils?: number;
   manualDiscountReason?: string;
@@ -116,9 +122,12 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     units: input.units,
     bringSupplies: input.bringSupplies,
     addonIds: input.addonIds,
+    extraServices: input.extraServices,
     startAt: input.startAt,
     frequency: input.frequency,
     promoCode: input.promoCode,
+    bathrooms: input.bathrooms,
+    sqft: input.sqft,
     customerId: input.customerId,
     manualDiscountFils: (input.manualDiscountFils ?? 0) + referralDiscount,
   });
@@ -161,6 +170,8 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
       lng: address.lng,
       propertyType: input.propertyType ?? address.propertyType,
       bedrooms: input.bedrooms ?? address.bedrooms,
+      bathrooms: input.bathrooms ?? null,
+      sqft: input.sqft ?? null,
       units: q.units,
       cleaners: q.cleaners,
       durationMin: q.durationMin,
@@ -175,7 +186,7 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
       vatFils,
       totalFils,
       partnerPayFils: q.partnerPayPerCleanerFils,
-      paymentMethod: ({ card: "card", link: "card", deferred: "card", wallet: "wallet", none: "wallet", invoice: "invoice", cash: "cash" } as const)[input.payment],
+      paymentMethod: ({ card: "card", link: "card", deferred: "card", wallet: "wallet", none: "wallet", invoice: "invoice", cash: "cash", request: "card" } as const)[input.payment],
       holdExpiresAt,
       promotionId: q.promotionId,
       affiliateId: input.businessId ? null : await affiliateForBooking(ctx, customer, q.promotionId),
@@ -186,6 +197,22 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     .returning();
   const booking = b!;
 
+  if (q.extras.length) {
+    await ctx.db.insert(bookingServices).values(
+      q.extras.map((e, i) => ({
+        bookingId: booking.id,
+        serviceId: e.service.id,
+        position: i + 1,
+        nameEn: e.service.nameEn,
+        nameEs: e.service.nameEs,
+        units: e.units,
+        durationMin: e.durationMin,
+        bringSupplies: e.bringSupplies,
+        subtotalFils: e.subtotalFils,
+        partnerPayFils: e.partnerPayFils,
+      })),
+    );
+  }
   if (q.addons.length) {
     await ctx.db.insert(bookingAddons).values(q.addons.map((a) => ({ bookingId: booking.id, addonId: a.id, nameEn: a.nameEn, nameEs: a.nameEs, priceFils: a.priceFils, extraMinutes: a.extraMinutes })));
   }
@@ -207,6 +234,8 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     await payFromWallet(ctx, booking);
   } else if (input.payment === "invoice" || input.payment === "cash" || input.payment === "none") {
     await transition(ctx, booking.id, "confirmed", input.createdBy.role === "admin" ? input.createdBy : system);
+  } else if (input.payment === "request") {
+    // Stays "requested" with no expiry until someone in the office confirms or cancels it.
   } else if (input.payment === "deferred") {
     const chargeAt = new Date(Math.max(ctx.now().getTime(), input.startAt.getTime() - 48 * 3600_000));
     await enqueue(ctx, "subscription.charge", { bookingId: booking.id }, { runAt: chargeAt, dedupeKey: `subcharge:${booking.id}` });
@@ -427,6 +456,7 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     };
   });
 
+  const extraServiceRows = await ctx.db.select().from(bookingServices).where(eq(bookingServices.bookingId, b.id)).orderBy(asc(bookingServices.position));
   const isPartnerViewer = viewer.role === "partner";
   const myAssignment = isPartnerViewer ? activeAssignments.find((a) => a.partnerId === viewer.id) : undefined;
   if (isPartnerViewer && !myAssignment && viewer.role === "partner") throw new AppError(403, "forbidden", "Not your job");
@@ -436,6 +466,8 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     ref: b.ref,
     status: b.status,
     service: service ? { id: service.id, slug: service.slug, nameEn: service.nameEn, nameEs: service.nameEs, pricingModel: service.pricingModel } : null,
+    /** The other services when one booking holds several (empty otherwise). */
+    extraServices: extraServiceRows.map((e) => ({ id: e.serviceId, nameEn: e.nameEn, nameEs: e.nameEs, units: e.units, durationMin: e.durationMin, bringSupplies: e.bringSupplies })),
     startAt: b.startAt,
     endAt: b.endAt,
     durationMin: b.durationMin,
@@ -443,6 +475,8 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     units: b.units,
     propertyType: b.propertyType,
     bedrooms: b.bedrooms,
+    bathrooms: b.bathrooms,
+    sqft: b.sqft,
     bringSupplies: b.bringSupplies,
     notes: b.notes,
     address: { ...(b.addressSnapshot as object), lat: b.lat, lng: b.lng },
@@ -503,6 +537,29 @@ export async function bookingDetail(ctx: AppContext, b: Booking, viewer: Viewer)
     createdByRole: b.createdByRole,
     zoneId: b.zoneId,
     preferredPartnerId: b.preferredPartnerId,
+  };
+}
+
+/** What the website's tracking page may show someone who knows the booking number and phone. */
+export async function trackBooking(ctx: AppContext, ref: string, rawPhone: string) {
+  const phone = normalizePhone(rawPhone);
+  const b = await ctx.db.query.bookings.findFirst({ where: eq(bookings.ref, ref) });
+  const owner = b ? await ctx.db.query.users.findFirst({ where: eq(users.id, b.customerId), columns: { phone: true } }) : null;
+  // The same answer for a wrong number and a wrong phone, so neither can be guessed.
+  if (!b || !phone || owner?.phone !== phone) throw new AppError(404, "not_found", "We couldn't find a booking with that number and phone.");
+  const d = await bookingDetail(ctx, b, { role: "customer", id: b.customerId });
+  return {
+    ref: d.ref,
+    status: d.status,
+    service: d.service && { nameEn: d.service.nameEn, nameEs: d.service.nameEs },
+    startAt: d.startAt,
+    durationMin: d.durationMin,
+    cleaners: d.cleaners,
+    addons: d.addons.map((a) => ({ nameEn: a.nameEn, nameEs: a.nameEs })),
+    totalFils: b.totalFils,
+    address: { line1: (b.addressSnapshot as { line1?: string }).line1 ?? "", lat: b.lat, lng: b.lng },
+    team: d.partners.map((p) => ({ name: p.name, rating: p.rating, jobsDone: p.jobsDone, location: "location" in p ? p.location : null })),
+    lateMinutes: d.lateMinutes,
   };
 }
 

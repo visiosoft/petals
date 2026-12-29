@@ -5,7 +5,7 @@ import { useAuth } from "../auth";
 import { useLocale } from "../locale";
 import { Table, type Column } from "../components/Table";
 import { Icon } from "../components/Icon";
-import { Card, Empty, ErrorText, Kpi, Money, PageHeader, StatusBadge } from "../components/ui";
+import { Card, Empty, ErrorText, Kpi, Money, StatusBadge } from "../components/ui";
 import { Skeleton } from "../components/Skeleton";
 import { ZoneSelect, useNames } from "../components/pickers";
 import { clock, localParts, useFmt, type Fmt } from "../format";
@@ -88,6 +88,61 @@ function HourChart({ today, lastWeek }: { today: Record<string, number>; lastWee
   );
 }
 
+/** Today's visits as one bar: completed, running, not started. */
+function TodayWork({ work }: { work: Overview["todayWork"] }) {
+  const tr = useT();
+  const parts = [
+    { n: work.done, label: tr("ov.completed"), cls: "done" },
+    { n: work.running, label: tr("ov.running"), cls: "run" },
+    { n: work.notStarted, label: tr("ov.notStarted"), cls: "wait" },
+  ];
+  return (
+    <>
+      <div className="workbar" aria-hidden>
+        {parts.map((p) => (p.n > 0 ? <i key={p.cls} className={p.cls} style={{ flexGrow: p.n }} /> : null))}
+      </div>
+      <div className="workkey">
+        {parts.map((p) => (
+          <span key={p.cls}>
+            <b>{p.n}</b> {p.label}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function WeekRevenue({ days }: { days: Overview["weekRevenue"] }) {
+  const { locale } = useLocale();
+  const fmt = useFmt();
+  const max = Math.max(1, ...days.map((d) => d.revenueFils));
+  return (
+    <div className="weekbars">
+      {days.map((d) => (
+        <div key={d.date}>
+          <div className="weekbar">
+            <i style={{ height: `${(d.revenueFils / max) * 100}%` }} />
+          </div>
+          <strong>{new Date(`${d.date}T12:00:00`).toLocaleDateString(locale === "es" ? "es-US" : "en-US", { weekday: "short" })}</strong>
+          <span>{d.revenueFils ? fmt.money(d.revenueFils) : "—"}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Decision({ n, title, to, linkText }: { n: number; title: string; to: string; linkText: string }) {
+  return (
+    <Link className="decision" to={to}>
+      <b>{n}</b>
+      <span>
+        <strong>{title}</strong>
+        <small>{linkText} →</small>
+      </span>
+    </Link>
+  );
+}
+
 export function OverviewPage() {
   const tr = useT();
   const fmt = useFmt();
@@ -120,20 +175,22 @@ export function OverviewPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title={greet}
-        subtitle={`${fmt.dateTime(new Date().toISOString(), { year: true }).split(" · ")[0]} · ${zoneId ? names.zone(zoneId) : tr("c.allZones")}`}
-        actions={
-          <>
-            <div className="toolbar">
-              <ZoneSelect value={zoneId} onChange={setZoneId} />
-            </div>
-            <Link to="/bookings/new" className="btn primary small">
-              <Icon name="plus" size={16} />{tr("ov.newBooking")}
-            </Link>
-          </>
-        }
-      />
+      <header className="page-head">
+        <div className="page-head-text">
+          <div className="eyebrow">{tr("ov.eyebrow")}</div>
+          <h1 className="h1">{tr("ov.title")}</h1>
+          <div className="muted">{`${greet} · ${zoneId ? names.zone(zoneId) : tr("c.allZones")}`}</div>
+        </div>
+        <div className="row wrap gap8">
+          <div className="toolbar">
+            <ZoneSelect value={zoneId} onChange={setZoneId} />
+          </div>
+          <Link to="/bookings/new" className="btn primary small">
+            <Icon name="plus" size={16} />
+            {tr("ov.newBooking")}
+          </Link>
+        </div>
+      </header>
       <ErrorText error={error} onRetry={() => void reload()} />
       {loading && !data ? (
         <section className="grid kpis" role="status" aria-busy="true">
@@ -148,7 +205,7 @@ export function OverviewPage() {
       ) : data ? (
         <>
           <section className="grid kpis" aria-label={tr("ov.bookingsToday")}>
-            <Kpi label={tr("ov.bookingsToday")} icon="calendar" value={fmt.num(data.bookingsToday)} hint={bookingsChange ? tr("ov.vsLastWeek", { pct: bookingsChange.text }) : undefined} tone={bookingsChange?.tone} trend={bookingsChange?.tone} />
+            <Kpi to="/bookings?status=requested,confirmed,rescheduled" label={tr("ov.bookingsToday")} icon="calendar" value={fmt.num(data.bookingsToday)} hint={bookingsChange ? tr("ov.vsLastWeek", { pct: bookingsChange.text }) : undefined} tone={bookingsChange?.tone} trend={bookingsChange?.tone} />
             <Kpi icon="route" label={tr("ov.liveJobs")} value={fmt.num(data.liveJobs)} hint={tr("ov.liveSplit", { inProgress: data.inProgress, onTheWay: data.onTheWay })} />
             <Kpi label={tr("ov.revenueToday")} icon="wallet" value={fmt.money(data.revenueTodayFils)} hint={revenueChange ? tr("ov.vsLastWeek", { pct: revenueChange.text }) : undefined} tone={revenueChange?.tone} trend={revenueChange?.tone} />
             <Kpi icon="check-circle" label={tr("ov.completionRate")} value={fmt.pct(data.completionRatePct)} hint={tr("ov.last7")} />
@@ -157,42 +214,50 @@ export function OverviewPage() {
           </section>
 
           <section className="split">
-            <Card title={tr("ov.byHour")} actions={<span className="small muted">{tr("ov.byHourSub")}</span>}>
-              <HourChart today={data.byHourToday} lastWeek={data.byHourLastWeek} />
-            </Card>
-            <Card title={tr("ov.needsAttention")}>
-              <div className="list">
-                {data.needsAttention.map((a, i) => (
-                  <AlertRow key={`${a.type}-${a.bookingId ?? a.meta?.sosId ?? i}`} alert={a} action={a.bookingId ? <Link className="btn ghost xs" to={`/bookings/${a.bookingId}`}>{tr("c.open")}</Link> : a.type === "sos" ? <Link className="btn ghost xs" to="/live">{tr("c.open")}</Link> : undefined} />
-                ))}
-                {data.partnerApplications > 0 && (
-                  <div className="list-item alert-row sev-low">
-                    <span className="alert-ico" aria-hidden><Icon name="shield" size={16} /></span>
-                    <div className="grow">
-                      <div className="strong">{tr("alert.approval")}</div>
-                      <div className="small muted">{tr("ov.applications", { n: data.partnerApplications })}</div>
+            <div className="stack">
+              <Card title={tr("ov.todayWork")} actions={<span className="small muted">{fmt.dateTime(new Date().toISOString(), { year: true }).split(" · ")[0]}</span>}>
+                <TodayWork work={data.todayWork} />
+              </Card>
+              <Card title={tr("ov.weekRevenue")} actions={<strong>{fmt.money(data.weekRevenue.reduce((sum, d) => sum + d.revenueFils, 0))}</strong>}>
+                <WeekRevenue days={data.weekRevenue} />
+              </Card>
+              <Card title={tr("ov.liveTable")} actions={<Link to="/live" className="btn ghost small">{tr("ov.openLive")}</Link>} pad>
+                <Table columns={columns} rows={data.liveTable} loading={loading} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/bookings/${r.id}`)} empty={<Empty title={tr("ov.noLive")} />} maxHeight={520} />
+              </Card>
+              <Card title={tr("ov.byHour")} actions={<span className="small muted">{tr("ov.byHourSub")}</span>}>
+                <HourChart today={data.byHourToday} lastWeek={data.byHourLastWeek} />
+              </Card>
+            </div>
+            <div className="stack">
+              <Card title={tr("ov.decisions")}>
+                <div className="stack tight">
+                  {data.toAssign > 0 && <Decision n={data.toAssign} title={tr("ov.needCleaner")} to="/dispatch" linkText={t("admin.nav.dispatch")} />}
+                  {data.toApprove > 0 && <Decision n={data.toApprove} title={tr("ov.toApprove")} to="/bookings?status=requested" linkText={t("admin.nav.bookings")} />}
+                  {data.partnerApplications > 0 && <Decision n={data.partnerApplications} title={tr("alert.approval")} to="/partners?tab=queue" linkText={t("admin.nav.partners")} />}
+                  {data.support.open > 0 && <Decision n={data.support.open} title={tr("ov.supportIssues", { n: data.support.open })} to="/support" linkText={t("admin.nav.support")} />}
+                  {data.needsAttention.map((a, i) => (
+                    <AlertRow key={`${a.type}-${a.bookingId ?? a.meta?.sosId ?? i}`} alert={a} action={a.bookingId ? <Link className="btn ghost xs" to={`/bookings/${a.bookingId}`}>{tr("c.open")}</Link> : a.type === "sos" ? <Link className="btn ghost xs" to="/live">{tr("c.open")}</Link> : undefined} />
+                  ))}
+                  {!data.toAssign && !data.toApprove && !data.partnerApplications && !data.support.open && !data.needsAttention.length && <p className="muted">{tr("ov.allClear")}</p>}
+                </div>
+              </Card>
+              <Card title={tr("ov.byService")}>
+                {data.serviceTotals.length ? (
+                  data.serviceTotals.map((x) => (
+                    <div key={x.serviceEn} className="pipe">
+                      <div>
+                        <span>{names.serviceEn(x.serviceEn)}</span>
+                        <Money fils={x.totalFils} />
+                      </div>
+                      <i style={{ width: `${(x.totalFils / Math.max(1, data.serviceTotals[0]!.totalFils)) * 100}%` }} />
                     </div>
-                    <Link className="btn ghost xs" to="/partners?tab=queue">{tr("c.open")}</Link>
-                  </div>
+                  ))
+                ) : (
+                  <p className="muted">{tr("ov.noServiceTotals")}</p>
                 )}
-                {data.support.open > 0 && (
-                  <div className={`list-item alert-row sev-${data.support.disputes ? "medium" : "low"}`}>
-                    <span className="alert-ico" aria-hidden><Icon name="life-buoy" size={16} /></span>
-                    <div className="grow">
-                      <div className="strong">{t("admin.nav.support")}</div>
-                      <div className="small muted">{tr("ov.supportIssues", { n: data.support.open })}</div>
-                    </div>
-                    <Link className="btn ghost xs" to="/support">{tr("c.open")}</Link>
-                  </div>
-                )}
-                {!data.needsAttention.length && !data.partnerApplications && !data.support.open && <p className="muted">{tr("ov.allClear")}</p>}
-              </div>
-            </Card>
+              </Card>
+            </div>
           </section>
-
-          <Card title={tr("ov.liveTable")} actions={<Link to="/live" className="btn ghost small">{tr("ov.openLive")}</Link>} pad>
-            <Table columns={columns} rows={data.liveTable} loading={loading} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/bookings/${r.id}`)} empty={<Empty title={tr("ov.noLive")} />} maxHeight={520} />
-          </Card>
         </>
       ) : null}
     </div>

@@ -72,9 +72,9 @@ export function Money({ fils, signed, strong }: { fils: number | null | undefine
   return <span className={`money${fils < 0 ? " neg" : ""}`}>{strong ? <b>{out}</b> : out}</span>;
 }
 
-export function Kpi({ label, value, hint, tone, icon, trend }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: "up" | "down" | "warn" | "bad" | "muted"; icon?: IconName; trend?: "up" | "down" | "muted" }) {
-  return (
-    <div className="card kpi">
+export function Kpi({ label, value, hint, tone, icon, trend, to }: { to?: string; label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: "up" | "down" | "warn" | "bad" | "muted"; icon?: IconName; trend?: "up" | "down" | "muted" }) {
+  const card = (
+    <div className="card kpi" style={to ? { height: "100%" } : undefined}>
       <div className="kpi-top">
         <small>{label}</small>
         {icon && (
@@ -92,6 +92,8 @@ export function Kpi({ label, value, hint, tone, icon, trend }: { label: ReactNod
       )}
     </div>
   );
+  // With a destination, the whole card is a link.
+  return to ? <Link to={to} style={{ display: "block", color: "inherit", textDecoration: "none" }}>{card}</Link> : card;
 }
 
 export function Empty({ title, hint, children, icon = "search" }: { title?: ReactNode; hint?: ReactNode; children?: ReactNode; icon?: IconName }) {

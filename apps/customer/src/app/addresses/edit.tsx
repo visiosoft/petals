@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import type { LatLng } from "../../components/maps";
@@ -10,6 +10,7 @@ import { useQuery } from "../../hooks/useQuery";
 import { useT } from "../../lib/i18n";
 import type { Address, PropertyType } from "../../lib/types";
 import { SQFT_PER_M2 } from "../../lib/units";
+import { ask } from "../../lib/alert";
 
 const LABELS = ["Home", "Work", "Other"] as const;
 const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehouse", "other"];
@@ -19,14 +20,16 @@ const PROPERTY_TYPES: PropertyType[] = ["apartment", "villa", "office", "warehou
  * With `businessId` it adds a business site instead (owners only).
  */
 export default function EditAddress() {
-  const { id, businessId } = useLocalSearchParams<{ id?: string; businessId?: string }>();
+  const { id, businessId, lat, lng } = useLocalSearchParams<{ id?: string; businessId?: string; lat?: string; lng?: string }>();
+  /** A position handed in by "Use current location" when the street could not be looked up. */
+  const given = !id && lat && lng && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? { latitude: Number(lat), longitude: Number(lng) } : null;
   const { api } = useAuth();
   const theme = useTheme();
   const tr = useT();
   const { t } = tr;
   const existing = useQuery<Address[]>(id ? "/v1/me/addresses" : null);
-  const [stage, setStage] = useState<"ask" | "form" | null>(id ? "form" : null);
-  const [coord, setCoord] = useState<LatLng>(DEFAULT_CENTER);
+  const [stage, setStage] = useState<"ask" | "form" | null>(id || given ? "form" : null);
+  const [coord, setCoord] = useState<LatLng>(given ?? DEFAULT_CENTER);
   const [locating, setLocating] = useState(false);
   const [label, setLabel] = useState<string>("Home");
   const [line1, setLine1] = useState("");
@@ -42,7 +45,7 @@ export default function EditAddress() {
 
   // Ask nicely before the system prompt, only when we haven't asked yet.
   useEffect(() => {
-    if (id) return;
+    if (id || given) return;
     void Location.getForegroundPermissionsAsync()
       .then((p) => {
         if (p.granted) {
@@ -117,7 +120,7 @@ export default function EditAddress() {
       }
       const saved = id ? await api.put<Address>(`/v1/me/addresses/${id}`, address) : await api.post<Address>("/v1/me/addresses", address);
       if (saved.inServiceArea === false) {
-        Alert.alert(t("address.outsideTitle"), t("address.outsideBody"), [{ text: t("common.ok"), onPress: () => router.back() }]);
+        ask(t("address.outsideTitle"), t("address.outsideBody"), [{ text: t("common.ok"), onPress: () => router.back() }]);
       } else router.back();
     } catch (e) {
       setError(tr.err(e));
@@ -180,8 +183,8 @@ export default function EditAddress() {
       <Btn small variant="secondary" label={t("address.useMyLocation")} loading={locating} onPress={locate} />
       {businessId ? (
         <>
-          <Field label={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
-          <Field label={t("biz.areaSqft")} value={areaSqft} onChangeText={(v) => setAreaSqft(v.replace(/\D/g, ""))} keyboardType="number-pad" />
+          <Field hideLabel label={t("biz.siteName")} placeholder={t("biz.siteName")} value={siteName} onChangeText={setSiteName} />
+          <Field hideLabel label={t("biz.areaSqft")} placeholder={t("biz.areaSqft")} value={areaSqft} onChangeText={(v) => setAreaSqft(v.replace(/\D/g, ""))} keyboardType="number-pad" />
         </>
       ) : (
         <Section title={t("address.label")}>
@@ -192,9 +195,9 @@ export default function EditAddress() {
           </ChipRow>
         </Section>
       )}
-      <Field label={t("address.line1")} placeholder={t("address.line1Placeholder")} value={line1} onChangeText={setLine1} />
-      <Field label={t("address.area")} placeholder={t("address.areaPlaceholder")} value={area} onChangeText={setArea} />
-      <TextArea label={t("address.accessNotes")} placeholder={t("address.accessPlaceholder")} value={notes} onChangeText={setNotes} maxLength={500} />
+      <Field hideLabel label={t("address.line1")} placeholder={t("address.line1Placeholder")} value={line1} onChangeText={setLine1} />
+      <Field hideLabel label={t("address.area")} placeholder={t("address.areaPlaceholder")} value={area} onChangeText={setArea} />
+      <TextArea hideLabel label={t("address.accessNotes")} placeholder={t("address.accessPlaceholder")} value={notes} onChangeText={setNotes} maxLength={500} />
       <Section title={t("book.propertyType")}>
         <ChipRow>
           {PROPERTY_TYPES.map((p) => (

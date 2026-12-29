@@ -86,7 +86,7 @@ export default function Home() {
           <SafeAreaView edges={["top"]}>
             <View style={styles.header}>
               <Pressable accessibilityRole="button" accessibilityLabel={t("tabs.profile")} onPress={() => router.push("/profile")} style={styles.avatar}>
-                <T variant="h4" style={{ color: "#0F766E", fontWeight: "800" }}>{first.slice(0, 1).toUpperCase()}</T>
+                <T variant="h4" style={{ color: "#0088C4", fontWeight: "800" }}>{first.slice(0, 1).toUpperCase()}</T>
               </Pressable>
               <View style={{ flex: 1 }}>
                 <T variant="caption" numberOfLines={1} style={{ color: ON_HEADER_MUTED }}>{t("home.welcomeShort")}</T>
@@ -147,10 +147,10 @@ export default function Home() {
           ))}
 
           {work.offers.length ? (
-            <Card onPress={() => router.push("/offer")} style={{ backgroundColor: "#0B1413", flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Card onPress={() => router.push("/offer")} style={{ backgroundColor: "#0B1020", flexDirection: "row", alignItems: "center", gap: 12 }}>
               <IconBadge name="notifications" tone="accent" size={44} />
               <View style={{ flex: 1 }}>
-                <T variant="h4" style={{ color: "#5EEAD4", fontWeight: "800" }}>{t("home.newOffer", { amount: tx.money(work.offers[0]!.payoutFils) })}</T>
+                <T variant="h4" style={{ color: "#9DB2F5", fontWeight: "800" }}>{t("home.newOffer", { amount: tx.money(work.offers[0]!.payoutFils) })}</T>
                 <T variant="bodyS" style={{ color: "#D5E8E3" }}>
                   {tx.service(work.offers[0]!)} · {work.offers[0]!.area} · {tx.dt(work.offers[0]!.startAt)}
                 </T>
@@ -219,7 +219,7 @@ function Quick({ icon, label, onPress, badge }: { icon: IconName; label: string;
   );
 }
 
-const shadow = { shadowColor: "#0F766E", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 } as const;
+const shadow = { shadowColor: "#0088C4", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 3 } as const;
 
 const styles = StyleSheet.create({
   top: { paddingHorizontal: 16, paddingBottom: OVERLAP + 14 },

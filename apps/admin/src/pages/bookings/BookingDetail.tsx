@@ -124,7 +124,7 @@ export function BookingDetailPage() {
   const shownPayable = due > 0 && s !== "cancelled" ? due : b.totalFils;
 
   const mapPoints: MapPoint[] = [
-    { id: "address", lat: b.address.lat, lng: b.address.lng, color: "#0F766E", radius: 9, label: b.address.line1 ?? tr("bk.address") },
+    { id: "address", lat: b.address.lat, lng: b.address.lng, color: "#0088C4", radius: 9, label: b.address.line1 ?? tr("bk.address") },
     ...b.partners.filter((p) => p.location && p.location.lng != null).map((p) => ({ id: p.id, lat: p.location!.lat, lng: p.location!.lng!, color: "#FF6B5B", label: p.name ?? "" })),
   ];
 

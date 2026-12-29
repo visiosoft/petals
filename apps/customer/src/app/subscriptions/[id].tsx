@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, View } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Chip, ErrorBanner, Pill, StatusBadge, T, useAuth } from "@petals/mobile";
 import { Btn, Card, ChipRow, ErrorState, Inline, LoadingBlock, Page, Section, Sheet, Stepper, colors } from "../../components/ui";
@@ -8,6 +8,7 @@ import { useQuery } from "../../hooks/useQuery";
 import { clockTime, hoursLabel, localDate, shortDate, weekdayName } from "../../lib/dates";
 import { useT } from "../../lib/i18n";
 import type { Subscription } from "../../lib/types";
+import { ask } from "../../lib/alert";
 
 function timesBetween(first: string, last: string, step: number) {
   const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
@@ -93,7 +94,7 @@ export default function SubscriptionScreen() {
                       label={t("sub.skip")}
                       loading={busy === v.bookingId}
                       onPress={() =>
-                        Alert.alert(t("sub.skipConfirm"), t("sub.skipBody"), [
+                        ask(t("sub.skipConfirm"), t("sub.skipBody"), [
                           { text: t("common.cancel"), style: "cancel" },
                           { text: t("sub.skip"), onPress: () => void act(v.bookingId, () => api.post(`/v1/subscriptions/${s.id}/visits/${v.bookingId}/skip`)) },
                         ])
@@ -131,7 +132,7 @@ export default function SubscriptionScreen() {
             label={t("sub.cancel")}
             loading={busy === "cancel"}
             onPress={() =>
-              Alert.alert(t("sub.cancelConfirm"), t("sub.cancelBody"), [
+              ask(t("sub.cancelConfirm"), t("sub.cancelBody"), [
                 { text: t("common.back"), style: "cancel" },
                 { text: t("sub.cancel"), style: "destructive", onPress: () => void act("cancel", () => patch({ action: "cancel" })) },
               ])

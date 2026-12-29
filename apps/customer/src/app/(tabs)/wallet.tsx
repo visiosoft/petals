@@ -16,8 +16,7 @@ export default function Wallet() {
   const q = useQuery<{ balanceFils: number; entries: WalletEntry[] }>("/v1/me/wallet", { live: true });
 
   return (
-    <Page edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
-      <T variant="h2" style={{ marginTop: 8 }}>{t("wallet.title")}</T>
+    <Page title={t("wallet.title")} edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
       <Async data={q.data} error={q.error} loading={q.loading} onRetry={() => q.reload()}>
         {(w) => {
           const expiring = w.entries.find((e) => e.amountFils > 0 && e.expiresAt && new Date(e.expiresAt) > new Date());

@@ -10,18 +10,19 @@ import { useT } from "../../lib/i18n";
 import type { BookingRow, Subscription } from "../../lib/types";
 
 type Tab = "upcoming" | "past" | "subs";
+import { useWide } from "../../components/site";
 
 export default function Bookings() {
   const tr = useT();
   const { t } = tr;
+  const wide = useWide();
   const [tab, setTab] = useState<Tab>("upcoming");
   const list = useQuery<BookingRow[]>(tab === "subs" ? null : `/v1/bookings?scope=${tab}`, { live: true });
   const subs = useQuery<Subscription[]>(tab === "subs" ? "/v1/subscriptions" : null, { live: true });
   const q = tab === "subs" ? subs : list;
 
   return (
-    <Page edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
-      <T variant="h2" style={{ marginTop: 8 }}>{t("tabs.bookings")}</T>
+    <Page title={t("tabs.bookings")} maxWidth={1040} edges={["top"]} onRefresh={q.refresh} refreshing={q.refreshing}>
       <Segmented
         options={[
           { value: "upcoming", label: t("bookings.upcoming") },
@@ -35,9 +36,11 @@ export default function Bookings() {
         <Async data={list.data} error={list.error} loading={list.loading} onRetry={() => list.reload()}>
           {(rows) =>
             rows.length ? (
-              <View style={{ gap: 12 }}>
+              <View style={{ flexDirection: wide ? "row" : "column", flexWrap: wide ? "wrap" : "nowrap", gap: 12 }}>
                 {rows.map((b) => (
-                  <BookingCard key={b.id} b={b} onPress={() => router.push({ pathname: "/booking/[id]", params: { id: b.id } })} />
+                  <View key={b.id} style={wide ? { width: "49%" } : undefined}>
+                    <BookingCard b={b} onPress={() => router.push({ pathname: "/booking/[id]", params: { id: b.id } })} />
+                  </View>
                 ))}
               </View>
             ) : (
