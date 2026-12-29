@@ -120,6 +120,8 @@ export function adminRoutes(ctx: AppContext): Router {
         notes: z.string().max(1000).nullable().optional(),
         propertyType: z.string().max(30).nullable().optional(),
         bedrooms: z.number().int().min(0).max(20).nullable().optional(),
+        bathrooms: z.number().int().min(0).max(20).nullable().optional(),
+        sqft: z.number().int().min(100).max(100_000).nullable().optional(),
         promoCode: z.string().max(40).nullable().optional(),
         payment: z.enum(["link", "cash", "invoice", "wallet"]),
         businessId: z.string().uuid().nullable().optional(),
@@ -353,7 +355,7 @@ export function adminRoutes(ctx: AppContext): Router {
     maxCleaners: z.number().int().min(1).optional(),
     partnerPayFils: z.number().int().min(0).optional(),
     partnerShareBps: z.number().int().min(0).max(10_000).optional(),
-    checklist: z.array(z.object({ room: z.string(), tasks: z.array(z.string()) })).optional(),
+    checklist: z.array(z.object({ room: z.string().trim().min(1).max(60), tasks: z.array(z.string().trim().min(1).max(120)).max(60), off: z.array(z.string()).optional() })).max(30).optional(),
     active: z.boolean().optional(),
     sortOrder: z.number().int().optional(),
   });

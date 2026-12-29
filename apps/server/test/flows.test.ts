@@ -752,3 +752,27 @@ describe("Phase 5 · subscriptions and business accounts", () => {
     expect(rows).toHaveLength(1);
   });
 });
+
+describe("service checklist switches and size pricing", () => {
+  it("adds size fees only when priced, and leaves switched-off tasks out of the public list", async () => {
+    const ops = await adminSession(t, "super_admin");
+    const before = await request(t.app).get("/v1/catalog").expect(200);
+    const service = before.body.services.find((s: { slug: string }) => s.slug === "home-cleaning");
+    const body = { serviceId: service.id, cleaners: 1, durationMin: 180, bathrooms: 4, sqft: 2600 };
+    const plain = await request(t.app).post("/v1/quote").send(body).expect(200);
+
+    await request(t.app).put("/v1/admin/settings/sizePricing").set(ops.auth).send({ includedBathrooms: 2, extraBathroomFils: 1000, includedSqft: 1500, stepSqft: 500, stepFils: 2000 }).expect(200);
+    const sized = await request(t.app).post("/v1/quote").send(body).expect(200);
+    // 2 extra bathrooms ($20) + 1,100 extra sq ft = 3 blocks ($60)
+    expect(sized.body.subtotalFils - plain.body.subtotalFils).toBe(8000);
+
+    const catalog = await request(t.app).get("/v1/admin/catalog").set(ops.auth).expect(200);
+    const full = catalog.body.services.find((s: { id: string }) => s.id === service.id);
+    const first = full.checklist[0];
+    const { id: _id, addons: _addons, createdAt: _c, updatedAt: _u, ...fields } = full;
+    await request(t.app).put(`/v1/admin/services/${service.id}`).set(ops.auth).send({ ...fields, checklist: [{ ...first, off: [first.tasks[0]] }, ...full.checklist.slice(1)] }).expect(200);
+    const after = await request(t.app).get("/v1/catalog").expect(200);
+    const listed = after.body.services.find((s: { id: string }) => s.id === service.id).checklist.find((r: { room: string }) => r.room === first.room);
+    expect(listed?.tasks ?? []).not.toContain(first.tasks[0]);
+  });
+});

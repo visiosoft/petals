@@ -30,6 +30,7 @@ import { ReportsPage } from "./pages/Reports";
 import { ConsultationsPage } from "./pages/Consultations";
 import "./styles.css";
 import "./admin.css";
+import "./theme.css";
 
 // Design tokens → CSS variables (var(--color-primary-700) etc.)
 const tokenStyle = document.createElement("style");

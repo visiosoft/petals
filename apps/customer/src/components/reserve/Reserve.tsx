@@ -43,6 +43,9 @@ const COPY = {
     name: "Your name",
     phone: "Phone number",
     address: "Home address",
+    baths: "Bathrooms",
+    sqft: "Home size (sq ft)",
+    included: "What's included",
     edit: "Edit",
     rows: ["Date and time", "Service", "Instructions"],
     noNotes: "None added",
@@ -97,6 +100,9 @@ const COPY = {
     name: "Tu nombre",
     phone: "Teléfono",
     address: "Dirección",
+    baths: "Baños",
+    sqft: "Tamaño (pies²)",
+    included: "Qué incluye",
     edit: "Editar",
     rows: ["Fecha y hora", "Servicio", "Instrucciones"],
     noNotes: "Ninguna",
@@ -151,6 +157,8 @@ export function Reserve() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [street, setStreet] = useState("");
+  const [baths, setBaths] = useState("");
+  const [sqft, setSqft] = useState("");
   const [price, setPrice] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,6 +171,12 @@ export function Reserve() {
   const team = 1;
   const durationMin = service ? Math.min(service.maxHours, Math.max(service.minHours, 3)) * 60 : 180;
   const size = service ? (perUnit ? { units: 1 } : { cleaners: team, durationMin }) : {};
+  // Size is only asked when the office charges by it (Admin › Services & pricing).
+  const sizing = catalog?.sizePricing;
+  const bySize = !!sizing && !perUnit && (sizing.extraBathroomFils > 0 || sizing.stepFils > 0);
+  const homeSize = bySize
+    ? { bathrooms: /^\d{1,2}$/.test(baths) && Number(baths) <= 20 ? Number(baths) : null, sqft: /^\d{3,5}$/.test(sqft) ? Number(sqft) : null }
+    : {};
   const nameOf = (x: { nameEn: string; nameEs: string }) => tr.pick(x.nameEn, x.nameEs);
 
   useEffect(() => {
@@ -185,12 +199,12 @@ export function Reserve() {
     };
   }, [service?.id, durationMin, date, api, perUnit]);
 
-  const priceKey = JSON.stringify([service?.id, size, startAt, frequency]);
+  const priceKey = JSON.stringify([service?.id, size, homeSize, startAt, frequency]);
   useEffect(() => {
     if (!service) return;
     let live = true;
     api
-      .post<Quote>("/v1/quote", { serviceId: service.id, ...size, frequency, ...(startAt ? { startAt } : {}) })
+      .post<Quote>("/v1/quote", { serviceId: service.id, ...size, ...homeSize, frequency, ...(startAt ? { startAt } : {}) })
       .then((q) => live && setPrice(q))
       .catch(() => live && setPrice(null));
     return () => {
@@ -227,6 +241,7 @@ export function Reserve() {
         serviceId: service.id,
         startAt,
         ...size,
+        ...homeSize,
         frequency,
         notes: notes || null,
       });
@@ -362,6 +377,12 @@ export function Reserve() {
       <Field label={c.name} value={name} onChangeText={setName} autoComplete="name" />
       <Field label={c.phone} prefix="+1" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
       <Field label={c.address} placeholder="446 Reynolds Circle, San Jose, CA 95112" value={street} onChangeText={setStreet} autoComplete="street-address" />
+      {bySize ? (
+        <View style={{ flexDirection: wide ? "row" : "column", gap: 12 }}>
+          {sizing!.extraBathroomFils > 0 ? <View style={{ flex: wide ? 1 : undefined }}><Field label={c.baths} value={baths} onChangeText={setBaths} keyboardType="number-pad" /></View> : null}
+          {sizing!.stepFils > 0 ? <View style={{ flex: wide ? 1 : undefined }}><Field label={c.sqft} value={sqft} onChangeText={setSqft} keyboardType="number-pad" /></View> : null}
+        </View>
+      ) : null}
       <T variant="caption" muted>{c.pay}</T>
       <ErrorBanner message={error} />
     </Card>
@@ -400,6 +421,17 @@ export function Reserve() {
           <View style={{ flexDirection: "row", gap: 6, padding: 12, borderRadius: 6, backgroundColor: "#F7F8FB" }}>
             <T variant="caption" style={{ color: theme.cta }}>✦</T>
             <T variant="caption" muted style={{ flex: 1 }}>{c.cleanersN(price.cleaners)}, {c.each(hoursText(price.durationMin))}{street.trim().length >= 5 ? ` · ${street.trim()}` : ""}</T>
+          </View>
+        ) : null}
+        {service?.checklist.length ? (
+          <View style={{ gap: 6, marginTop: 4 }}>
+            <Label>{c.included}</Label>
+            {service.checklist.map((r) => (
+              <T key={r.room} variant="caption" muted>
+                <T variant="caption" style={{ color: ink, fontWeight: "700" }}>{r.room}: </T>
+                {r.tasks.join(", ")}
+              </T>
+            ))}
           </View>
         ) : null}
       </View>

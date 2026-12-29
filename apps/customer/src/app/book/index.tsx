@@ -181,7 +181,9 @@ export default function BookFlow() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<unknown>(null);
   const [quoteNonce, setQuoteNonce] = useState(0);
-  const quoteKey = JSON.stringify({ s: service?.id, extraServices, cleaners, durationMin, units, supplies, addonIds, startAt, frequency, promo, quoteNonce });
+  // Sent with every price request so the total shown matches the total booked.
+  const homeSize = { bathrooms: isDwelling ? bathrooms : null, sqft: sqft !== null && sqft >= 100 && sqft <= 50000 ? sqft : null };
+  const quoteKey = JSON.stringify({ s: service?.id, extraServices, cleaners, durationMin, units, supplies, addonIds, startAt, frequency, promo, quoteNonce, homeSize });
   useEffect(() => {
     if (!service || !durationMin) return;
     let stale = false;
@@ -192,6 +194,7 @@ export default function BookFlow() {
           ...(perUnit ? { units } : { cleaners, durationMin, bringSupplies: supplies }),
           addonIds: addonsOf(service),
           extraServices,
+          ...homeSize,
           ...(startAt ? { startAt } : {}),
           frequency,
           promoCode: promo,
@@ -227,7 +230,7 @@ export default function BookFlow() {
     setFreqPrices({});
     for (const f of ["once", "weekly", "biweekly", "monthly"] as const) {
       void api
-        .post<Quote>("/v1/quote", { serviceId: service.id, ...(perUnit ? { units } : { cleaners, durationMin, bringSupplies: supplies }), addonIds: addonsOf(service), ...(startAt ? { startAt } : {}), frequency: f, promoCode: promo })
+        .post<Quote>("/v1/quote", { serviceId: service.id, ...(perUnit ? { units } : { cleaners, durationMin, bringSupplies: supplies }), addonIds: addonsOf(service), ...homeSize, ...(startAt ? { startAt } : {}), frequency: f, promoCode: promo })
         .then((q) => !stale && setFreqPrices((all) => ({ ...all, [f]: q.totalFils })))
         .catch(() => {});
     }

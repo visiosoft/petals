@@ -5,6 +5,8 @@ import { addons, bookings, promotionRedemptions, promotions, ratings, services, 
 import { AppError } from "../../lib/errors";
 import { localParts, timeToMinutes } from "../../lib/time";
 import { getSetting } from "../settings/settings.service";
+import { includedChecklist } from "./checklist";
+import { sizeFees } from "./size-pricing";
 
 /** Our own average is shown only once enough customers have rated, so a handful can't stand for everyone. */
 export const MIN_RATINGS_SHOWN = 10;
@@ -20,7 +22,7 @@ async function trustSignals(ctx: AppContext) {
 }
 
 export async function getCatalog(ctx: AppContext) {
-  const [svc, add, rules, zns, plans, slots, cancellation, dispatch, trust] = await Promise.all([
+  const [svc, add, rules, zns, plans, slots, cancellation, dispatch, trust, sizePricing] = await Promise.all([
     ctx.db.select().from(services).where(eq(services.active, true)).orderBy(asc(services.sortOrder)),
     ctx.db.select().from(addons).where(eq(addons.active, true)).orderBy(asc(addons.sortOrder)),
     ctx.db.select().from(timeRules).where(eq(timeRules.active, true)),
@@ -30,16 +32,19 @@ export async function getCatalog(ctx: AppContext) {
     getSetting(ctx, "cancellation"),
     getSetting(ctx, "dispatch"),
     trustSignals(ctx),
+    getSetting(ctx, "sizePricing"),
   ]);
   return {
     // This list is public: what cleaners are paid never leaves the server through it.
     services: svc.map(({ partnerPayFils: _pay, partnerShareBps: _bps, ...s }) => ({
       ...s,
+      checklist: includedChecklist(s.checklist),
       addons: add.filter((a) => a.serviceId === s.id && !a.onSiteOnly).map(({ partnerShareFils: _share, ...a }) => a),
     })),
     timeRules: rules,
     zones: zns,
     plans,
+    sizePricing,
     slots,
     cancellation,
     assignHoursBefore: dispatch.assignHoursBefore,
@@ -61,6 +66,9 @@ export interface QuoteInput {
   frequency?: Frequency;
   promoCode?: string | null;
   customerId?: string | null;
+  /** Size of the home; only matters when size pricing has fees. */
+  bathrooms?: number | null;
+  sqft?: number | null;
   /** Admin phone booking: manual discount with a reason. */
   manualDiscountFils?: number;
   /** More services in the same visit (the first service is the fields above). Each is priced on its own and the visit is the sum. */
@@ -167,13 +175,16 @@ async function quoteOne(ctx: AppContext, input: Omit<QuoteInput, "extraServices"
   }
   if (input.manualDiscountFils && input.manualDiscountFils > 0) fixedDiscount += input.manualDiscountFils;
 
+  // Bigger homes cost more, for hourly home services.
+  const size = !perUnit && service.category === "home" ? sizeFees(await getSetting(ctx, "sizePricing"), input) : [];
+
   const breakdown = calculatePrice({
     ratePerCleanerHour: perUnit ? service.rateFils * units! : service.rateFils,
     suppliesPerHour: service.suppliesPerHourFils,
     cleaners,
     durationMinutes: perUnit ? 60 : durationMin,
     bringSupplies,
-    addons: chosen.map((a) => ({ id: a.id, price: a.priceFils })),
+    addons: [...chosen.map((a) => ({ id: a.id, price: a.priceFils })), ...size.map((f) => ({ id: f.id, price: f.price }))],
     rateDiscountsBps,
     rateSurchargesBps,
     fixedDiscount,
@@ -190,6 +201,7 @@ async function quoteOne(ctx: AppContext, input: Omit<QuoteInput, "extraServices"
     ...breakdown.surcharges.map((s) => ({ label: s.label, amountFils: s.amount, kind: "surcharge" as const })),
     ...(breakdown.supplies ? [{ label: "Supplies", amountFils: breakdown.supplies, kind: "item" as const }] : []),
     ...chosen.map((a) => ({ label: a.nameEn, amountFils: a.priceFils, kind: "item" as const })),
+    ...size.map((f) => ({ label: f.label, amountFils: f.price, kind: "item" as const })),
     ...breakdown.discounts.map((d) => ({ label: d.label, amountFils: d.amount, kind: "discount" as const })),
   ];
 

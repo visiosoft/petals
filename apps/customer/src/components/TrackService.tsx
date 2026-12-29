@@ -59,6 +59,8 @@ const COPY = {
     away: (mi: string) => `Your team is about ${mi} miles away (straight line).`,
     map: "Open route in Google Maps",
     update: "Update",
+    updating: "Updating…",
+    checked: (t: string) => `Checked at ${t}`,
     another: "Track another booking",
   },
   es: {
@@ -91,6 +93,8 @@ const COPY = {
     away: (mi: string) => `Tu equipo está a unas ${mi} millas (en línea recta).`,
     map: "Ver ruta en Google Maps",
     update: "Actualizar",
+    updating: "Actualizando…",
+    checked: (t: string) => `Revisado a las ${t}`,
     another: "Buscar otra reserva",
   },
 } as const;
@@ -116,6 +120,8 @@ export function TrackService() {
   const [found, setFound] = useState<Tracked | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** When the status on screen was last fetched, so pressing Update visibly does something. */
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
   const load = () => api.post<Tracked>("/v1/track", { ref: ref.trim(), phone: normalizePhone(phone) });
 
@@ -125,6 +131,7 @@ export function TrackService() {
     setError(null);
     try {
       setFound(await load());
+      setCheckedAt(new Date());
     } catch (e) {
       setError(e instanceof ApiRequestError ? e.message : c.errGeneric);
     } finally {
@@ -135,7 +142,7 @@ export function TrackService() {
   // Keeps the status and the team's position current while the page is open.
   useEffect(() => {
     if (!found) return;
-    const timer = setInterval(() => void load().then(setFound).catch(() => {}), 30_000);
+    const timer = setInterval(() => void load().then((t) => { setFound(t); setCheckedAt(new Date()); }).catch(() => {}), 30_000);
     return () => clearInterval(timer);
   }, [found?.ref]);
 
@@ -236,9 +243,13 @@ export function TrackService() {
           </View>
         )}
         {found ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
-            <Button label={c.update} onPress={() => void find()} disabled={busy} />
-            <Button label={c.another} tone="outline" onPress={() => { setFound(null); setRef(""); }} />
+          <View style={{ gap: 10, alignItems: "center" }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
+              <Button label={busy ? c.updating : c.update} onPress={() => void find()} disabled={busy} />
+              <Button label={c.another} tone="outline" onPress={() => { setFound(null); setRef(""); setError(null); }} />
+            </View>
+            {checkedAt ? <T variant="caption" muted>{c.checked(checkedAt.toLocaleTimeString(lang === "es" ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" }))}</T> : null}
+            <ErrorBanner message={error} />
           </View>
         ) : null}
       </ScrollView>

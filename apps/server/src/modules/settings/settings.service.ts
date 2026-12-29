@@ -24,6 +24,14 @@ export const settingsSchemas = {
     weights: z.object({ distance: z.number(), rating: z.number(), availability: z.number(), favourite: z.number() }),
   }),
   plans: z.object({ weeklyBps: z.number().int(), biweeklyBps: z.number().int(), monthlyBps: z.number().int() }),
+  /** Extra charge for bigger homes (hourly home services). Zero fees = size doesn't change the price. */
+  sizePricing: z.object({
+    includedBathrooms: z.number().int().min(0).max(20),
+    extraBathroomFils: z.number().int().min(0),
+    includedSqft: z.number().int().min(0).max(100_000),
+    stepSqft: z.number().int().min(100).max(10_000),
+    stepFils: z.number().int().min(0),
+  }),
   slots: z.object({ firstStart: z.string().regex(/^\d\d:\d\d$/), lastStart: z.string().regex(/^\d\d:\d\d$/), stepMinutes: z.number().int().min(30) }),
   booking: z.object({
     unpaidHoldMinutes: z.number().int().min(5),
@@ -56,6 +64,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingsKey]: Settings<K> } = {
     maxOffers: 5,
     weights: { distance: 40, rating: 30, availability: 20, favourite: 10 },
   },
+  sizePricing: { includedBathrooms: 2, extraBathroomFils: 0, includedSqft: 1500, stepSqft: 500, stepFils: 0 },
   plans: { weeklyBps: 1500, biweeklyBps: 1000, monthlyBps: 500 },
   slots: { firstStart: "08:00", lastStart: "18:00", stepMinutes: 120 },
   booking: { unpaidHoldMinutes: 15, autoCloseHours: 24, checkInRadiusM: 150, minLeadHours: 2 },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../auth";
 import type { Addon, Quote, Service, SettingsMap, TimeRule, Zone } from "../api/types";
+import { ChecklistEditor, type ChecklistRoom } from "../components/ChecklistEditor";
 import { Checkbox, Chips, Field, FormGrid, MoneyInput, Radio, Select, TextArea, TextInput } from "../components/Field";
 import { PinPicker } from "../components/MapView";
 import { Modal } from "../components/Modal";
@@ -145,6 +146,28 @@ export function PricingPage() {
             </Card>
           </div>
 
+          <Card title={tr("pr.size")}>
+            <p className="muted small">{tr("pr.sizeHint")}</p>
+            {settings.data ? (
+              <SettingsForm
+                settingsKey="sizePricing"
+                value={settings.data.sizePricing}
+                canEdit={canEdit}
+                cols={3}
+                onSaved={(v) => settings.setData({ ...settings.data!, sizePricing: v })}
+                fields={[
+                  { name: "includedBathrooms", label: tr("pr.includedBathrooms"), kind: "int" },
+                  { name: "extraBathroomFils", label: tr("pr.extraBathroom"), kind: "money" },
+                  { name: "includedSqft", label: tr("pr.includedSqft"), kind: "int" },
+                  { name: "stepSqft", label: tr("pr.stepSqft"), kind: "int" },
+                  { name: "stepFils", label: tr("pr.stepPrice"), kind: "money" },
+                ]}
+              />
+            ) : (
+              settings.loading && <Loading />
+            )}
+          </Card>
+
           <ZonesCard zones={catalog.zones} canEdit={canEdit} />
         </>
       )}
@@ -154,6 +177,7 @@ export function PricingPage() {
 
 // ── Service basics ───────────────────────────────────────────────────────────
 interface SvcForm {
+  checklist: ChecklistRoom[];
   slug: string;
   category: "home" | "business";
   nameEn: string;
@@ -196,6 +220,7 @@ function toSvcForm(s: Service | null): SvcForm {
     minutesPerUnit: s?.minutesPerUnit != null ? String(s.minutesPerUnit) : "",
     active: s?.active ?? true,
     sortOrder: String(s?.sortOrder ?? 0),
+    checklist: s?.checklist ?? [],
   };
 }
 
@@ -242,7 +267,7 @@ function ServiceForm({ service, canEdit, onSaved }: { service: Service | null; c
       maxCleaners,
       partnerPayFils,
       partnerShareBps,
-      checklist: service?.checklist ?? [],
+      checklist: f.checklist,
       active: f.active,
       sortOrder,
     };
@@ -343,6 +368,7 @@ function ServiceForm({ service, canEdit, onSaved }: { service: Service | null; c
               <TextArea rows={2} value={f.descriptionEs} onChange={(e) => set("descriptionEs", e.target.value)} />
             </Field>
           </FormGrid>
+          <ChecklistEditor value={f.checklist} onChange={(v) => set("checklist", v)} canEdit={canEdit} />
           <Checkbox checked={f.active} onChange={(v) => set("active", v)} label={tr("pr.activeLabel")} disabled={!canEdit} />
         </fieldset>
         <ErrorText error={act.error} />

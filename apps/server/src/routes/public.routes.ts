@@ -42,6 +42,8 @@ export const quoteSchema = z.object({
   startAt: z.coerce.date(),
   frequency: z.enum(["once", "weekly", "biweekly", "monthly"]).optional(),
   promoCode: z.string().max(40).optional().nullable(),
+  bathrooms: z.coerce.number().int().min(0).max(20).nullable().optional(),
+  sqft: z.coerce.number().int().min(100).max(100_000).nullable().optional(),
 });
 
 /** Webhook must see the raw body to check Stripe's signature — mounted before express.json(). */

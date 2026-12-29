@@ -126,6 +126,8 @@ export async function createBooking(ctx: AppContext, input: CreateBookingInput) 
     startAt: input.startAt,
     frequency: input.frequency,
     promoCode: input.promoCode,
+    bathrooms: input.bathrooms,
+    sqft: input.sqft,
     customerId: input.customerId,
     manualDiscountFils: (input.manualDiscountFils ?? 0) + referralDiscount,
   });

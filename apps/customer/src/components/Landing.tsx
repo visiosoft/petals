@@ -12,6 +12,7 @@ import { BeforeAfter } from "./BeforeAfter";
 import { BookingPopup } from "./BookingPopup";
 import { CustomerRemarks } from "./CustomerRemarks";
 import { Dots } from "./Dots";
+import { HeroSlides } from "./HeroSlides";
 import { HeroVideo } from "./HeroVideo";
 import { useWide } from "./site";
 import { RatingBadges } from "./Trust";
@@ -120,6 +121,7 @@ const COPY = {
     ready: "Ready when you are",
     talk: "Prefer to talk? Call us.",
     rights: "Petals. All rights reserved.",
+    pictures: "Some pictures are illustrations.",
   },
   es: {
     services: "Servicios",
@@ -215,6 +217,7 @@ const COPY = {
     ready: "Cuando quieras",
     talk: "¿Prefieres hablar? Llámanos.",
     rights: "Petals. Todos los derechos reservados.",
+    pictures: "Algunas imágenes son ilustraciones.",
   },
 } as const;
 
@@ -445,12 +448,14 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
           {wide ? (
             <>
             <View style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: "46%", overflow: "hidden" }}>
-              <Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", top: 0, bottom: 0, right: 0, height: heroHeight, width: heroHeight * teamRatio }} />
+              <HeroSlides photo={<Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ position: "absolute", top: 0, bottom: 0, right: 0, height: heroHeight, width: heroHeight * teamRatio }} />} />
             </View>
             <HeroVideo />
             </>
           ) : (
-            <Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: 260 }} />
+            <View style={{ width: "100%", height: 260 }}>
+              <HeroSlides photo={<Image source={siteTeam} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: "100%", height: 260 }} />} />
+            </View>
           )}
         </View>
 
@@ -767,7 +772,7 @@ export function Landing({ onStart: goBooking }: { onStart: () => void }) {
           </View>
           <View style={{ backgroundColor: "#050B22" }}>
             <View style={[column, { paddingVertical: 22, alignItems: "center" }]}>
-              <T variant="bodyS" style={{ color: theme.onPrimaryMuted }}>© {new Date().getFullYear()} {c.rights}</T>
+              <T variant="bodyS" style={{ color: theme.onPrimaryMuted }}>© {new Date().getFullYear()} {c.rights} {c.pictures}</T>
             </View>
           </View>
         </View>

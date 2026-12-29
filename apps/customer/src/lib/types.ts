@@ -45,6 +45,7 @@ export interface Catalog {
   services: Service[];
   timeRules: { id: string; serviceId: string | null; name: string; days: number[]; startTime: string; endTime: string; pctBps: number }[];
   zones: { id: string; nameEn: string; nameEs: string }[];
+  sizePricing: { includedBathrooms: number; extraBathroomFils: number; includedSqft: number; stepSqft: number; stepFils: number };
   plans: { weeklyBps: number; biweeklyBps: number; monthlyBps: number };
   slots: { firstStart: string; lastStart: string; stepMinutes: number };
   cancellation: CancellationPolicy;

@@ -82,16 +82,62 @@ export function Shell() {
 
   return (
     <div className="app">
-      <aside className={`side${menuOpen ? " open" : ""}`}>
-        <div className="brand-card">
-          <img src="/favicon.svg" alt="" width={34} height={34} />
-          <div className="brand-text">
-            <div className="brand-name">Petals Admin</div>
-            <div className="brand-sub">{tr("ui.workspaceSub")}</div>
+      <header className="topbar">
+        <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen((o) => !o)} aria-label={tr("ui.menu")} aria-expanded={menuOpen}>
+          <Icon name={menuOpen ? "x" : "menu"} />
+        </button>
+        <Link to="/" className="brand">
+          <img src="/favicon.svg" alt="" width={30} height={30} />
+          <span className="brand-name">PETALS</span>
+          <span className="brand-sub">✦ {tr("ui.workspaceSub")}</span>
+        </Link>
+        <form className="search-box" role="search" onSubmit={submitSearch}>
+          <Icon name="search" size={18} />
+          <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && searchRef.current?.blur()} placeholder={tr("ui.searchBox")} aria-label={tr("ui.searchAria")} />
+          <kbd className="kbd" aria-hidden>
+            {isMac ? "⌘ K" : "Ctrl K"}
+          </kbd>
+        </form>
+        <span className="grow" />
+        <span className="topbar-date">{new Date().toLocaleDateString(locale === "es" ? "es-US" : "en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>
+        <button type="button" className="btn ghost small lang-btn" onClick={toggle} aria-label={t("common.switchLanguage")} title={t("common.switchLanguage")}>
+          <Icon name="globe" size={16} />
+          {locale.toUpperCase()}
+        </button>
+        <Menu
+          label={tr("ui.account")}
+          triggerClassName="user-btn"
+          trigger={
+            <>
+              <Avatar name={displayName} size={34} />
+              <span className="user-meta">
+                <span className="user-name">{displayName}</span>
+                {user?.adminRole && <span className="user-role">{t(`admin.role.${user.adminRole}` as MessageKey)}</span>}
+              </span>
+              <Icon name="chevron-down" size={16} />
+            </>
+          }
+        >
+          <div className="menu-head">
+            <div className="strong">{displayName}</div>
+            {user?.email && user.name && <div className="hint">{user.email}</div>}
+            {user?.adminRole && <div className="hint">{tr("shell.roleLabel", { role: t(`admin.role.${user.adminRole}` as MessageKey) })}</div>}
           </div>
-        </div>
-
-        <nav className="nav" aria-label="Main">
+          <MenuItem icon="settings" onClick={() => navigate("/settings")}>
+            {t("admin.nav.settings")}
+          </MenuItem>
+          <MenuItem icon="globe" onClick={toggle}>
+            {t("common.switchLanguage")}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem icon="log-out" onClick={logout} danger>
+            {t("common.signOut")}
+          </MenuItem>
+        </Menu>
+      </header>
+      <div className="app-body">
+        <aside className={`side${menuOpen ? " open" : ""}`}>
+          <nav className="nav" aria-label="Main">
           <Link to="/live" className="nav-updates" title={tr("ui.updates")}>
             <Icon name="bell" size={18} />
             <span className="nav-label">{tr("ui.updates")}</span>
@@ -103,63 +149,16 @@ export function Shell() {
               {g.items.map(item)}
             </div>
           ))}
-        </nav>
+          </nav>
 
-        <div className="nav nav-foot">{NAV_FOOTER.map(item)}</div>
-      </aside>
-      {menuOpen && <div className="side-scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
-
-      <div className="main">
-        <header className="topbar">
-          <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen((o) => !o)} aria-label={tr("ui.menu")} aria-expanded={menuOpen}>
-            <Icon name={menuOpen ? "x" : "menu"} />
-          </button>
-          <form className="search-box" role="search" onSubmit={submitSearch}>
-            <Icon name="search" size={18} />
-            <input ref={searchRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && searchRef.current?.blur()} placeholder={tr("ui.searchBox")} aria-label={tr("ui.searchAria")} />
-            <kbd className="kbd" aria-hidden>
-              {isMac ? "⌘ K" : "Ctrl K"}
-            </kbd>
-          </form>
-          <span className="grow" />
-          <button type="button" className="btn ghost small lang-btn" onClick={toggle} aria-label={t("common.switchLanguage")} title={t("common.switchLanguage")}>
-            <Icon name="globe" size={16} />
-            {locale.toUpperCase()}
-          </button>
-          <Menu
-            label={tr("ui.account")}
-            triggerClassName="user-btn"
-            trigger={
-              <>
-                <Avatar name={displayName} size={34} />
-                <span className="user-meta">
-                  <span className="user-name">{displayName}</span>
-                  {user?.adminRole && <span className="user-role">{t(`admin.role.${user.adminRole}` as MessageKey)}</span>}
-                </span>
-                <Icon name="chevron-down" size={16} />
-              </>
-            }
-          >
-            <div className="menu-head">
-              <div className="strong">{displayName}</div>
-              {user?.email && user.name && <div className="hint">{user.email}</div>}
-              {user?.adminRole && <div className="hint">{tr("shell.roleLabel", { role: t(`admin.role.${user.adminRole}` as MessageKey) })}</div>}
-            </div>
-            <MenuItem icon="settings" onClick={() => navigate("/settings")}>
-              {t("admin.nav.settings")}
-            </MenuItem>
-            <MenuItem icon="globe" onClick={toggle}>
-              {t("common.switchLanguage")}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem icon="log-out" onClick={logout} danger>
-              {t("common.signOut")}
-            </MenuItem>
-          </Menu>
-        </header>
-        <main className="content">
-          <Outlet />
-        </main>
+          <div className="nav nav-foot">{NAV_FOOTER.map(item)}</div>
+        </aside>
+        {menuOpen && <div className="side-scrim" onClick={() => setMenuOpen(false)} aria-hidden />}
+        <div className="main">
+          <main className="content">
+            <Outlet />
+          </main>
+        </div>
       </div>
     </div>
   );
